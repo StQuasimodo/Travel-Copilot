@@ -74,10 +74,16 @@ cp .env.example .env
 ```bash
 cd backend
 uv venv --python 3.13 .venv
-uv pip install --python .venv/Scripts/python.exe -r requirements.txt   # Windows
-# uv pip install --python .venv/bin/python -r requirements.txt         # macOS / Linux
+# Windows：
+uv pip install --python .venv/Scripts/python.exe -r requirements.txt
+# macOS / Linux：
+uv pip install --python .venv/bin/python -r requirements.txt
 uv run uvicorn app.main:app --reload --port 8000
 ```
+
+> 没有安装 uv 也可以用标准工具：`python -m venv .venv` 然后
+> `.venv/Scripts/pip install -r requirements.txt`（Windows）或
+> `.venv/bin/pip install -r requirements.txt`（macOS / Linux）。
 
 验证：<http://127.0.0.1:8000/api/health> 应返回 `status: ok`，并在 `dependencies` 中显示各依赖是否已配置。
 接口文档：<http://127.0.0.1:8000/docs>
@@ -98,8 +104,11 @@ npm run dev
 ### 4. 运行测试与检查
 
 ```bash
-# 后端测试（172 个用例，全部使用 mock，不会真实调用付费 API）
+# 后端测试（180 个用例，全部使用 mock，不会真实调用付费 API）
 cd backend && uv run pytest -q
+
+# 配置好 Key 之后，用它验证真实连通性（会真实消耗少量配额，默认跳过）
+uv run pytest -m live -v
 
 # 前端类型检查、lint 与构建
 cd frontend && npx tsc --noEmit && npm run lint && npm run build
@@ -111,9 +120,26 @@ node scripts/ui-check.mjs --trip <tripId> --plan-attempt   # 验证缺少 Key �
 node scripts/map-check.mjs --trip <tripId>                 # 验证无 Key 时底图是否真的渲染
 ```
 
-`scripts/ui-check.mjs` 通过 Chrome DevTools Protocol 驱动无头浏览器，检查每个页面在
-桌面（1440px）与手机（390px）下的横向溢出、控制台错误与预期文案，并把截图写入
-`scripts/screenshots/`。它需要本机已安装 Chrome 或 Edge。
+### 用 `-m live` 验证你的 Key 是否真的可用
+
+单元测试全部使用 mock，因此**无法证明你的 API Key 有效**。配好凭证后运行：
+
+```bash
+cd backend && uv run pytest -m live -v
+```
+
+它会真实调用上游，逐项回答：地点检索能否返回带合法坐标的真实地点、地理编码能否解析地址、
+步行路线是否返回**真实耗时**、DeepSeek 的 JSON 输出能否通过结构校验，
+以及最终**端到端能不能生成一份含真实地点与交通耗时的行程**。
+
+- 未配置某个服务的 Key 时，对应用例会 **skip 并说明原因**，不算失败；
+- 会真实消耗少量配额（高德计次、DeepSeek 计 token），因此默认不运行；
+- 断言刻意宽松（只验证连通性、结构与坐标有效性，不写死某个 POI），避免上游数据变化导致长期误报。
+
+`scripts/ui-check.mjs` 与 `scripts/map-check.mjs` 通过 Chrome DevTools Protocol 驱动无头浏览器，
+检查每个页面在桌面（1440px）与手机（390px）下的横向溢出、控制台错误与预期文案，
+后者还会确认底图**真的渲染出来**（检查瓦片请求与画布内容），并把截图写入 `scripts/screenshots/`。
+它们需要本机已安装 Chrome 或 Edge。
 
 ## API 配置
 
