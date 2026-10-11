@@ -83,6 +83,12 @@ test-results/
 blob-report/
 .playwright/
 
+# 浏览器验证脚本的临时用户数据（Chrome/Edge profile，包含大量无关文件）
+frontend/scripts/.chrome-*/
+frontend/scripts/.chrome-*/**
+.chrome-*/
+.chrome-*/**
+
 # ── 日志 ─────────────────────────────────────────────────────
 *.log
 logs/

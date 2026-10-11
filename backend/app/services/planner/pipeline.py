@@ -30,10 +30,10 @@ from app.schemas.plan import (
     ValidationIssue,
 )
 from app.schemas.travel import TravelRequest
-from app.services.amap.client import AmapClient
 from app.services.llm.prompts import INTEREST_LABELS, PACE_DAILY_ACTIVITY_TARGET
 from app.services.llm.service import LLMService, validate_selection_against_candidates
 from app.services.llm.usage import UsageTracker
+from app.services.map.provider import PlaceSearcher
 from app.services.planner.normalize import (
     DEFAULT_DURATION_MINUTES,
     PlanningConstraints,
@@ -91,15 +91,18 @@ class PlanResult:
 async def gather_candidates(
     *,
     constraints: PlanningConstraints,
-    client: AmapClient,
+    client: PlaceSearcher,
     usage: UsageTracker | None = None,
     notes_provider: TravelNoteProvider | None = None,
     max_candidates: int | None = None,
 ) -> tuple[list[Place], list[dict[str, object]], list[DegradedFeature]]:
     """按兴趣检索真实候选地点。
 
-    使用高德 POI 类型码 + 关键词组合检索，而不是逐个地点搜索 —— 这样单次规划
-    的 API 调用量可控（成本控制要求）。
+    client 只要求满足 PlaceSearcher 协议（search_places）。因此既可以传入地图注册表
+    （走当前生效的 Provider），也可以传入某个厂商客户端或测试替身 ——
+    规划逻辑不需要知道背后是哪一家厂商。
+
+    用类型码 + 关键词组合批量检索，而不是逐个地点搜索，单次规划的调用量因此可控。
     """
     settings = get_settings()
     limit = max_candidates or settings.planner_max_candidates
@@ -135,7 +138,7 @@ async def gather_candidates(
             if usage is not None:
                 usage.record(provider="amap", operation="place_search", calls=1)
             for place in places:
-                collected.setdefault(place.amap_poi_id, place)
+                collected.setdefault(place.provider_place_id, place)
 
     # 候选不足时用通用关键词兜底，避免"因为兴趣太窄导致无行程"
     if len(collected) < max(6, limit // 3):
@@ -149,7 +152,7 @@ async def gather_candidates(
             if usage is not None:
                 usage.record(provider="amap", operation="place_search", calls=1)
             for place in places:
-                collected.setdefault(place.amap_poi_id, place)
+                collected.setdefault(place.provider_place_id, place)
 
     candidates = list(collected.values())[:limit]
 
@@ -190,14 +193,14 @@ async def enrich_selected_places(
     *,
     selected_ids: list[str],
     candidates: list[Place],
-    client: AmapClient,
+    client: PlaceSearcher,
     usage: UsageTracker | None = None,
 ) -> dict[str, Place]:
     """对选中的地点补全详情（营业时间、电话等）。
 
     只对真正要进入行程的地点调用详情接口，控制 API 用量。
     """
-    by_id = {place.amap_poi_id: place for place in candidates}
+    by_id = {place.provider_place_id: place for place in candidates}
     targets = [poi_id for poi_id in selected_ids if poi_id in by_id][:MAX_DETAIL_LOOKUPS]
     if not targets:
         return by_id
@@ -239,7 +242,7 @@ async def plan_trip(
     request: TravelRequest,
     trigger: PlanTrigger = PlanTrigger.INITIAL,
     llm: LLMService,
-    amap: AmapClient,
+    amap: PlaceSearcher,
     notes_provider: TravelNoteProvider | None = None,
     existing_places: list[Place] | None = None,
     locked_place_days: dict[str, int] | None = None,
@@ -249,7 +252,7 @@ async def plan_trip(
 ) -> PlanResult:
     """执行完整规划流水线。
 
-    locked_place_days 形如 {amap_poi_id: day_index}，表示用户在界面上锁定、
+    locked_place_days 形如 {provider_place_id: day_index}，表示用户在界面上锁定、
     本次重排必须保留的地点。
     """
     resolved_settings = settings or get_settings()
@@ -269,16 +272,16 @@ async def plan_trip(
             max_candidates=resolved_settings.planner_max_candidates,
         )
         if excluded:
-            candidates = [place for place in candidates if place.amap_poi_id not in excluded]
+            candidates = [place for place in candidates if place.provider_place_id not in excluded]
 
         # 复用上一次已经取到的地点数据，避免重复检索与重复计费
         reused_ids: set[str] = set()
         if existing_places:
-            merged = {place.amap_poi_id: place for place in candidates}
+            merged = {place.provider_place_id: place for place in candidates}
             for place in existing_places:
-                if place.amap_poi_id in merged:
-                    merged[place.amap_poi_id] = place
-                    reused_ids.add(place.amap_poi_id)
+                if place.provider_place_id in merged:
+                    merged[place.provider_place_id] = place
+                    reused_ids.add(place.provider_place_id)
             candidates = list(merged.values())
 
         # 2) 模型选点
@@ -321,7 +324,7 @@ async def plan_trip(
                 draft=draft,
                 constraints=constraints,
                 locked_place_days=locked_place_days,
-                available_poi_ids={place.amap_poi_id for place in candidates},
+                available_poi_ids={place.provider_place_id for place in candidates},
             )
             if unpreserved:
                 degraded.append(
@@ -342,7 +345,7 @@ async def plan_trip(
         )
 
         # 4) 补全详情
-        selected_ids = [selection.amap_poi_id for selection in draft.selections]
+        selected_ids = [selection.provider_place_id for selection in draft.selections]
         places_by_id = await enrich_selected_places(
             selected_ids=selected_ids,
             candidates=candidates,
@@ -414,7 +417,7 @@ def _note_payload(note, place: Place) -> dict[str, object]:  # noqa: ANN001 - �
     """把经验数据压缩成提示词可用的小对象。"""
     return {
         "place_name": place.name,
-        "amap_poi_id": place.amap_poi_id,
+        "provider_place_id": place.provider_place_id,
         "summary": note.summary[:300],
         "suggested_time_slot": note.suggested_time_slot,
         "cautions": note.cautions[:3],
@@ -446,7 +449,7 @@ def _ensure_minimum_selection(
     if len(draft.selections) >= minimum_total:
         return draft, set()
 
-    used = {selection.amap_poi_id for selection in draft.selections}
+    used = {selection.provider_place_id for selection in draft.selections}
     by_day: dict[int, int] = {}
     for selection in draft.selections:
         by_day[selection.day_index] = by_day.get(selection.day_index, 0) + 1
@@ -456,7 +459,7 @@ def _ensure_minimum_selection(
     for place in candidates:
         if len(draft.selections) + len(extra) >= minimum_total:
             break
-        if place.amap_poi_id in used:
+        if place.provider_place_id in used:
             continue
         target_day = min(
             range(constraints.duration_days),
@@ -464,11 +467,11 @@ def _ensure_minimum_selection(
         )
         if by_day.get(target_day, 0) >= constraints.daily_activity_max:
             continue
-        used.add(place.amap_poi_id)
+        used.add(place.provider_place_id)
         by_day[target_day] = by_day.get(target_day, 0) + 1
         extra.append(
             LLMPlaceSelection(
-                amap_poi_id=place.amap_poi_id,
+                provider_place_id=place.provider_place_id,
                 day_index=target_day,
                 reason="按地理邻近与类型补足当天行程（规则补选）",
                 suggested_duration_minutes=DEFAULT_DURATION_MINUTES.get(place.kind, 90),
@@ -485,7 +488,7 @@ def _ensure_minimum_selection(
         meals=draft.meals,
         overall_advice=draft.overall_advice,
     )
-    return merged, {selection.amap_poi_id for selection in extra}
+    return merged, {selection.provider_place_id for selection in extra}
 
 
 def _preserve_locked_places(
@@ -511,7 +514,7 @@ def _preserve_locked_places(
 
     by_day: dict[int, list[LLMPlaceSelection]] = {}
     for selection in draft.selections:
-        if selection.amap_poi_id in preservable:
+        if selection.provider_place_id in preservable:
             continue
         by_day.setdefault(selection.day_index, []).append(selection)
 
@@ -522,7 +525,7 @@ def _preserve_locked_places(
             continue
         by_day.setdefault(day_index, []).append(
             LLMPlaceSelection(
-                amap_poi_id=poi_id,
+                provider_place_id=poi_id,
                 day_index=day_index,
                 reason="你已锁定该地点，本次重新规划保留了它",
                 suggested_duration_minutes=DEFAULT_DURATION_MINUTES.get(
@@ -584,7 +587,7 @@ def _merge_notes(existing: str | None, addition: str) -> str:
 
 def activity_signature(activity: Activity) -> str:
     """活动的稳定标识，用于版本比对。"""
-    place_id = activity.place.amap_poi_id if activity.place else activity.kind.value
+    place_id = activity.place.provider_place_id if activity.place else activity.kind.value
     return f"{activity.day_index}:{place_id}:{activity.start_time}"
 
 

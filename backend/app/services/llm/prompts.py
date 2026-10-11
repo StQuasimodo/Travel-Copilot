@@ -56,7 +56,7 @@ def _candidate_payload(candidates: list[Place]) -> list[dict[str, Any]]:
     payload: list[dict[str, Any]] = []
     for place in candidates:
         item: dict[str, Any] = {
-            "amap_poi_id": place.amap_poi_id,
+            "provider_place_id": place.provider_place_id,
             "name": place.name,
             "kind": place.kind.value,
             "category": place.category,
@@ -95,7 +95,7 @@ def _constraints_payload(request: TravelRequest) -> dict[str, Any]:
 PLAN_SYSTEM_PROMPT = """你是一位严谨的旅行规划顾问。你的任务是在**给定的候选地点列表内**为每一天挑选地点并说明理由。
 
 严格遵守以下规则：
-1. 只能使用候选列表中出现过的 amap_poi_id。绝对不允许发明、猜测或回忆任何不在列表中的地点。
+1. 只能使用候选列表中出现过的 provider_place_id。绝对不允许发明、猜测或回忆任何不在列表中的地点。
 2. 不要编造营业时间、票价、距离、排队时长等具体数字。只有在候选数据里明确给出的 known_cost 才能引用。
 3. 不要编造统计数据，例如"80% 游客建议上午去"这类没有依据的说法。理由应基于位置、类型、与用户偏好的匹配度。
 4. 同一天的地点应在地理上尽量集中，避免来回折返。
@@ -109,7 +109,7 @@ PLAN_SYSTEM_PROMPT = """你是一位严谨的旅行规划顾问。你的任务�
   "day_themes": {"0": "外滩与老城厢漫步", "1": "博物馆与法租界"},
   "selections": [
     {
-      "amap_poi_id": "B000A83M61",
+      "provider_place_id": "B000A83M61",
       "day_index": 0,
       "reason": "位于住宿区域步行范围内，适合抵达首日轻松游览",
       "suggested_duration_minutes": 120,
@@ -124,7 +124,7 @@ PLAN_SYSTEM_PROMPT = """你是一位严谨的旅行规划顾问。你的任务�
 
 输出要求：
 - day_index 从 0 开始，与给定的旅行天数对应。
-- selections 中每个 amap_poi_id 最多出现一次。
+- selections 中每个 provider_place_id 最多出现一次。
 - suggested_duration_minutes 取值在 45 到 300 之间。
 - 只输出 json，不要输出任何解释性文字或 markdown 代码块标记。"""
 

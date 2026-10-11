@@ -172,7 +172,7 @@ def _draft(
         day_themes={"0": "第一天主题"},
         selections=[
             LLMPlaceSelection(
-                amap_poi_id=poi_id,
+                provider_place_id=poi_id,
                 day_index=day_index,
                 reason=f"{poi_id} 与你的历史文化偏好匹配",
                 suggested_duration_minutes=duration_minutes,
@@ -214,7 +214,7 @@ async def test_plan_trip_end_to_end(base_request) -> None:
 
     # 拆分后的两段必须指向同一个 POI，不能变成两个不同地点
     visit_poi_ids = [
-        a.place.amap_poi_id for a in day_zero.activities if a.place is not None
+        a.place.provider_place_id for a in day_zero.activities if a.place is not None
     ]
     assert visit_poi_ids == ["P1", "P1", "P2"]
 
@@ -233,7 +233,7 @@ async def test_plan_trip_end_to_end(base_request) -> None:
     for day in itinerary.days:
         for activity in day.activities:
             if activity.place is not None:
-                assert activity.place.amap_poi_id
+                assert activity.place.provider_place_id
                 assert activity.place.source is DataSource.AMAP
                 assert activity.place.confidence is Confidence.VERIFIED
 
@@ -264,7 +264,7 @@ async def test_plan_trip_rejects_hallucinated_places(base_request) -> None:
     assert set(result.rejected_selection_ids) == {"NOT_IN_CANDIDATES", "ALSO_FAKE"}
 
     all_places = [
-        activity.place.amap_poi_id
+        activity.place.provider_place_id
         for day in result.itinerary.days
         for activity in day.activities
         if activity.place is not None

@@ -2,6 +2,11 @@
 
 > 调研时间：项目启动当天（Phase 6 调研批次）
 > 分级标准见 §0。**本文件只记录经实际核实的信息；未经请求验证的能力一律标为"未验证"。**
+>
+> **相关文档**
+> - 地图服务商核验原始记录：[`map-api-vendor-verification.md`](map-api-vendor-verification.md)
+> - 开放底图与渲染库核验原始记录：[`MAP_DATA_SOURCES_VERIFICATION.md`](MAP_DATA_SOURCES_VERIFICATION.md)
+> - 地图架构、Provider 替换方法与条款风险：[`MAP_PROVIDERS.md`](MAP_PROVIDERS.md)
 
 ## 0. 分级定义
 

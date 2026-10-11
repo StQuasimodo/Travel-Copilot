@@ -102,7 +102,7 @@ def make_place(
 ) -> Place:
     """构造测试地点。默认坐标在杭州附近，且带合法 POI ID。"""
     return Place(
-        amap_poi_id=poi_id,
+        provider_place_id=poi_id,
         name=name,
         kind=kind,
         category="110000",

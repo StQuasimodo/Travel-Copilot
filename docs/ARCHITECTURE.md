@@ -145,11 +145,13 @@ POST /api/trips/{id}/plan
 
 ## 7. 安全边界
 
-1. 服务端 Key（`AMAP_WEB_SERVICE_KEY`、`AMAP_WEB_SERVICE_SECRET`、`DEEPSEEK_API_KEY`）只从后端环境变量读取，永不出现在任何响应体、日志、前端 bundle。
-2. 浏览器可见的只有 `NEXT_PUBLIC_AMAP_JS_KEY` 与 `NEXT_PUBLIC_AMAP_SECURITY_CODE`，且必须在控制台配置域名白名单。
+1. 服务端 Key（`AMAP_WEB_SERVICE_KEY`、`AMAP_WEB_SERVICE_SECRET`、`BAIDU_MAP_AK`、`DEEPSEEK_API_KEY`）只从后端环境变量读取，永不出现在任何响应体、日志、前端 bundle。
+2. 浏览器可见的只有 `NEXT_PUBLIC_*` 类变量，且高德 JS API Key 必须配置域名白名单。
 3. `.env` 已被 `.gitignore` 排除；仓库只提交 `.env.example` 占位符。
 4. 所有外部输入（表单、路径参数、自由文本）经 Pydantic 校验；自由文本长度受限并做提示注入防护（作为数据传入，不作为指令）。
 5. 出站请求超时 10s、重试 ≤ 2、并发上限 4；对同一地点/路线的重复请求由缓存拦截。
+
+> 地图层的 Provider 架构、坐标系处理与厂商能力核验结论见 [`MAP_PROVIDERS.md`](MAP_PROVIDERS.md)。
 
 ## 8. 已知限制（MVP 诚实声明）
 

@@ -23,6 +23,7 @@ from app.core.errors import AppError, ErrorCode
 from app.db.session import get_db
 from app.services.amap.client import AmapClient
 from app.services.llm.service import LLMService
+from app.services.map.registry import MapProviderRegistry
 from app.services.travel_notes.base import TravelNoteProvider
 from app.services.travel_notes.factory import build_travel_note_provider
 
@@ -51,9 +52,19 @@ def get_notes_provider(settings: SettingsDep) -> TravelNoteProvider:
     return build_travel_note_provider(settings)
 
 
+def get_map_registry(settings: SettingsDep) -> MapProviderRegistry:
+    """请求级的地图注册表。
+
+    为什么按请求创建而不是全局单例：Provider 内部持有 httpx 客户端与 TTL 缓存，
+    按请求创建让连接池与缓存的生命周期清晰，同时注册表本身几乎无构建成本。
+    """
+    return MapProviderRegistry(settings)
+
+
 AmapDep = Annotated[AmapClient, Depends(get_amap_client)]
 LLMDep = Annotated[LLMService, Depends(get_llm_service)]
 NotesDep = Annotated[TravelNoteProvider, Depends(get_notes_provider)]
+MapRegistryDep = Annotated[MapProviderRegistry, Depends(get_map_registry)]
 
 
 def enforce_plan_rate_limit(trip_id: str, settings: Settings) -> None:

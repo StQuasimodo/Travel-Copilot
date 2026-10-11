@@ -67,7 +67,7 @@
 
 ---
 
-## Phase 3：高德地图 ✅
+## Phase 3：高德地图 ✅（已扩展为可替换的多 Provider 架构）
 
 **任务**
 - `AmapClient`：`/v5/place/text`、`/v5/place/around`、POI 详情、`/v3/geocode/geo`、`/v5/direction/{walking,driving,transit,bicycling}`
@@ -80,6 +80,34 @@
 
 **依赖**：Phase 1；与 Phase 2 并行开发，最终在 Phase 4 汇合
 **验收**：真实地图可显示；点击时间轴地点地图定位；切换日期地图路线同步切换；路线与时间轴耗时一致
+
+**后续扩展（地图 Provider 架构，已完成）**
+- 目标改为"地图底层可替换 + 无 Key 也能看到真实地图"，见
+  [`MAP_PROVIDERS.md`](MAP_PROVIDERS.md)。
+- 新增：`MapProviderRegistry` + 四个职责协议；高德/百度两个独立适配器；
+  无 Key 占位 Provider；`services/map/coordinates.py` 与 `lib/geo/coords.ts` 双端坐标转换；
+  `/api/map/{config,capabilities,diagnose,route,traffic,geocode,reverse-geocode}`；
+  前端渲染器按配置切换（MapLibre / 高德 JS API）。
+- 默认底图改为 MapLibre GL JS + OpenFreeMap 矢量瓦片：
+  **无需任何 Key 即可显示真实可交互底图**。本机实测 `tile.openstreetmap.org` 与
+  `unpkg.com`（Leaflet CDN）均不可达，因此排除了 Leaflet + OSM 官方瓦片的组合。
+- 内部模型去厂商化：`Place.amap_poi_id` → `Place.provider_place_id` + `provider` +
+  `coordinate_system`；附数据库兼容迁移与外键修复（见下 R12）。
+- 演示数据种子脚本 `backend/seed_demo.py`：在零凭证下验证界面与地图渲染，
+  且所有数据明确标注为演示数据。
+
+**核验结论（详见 [`map-api-vendor-verification.md`](map-api-vendor-verification.md)）**
+- 高德：JS API 2.0 必须显式传 version；安全密钥强制；路径规划 2.0 `/v5/direction/*` 已确认；
+  **交通态势属高级服务接口，需商务咨询，仅覆盖约 40 城** → 路况默认关闭；
+  配额为**月配额且跨平台共享**、个人免费配额**仅 1 年**；
+  协议 3.5/3.4 限制缓存存储与模型训练用途 → 与当前 POI 落库设计存在**条款冲突风险**。
+- 百度：JSAPI 4.0 为当前稳定版、默认 BD-09 坐标已核验；但文档站为前端渲染 SPA，
+  **端点路径、AK 安全机制、服务条款均无法官方核验** → 适配器代码完成但标注"未实测"，
+  且已知商业授权「个人暂不支持」。
+- 华为：**整体待验证**。官方文档站为 SPA 无法读取正文，`www.agconnect.cn` DNS 失败，
+  因此**未**得出"华为无 Web SDK"的结论，也**未**提供适配器。需用可执行 JS 的浏览器复核。
+- 开源渲染库：MapLibre GL JS 5.24.0 / BSD-3-Clause（采用）；Leaflet 1.9.4 / BSD-2-Clause；
+  OpenLayers 10.11.0 / 2-clause BSD。
 
 ---
 
@@ -141,6 +169,12 @@
 | R9 | 单次规划 Token/配额消耗不可控 | 成本上升 | 候选集上限、缓存复用、同请求内复用数据、用量计量 | mitigated |
 | R10 | `registry.npmjs.org` 在本机被中间证书劫持（`DEPTH_ZERO_SELF_SIGNED_CERT`） | `npm install` 挂起无法装依赖 | 改用 `--registry=https://registry.npmmirror.com`（见 README 常见问题） | mitigated |
 | R11 | `next build` 与 `next dev` 同时使用同一个 `.next` 目录会互相破坏，表现为随机 500 与 `SyntaxError: Unexpected end of JSON input` | 开发/验证时出现难以理解的报错 | 两者不要同时运行；出现该错误时删除 `.next` 后重启。**不是应用缺陷** | documented |
+| R12 | 内部模型改名（`amap_poi_id` → `provider_place_id`）时，SQLite 的 `RENAME` 会连带改写引用它的外键，早期迁移脚本未先关闭外键约束，导致 `activities` / `place_sources` 外键指向已删除的 `places_legacy` | 任何写入这些表都会报 `no such table: main.places_legacy` | 迁移前 `PRAGMA foreign_keys=OFF`；并新增通用修复函数 `_repair_broken_place_foreign_key`（扫描所有表、重建受影响表、保留数据）。有 8 个迁移/修复测试覆盖 | mitigated |
+| R13 | **高德协议禁止缓存/存储其服务数据**（协议 3.5），且禁止用于模型训练（3.4）；本项目会把 POI 落库以支持行程恢复 | 公开部署或商业使用存在条款风险 | 已记录于 `MAP_PROVIDERS.md` §7 与 `DATA_SOURCES.md`；缓存 TTL 可配置且不长期化；**需要用户决策**：提工单取得授权 / 改为不落库 / 更换数据源 | **open（需人工决策）** |
+| R14 | 高德个人认证免费月配额**仅 1 年有效**，且协议 3.1 限定个人研究学习用途；3.6 限定"仅自己使用" | 长期运行或公开服务需购买技术服务许可 | 文档明示；不将开发者个人 Key 写入仓库；他人自部署需自备 Key | open |
+| R15 | 百度端点路径、AK 安全机制、服务条款均**无法官方核验**（文档站为前端渲染 SPA） | 百度适配器可能因路径变动而失效 | 端点路径做成常量便于集中修改；能力说明中向用户标注"未实测"；提供 `/api/map/diagnose` 供实测。**需真实 AK 验证** | open |
+| R16 | 华为 Map Kit 能力**整体待验证**（官方文档站 SPA 不可读，`agconnect.cn` DNS 失败） | 无法判断是否存在 Web SDK 与 REST API，故未实现适配器 | 不用猜测填补文档；已记录需用可执行 JS 的浏览器复核 | open |
+| R17 | 本机网络下 `tile.openstreetmap.org` 与 `unpkg.com` 不可达 | 依赖 CDN 注入或 OSM 官方瓦片的方案在目标环境不可用 | 渲染库改为 npm 依赖（MapLibre）；底图改为可达的 OpenFreeMap；并保留自定义瓦片配置入口 | mitigated |
 
 ## 成本控制清单
 

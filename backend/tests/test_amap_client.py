@@ -67,21 +67,22 @@ def _poi(
 
 
 def test_coordinate_parsing_rejects_invalid_input() -> None:
-    assert GeoPoint.parse_amap("120.15,30.28") == GeoPoint(lng=120.15, lat=30.28)
+    assert GeoPoint.parse_pair("120.15,30.28") == GeoPoint(lng=120.15, lat=30.28)
     # 这些都代表"坐标缺失"，必须返回 None 而不是猜一个值
-    assert GeoPoint.parse_amap(None) is None
-    assert GeoPoint.parse_amap("") is None
-    assert GeoPoint.parse_amap("[]") is None
-    assert GeoPoint.parse_amap("120.15") is None
-    assert GeoPoint.parse_amap("abc,def") is None
-    assert GeoPoint.parse_amap("0,0") is None, "(0,0) 视为坐标缺失"
-    assert GeoPoint.parse_amap("200.1,30.2") is None, "经度越界应被拒绝"
-    assert GeoPoint.parse_amap("120.1,95.0") is None, "纬度越界应被拒绝"
+    assert GeoPoint.parse_pair(None) is None
+    assert GeoPoint.parse_pair("") is None
+    assert GeoPoint.parse_pair("[]") is None
+    assert GeoPoint.parse_pair("120.15") is None
+    assert GeoPoint.parse_pair("abc,def") is None
+    assert GeoPoint.parse_pair("0,0") is None, "(0,0) 视为坐标缺失"
+    assert GeoPoint.parse_pair("200.1,30.2") is None, "经度越界应被拒绝"
+    assert GeoPoint.parse_pair("120.1,95.0") is None, "纬度越界应被拒绝"
 
 
-def test_amap_location_format_limits_decimals() -> None:
+def test_location_string_format_limits_decimals() -> None:
+    """坐标系中立的坐标格式化：高德与百度都接受 '经度,纬度' 且精度要求一致。"""
     point = GeoPoint(lng=120.123456789, lat=30.987654321)
-    assert point.amap_location == "120.123457,30.987654"
+    assert point.location_string() == "120.123457,30.987654"
 
 
 # ── 缺少密钥 ─────────────────────────────────────────────────
@@ -114,7 +115,7 @@ async def test_search_places_parses_response() -> None:
     places = await client.search_places(keywords="杭州西湖", city="杭州", types="110000")
 
     assert len(places) == 2
-    assert places[0].amap_poi_id == "B000A83M61"
+    assert places[0].provider_place_id == "B000A83M61"
     assert places[0].location == GeoPoint(lng=120.15, lat=30.28)
     assert places[0].rating == 4.6
     assert places[0].kind is ActivityKind.SIGHTSEEING
@@ -143,7 +144,7 @@ async def test_search_places_skips_pois_without_coordinates() -> None:
 
     client = _client(handler)
     places = await client.search_places(keywords="测试")
-    assert [place.amap_poi_id for place in places] == ["GOOD"]
+    assert [place.provider_place_id for place in places] == ["GOOD"]
 
 
 @pytest.mark.asyncio

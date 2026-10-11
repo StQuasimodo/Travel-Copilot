@@ -399,6 +399,128 @@ export interface MapConfigResponse {
   hint: string | null;
 }
 
+// ── 地图 Provider 架构 ────────────────────────────────────────
+
+export type MapProviderId = 'none' | 'amap' | 'baidu' | 'huawei';
+export type CoordSystemId = 'wgs84' | 'gcj02' | 'bd09';
+export type AuthMode = 'server_key' | 'browser_key' | 'server_key_signed' | 'oauth' | 'none';
+
+export type MapCapability =
+  | 'place_search'
+  | 'nearby_search'
+  | 'place_detail'
+  | 'geocode'
+  | 'reverse_geocode'
+  | 'route_driving'
+  | 'route_walking'
+  | 'route_transit'
+  | 'route_bicycling'
+  | 'traffic'
+  | 'static_map';
+
+/** 某个 Provider 在当前配置下实际具备的能力。 */
+export interface MapCapabilities {
+  provider: MapProviderId;
+  display_name: string;
+  server_configured: boolean;
+  browser_configured: boolean;
+  auth_mode: AuthMode;
+  coordinate_system: CoordSystemId;
+  /** 设计上支持的能力 */
+  supported: MapCapability[];
+  /** 当前配置下可用的能力 —— 一把 Key 不等于开通了所有服务 */
+  enabled: MapCapability[];
+  traffic_requires_upgrade: boolean;
+  notes: string[];
+}
+
+export interface MapProviderInfo {
+  id: MapProviderId;
+  display_name: string;
+  is_active: boolean;
+  capabilities: MapCapabilities;
+  requires_key: boolean;
+  console_url: string | null;
+}
+
+/** 当前生效的地图配置。只含浏览器端必需字段，永不包含服务端 Key。 */
+export interface ActiveMapConfig {
+  provider: MapProviderId;
+  display_name: string;
+  coordinate_system: CoordSystemId;
+  capabilities: MapCapabilities;
+  browser_config: {
+    renderer?: string;
+    tile_id?: string;
+    tile_url_template?: string;
+    tile_attribution?: string;
+    tile_max_zoom?: number;
+    tile_requires_key?: boolean;
+    tile_usage_note?: string;
+    coordinate_system?: string;
+    default_center?: string;
+    default_zoom?: number;
+    amap_js_proxy_path?: string;
+  };
+  /** true 表示处于"无厂商 Key"降级模式 */
+  degraded: boolean;
+  hint: string | null;
+}
+
+export interface RoutePathDto {
+  mode: TransitMode;
+  distance_meters: number | null;
+  duration_minutes: number | null;
+  polyline: [number, number][];
+  instruction: string | null;
+  segments: string[];
+}
+
+export interface RouteResultDto {
+  provider: MapProviderId;
+  coordinate_system: CoordSystemId;
+  mode: TransitMode;
+  found: boolean;
+  paths: RoutePathDto[];
+  error_code: string | null;
+  error_message: string | null;
+  fetched_at: string;
+}
+
+export interface TrafficResultDto {
+  provider: MapProviderId;
+  coordinate_system: CoordSystemId;
+  available: boolean;
+  description: string | null;
+  segments: {
+    road_name: string | null;
+    status: string;
+    speed_kmh: number | null;
+    polyline: [number, number][];
+  }[];
+  error_code: string | null;
+  error_message: string | null;
+  fetched_at: string;
+}
+
+export interface MapDiagnoseCheck {
+  capability: string;
+  status: 'ok' | 'empty' | 'error' | 'disabled';
+  message: string;
+  code?: string;
+  hint?: string | null;
+}
+
+export interface MapDiagnoseReport {
+  provider: string;
+  display_name?: string;
+  configured: boolean;
+  coordinate_system?: string;
+  checks: MapDiagnoseCheck[];
+  note?: string;
+  hint?: string;
+}
+
 export interface MetaOptions {
   interests: Interest[];
   interest_labels: Record<string, string>;

@@ -98,16 +98,17 @@ npm run dev
 ### 4. 运行测试与检查
 
 ```bash
-# 后端测试（120 个用例，全部使用 mock，不会真实调用付费 API）
+# 后端测试（172 个用例，全部使用 mock，不会真实调用付费 API）
 cd backend && uv run pytest -q
 
 # 前端类型检查、lint 与构建
 cd frontend && npx tsc --noEmit && npm run lint && npm run build
 
-# 真实浏览器 UI 检查（需要前后端都已启动；使用本机 Chrome/Edge）
+# 真实浏览器检查（需要前后端都已启动；使用本机 Chrome）
 cd frontend && node scripts/ui-check.mjs --trip <tripId>   # 布局、控制台错误、溢出检查
 node scripts/ui-check.mjs --form-flow                      # 走完四步表单并提交
 node scripts/ui-check.mjs --trip <tripId> --plan-attempt   # 验证缺少 Key 时的错误提示
+node scripts/map-check.mjs --trip <tripId>                 # 验证无 Key 时底图是否真的渲染
 ```
 
 `scripts/ui-check.mjs` 通过 Chrome DevTools Protocol 驱动无头浏览器，检查每个页面在
@@ -116,7 +117,9 @@ node scripts/ui-check.mjs --trip <tripId> --plan-attempt   # 验证缺少 Key �
 
 ## API 配置
 
-三个外部服务都是可选的，但完整功能需要全部配置。申请地址与要求如下。
+**这些凭证全部是可选的。** 不填任何 Key 也能启动、浏览、看到真实底图与已生成的行程；
+填得越多，能用的能力越多。各组合下具体能用什么，见本文档末尾的
+[无 Key 与有 Key 的能力对照](#无-key-与有-key-的能力对照)。
 
 ### DeepSeek（生成行程）
 
@@ -132,15 +135,16 @@ DEEPSEEK_BASE_URL=https://api.deepseek.com
 模型名由配置决定，**不硬编码在代码中**，改这一行即可切换模型。
 本项目使用官方文档支持的 JSON Output 能力（`response_format={"type":"json_object"}`）。
 
-### 高德地图（后端 · 地点与路线）
+### 高德地图（后端 · 地点检索与路线规划）
 
 1. 到 <https://console.amap.com/dev/key/app> 注册开发者并创建应用。
 2. 添加 Key 时**类型选择「Web服务」**。
 3. 填写：
 
 ```env
+MAP_PROVIDER=auto
 AMAP_WEB_SERVICE_KEY=你的Key
-# 生产环境建议开启数字签名（见下）
+# 数字签名（可选，生产环境建议开启；算法细节本机未能核验官方页，默认关闭）
 AMAP_WEB_SERVICE_SECRET=
 AMAP_SIGN_ENABLED=false
 ```
@@ -148,20 +152,52 @@ AMAP_SIGN_ENABLED=false
 > ⚠️ 这个 Key 只在后端使用，**绝不会下发到浏览器**。所有高德 Web 服务调用都经后端代理，
 > 以便统一缓存、计量与保护密钥。
 
-### 高德地图（前端 · 地图渲染）
+### 高德地图（前端 · 可选的原生底图）
+
+不配置也能看到真实地图（默认用 OpenFreeMap 开放瓦片）。若想用高德原生底图：
 
 1. 在同一个控制台再创建一个 Key，这次**类型选择「Web端(JS API)」**。
-2. **务必配置域名白名单**（例如 `localhost`、`127.0.0.1` 与你的生产域名），否则 Key 可被任意站点盗用。
-3. 填写：
+2. 在 Key 上配置**域名白名单**（例如 `localhost`、`127.0.0.1` 与你的生产域名），
+   防止 Key 被其他站点盗用。
+3. 填写并切换渲染器：
 
 ```env
+MAP_RENDERER=amap
 NEXT_PUBLIC_AMAP_JS_KEY=你的JS API Key
 NEXT_PUBLIC_AMAP_SECURITY_CODE=你的安全密钥
 ```
 
 > **关于安全密钥**：高德官方要求 `securityJsCode` 不应以明文出现在前端源码中。
-> 本项目通过后端接口 `/api/config/map/script` 在运行时注入该密钥，前端源码与 bundle 中都不含明文。
-> 生产环境如需更高安全性，可进一步改为由服务端代理高德 JS API 的全部请求。
+> 本项目通过后端接口 `/api/config/map/script` 在运行时注入，前端源码与 bundle 中都不含明文。
+>
+> **关于域名白名单**：高德 JS API 文档确认安全密钥为强制要求，但截至本次核验
+> **未找到可读的官方"域名白名单"说明页**，因此此处按业界通行做法配置，标记为待验证。
+
+### 百度地图（可选，第二个 Provider）
+
+```env
+MAP_PROVIDER=baidu
+BAIDU_MAP_AK=你的服务端AK
+```
+
+> ⚠️ **已知限制**：百度文档站为前端渲染，其端点路径、AK 安全机制与 `sn` 签名规则
+> **未经官方文档核验**，也未经真实 AK 实测。适配器代码与 mock 测试已完成，
+> 但启用前请先用 `GET /api/map/diagnose` 验证实际可用性。
+> 另据官方页面，百度商业授权「仅限公司申请，个人暂不支持」。
+
+### 底图瓦片（无 Key 模式）
+
+```env
+# openfreemap（默认，无需 Key）| osm-official（仅极低流量自用）
+MAP_TILE_SOURCE=openfreemap
+# 自建或商业瓦片；填写后优先于上面那项。⚠ 必须同时填写署名
+MAP_TILE_URL_TEMPLATE=
+MAP_TILE_ATTRIBUTION=
+```
+
+> **为什么默认不是 OpenStreetMap 官方瓦片**：其官方瓦片使用政策禁止批量下载，
+> 并要求"大量使用"不得指向其服务器 —— 它不能当作产品级后端。
+> 默认使用 OpenFreeMap：无需 Key、官方声明无请求数上限、官方 FAQ 明确允许商业使用。
 
 ### 成本控制相关配置
 
@@ -171,10 +207,16 @@ EXTERNAL_API_CONCURRENCY=4         # 外部 API 并发上限
 PLAN_RATE_LIMIT_SECONDS=60         # 同一行程重复触发规划的最小间隔
 CACHE_POI_TTL_SECONDS=86400        # POI 详情缓存
 CACHE_ROUTE_TTL_SECONDS=1800       # 路线结果缓存
+MAP_TRAFFIC_ENABLED=false          # 实时路况默认关闭（见下）
 ```
 
 这些都有默认值，通常不需要改。重复点击「生成行程」会被后端拦截并提示剩余等待秒数，
 以免重复消耗模型 token 与地图配额。
+
+> **实时路况为什么不默认开启**：高德「交通态势查询」官方文档写明属于**高级服务接口**，
+> 「如需申请，可进行商务咨询」，且仅覆盖约 40 个城市。普通个人 Key 不应假定可用，
+> 因此本应用默认关闭，并在界面与 API 中如实返回"不可用及原因"，而不是编造路况。
+> 若你已获得相应授权，可设置 `MAP_TRAFFIC_ENABLED=true`。
 
 ## 使用流程
 
@@ -237,8 +279,15 @@ travel_agent/
 类型是「Web端(JS API)」而非「Web服务」，并重启前端（`NEXT_PUBLIC_*` 变量在构建时注入）。
 
 **Q：地图一直加载不出来，最后报超时**
-最常见的原因是安全密钥缺失或域名白名单没包含当前访问地址。检查
-`NEXT_PUBLIC_AMAP_SECURITY_CODE`，并在高德控制台把 `localhost` 加入白名单。
+如果你把 `MAP_RENDERER` 设成了 `amap`，最常见原因是安全密钥缺失或域名白名单
+没包含当前访问地址。检查 `NEXT_PUBLIC_AMAP_SECURITY_CODE`，并在高德控制台把
+`localhost` 加入白名单。若只是想看到地图，改回 `MAP_RENDERER=maplibre` 即可 ——
+它不需要任何 Key。
+
+**Q：地图能显示，但搜索地点时提示「未配置地图服务商凭证」**
+这是预期行为。底图与地点检索是两件独立的事：底图用的是开放瓦片（无需 Key），
+而地点检索与路线规划必须使用地图厂商的 Web 服务 API。配置
+`AMAP_WEB_SERVICE_KEY` 或 `BAIDU_MAP_AK` 后即可启用。
 
 **Q：提示「该行程刚刚规划过」**
 这是刻意的防重复消耗机制。默认 60 秒内不允许对同一行程重复触发规划，
@@ -265,22 +314,71 @@ npm install --registry=https://registry.npmmirror.com
 高德 POI 通常不返回结构化营业时间。此时该地点的营业时间标为「未知」，
 营业时间冲突不会被当作硬性错误 —— 我们不会基于猜测的数据报错。
 
+## 无 Key 与有 Key 的能力对照
+
+**不配置任何地图厂商 Key 也能看到真实可交互的地图**（MapLibre GL JS + OpenFreeMap 矢量瓦片），
+但这不等于地点检索与路线规划可用 —— 后者必须要有厂商 Key。
+
+| 能力 | 无任何 Key | 仅配高德服务端 Key | 仅配百度服务端 Key |
+|---|---|---|---|
+| 真实底图（可缩放拖动） | ✅ | ✅ | ✅ |
+| 已有坐标的地点标记 | ✅ | ✅ | ✅ |
+| 时间轴 / 地点卡片 / 12 类约束校验 | ✅ | ✅ | ✅ |
+| 地点关键字与周边检索 | ❌ 明确报错并给配置指引 | ✅ | ⚠ 未实测 |
+| 地理编码 / 逆地理编码 | ❌ | ✅ | ⚠ 未实测 |
+| 驾车 / 步行 / 公交 / 骑行路线 | ❌ 只画**示意连线** | ✅ | ⚠ 未实测 |
+| 真实交通耗时计入行程 | ❌ 标为未知 | ✅ | ⚠ 未实测 |
+| 实时路况 | ❌ | ❌ 默认关闭（需商务申请） | ❌ 未实现 |
+| 高德原生底图 | — | 需另配浏览器端 JS API Key + `MAP_RENDERER=amap` | — |
+
+⚠ = 代码已实现且有 mock 测试覆盖，但**未经真实凭证验证**。
+
+**无 Key 模式下的三条诚实性保证**（均有代码与测试保证，不是口头承诺）：
+
+1. **不编造地点** —— 无 Key 时的 Provider 不实现检索接口，调用直接返回可操作的错误；
+2. **不编造耗时** —— 路线规划返回 `found=false` 且**不带任何**距离与耗时；
+3. **不伪装道路路线** —— 只画灰色点线并标注「示意连线（非真实道路路线）」。
+
+想在没有 Key 的情况下查看完整界面，可生成一份明确标注的演示行程：
+
+```bash
+cd backend && python seed_demo.py --days 3
+```
+
+### 想看当前环境到底能做什么
+
+```bash
+curl http://127.0.0.1:8000/api/map/config        # 当前 Provider 与底图配置
+curl http://127.0.0.1:8000/api/map/capabilities  # 各 Provider 逐项能力状态
+curl http://127.0.0.1:8000/api/map/diagnose      # 真实调用一次，区分"Key 无效/服务未开通/配额用尽"
+curl "http://127.0.0.1:8000/api/map/traffic?lng=116.40&lat=39.91"  # 路况（多数情况会如实返回不可用）
+```
+
+`/api/map/capabilities` 会逐项列出**哪些能力当前可用**，因为**一把 Key 不等于开通了所有服务**。
+
 ## 已知限制
 
 - **仅支持单城市行程**，1–14 天；不做跨国多城市联程。
 - **不接入实时数据**：不提供实时客流、排队时长、天气与拥堵信息，也不伪造这些数据。
+- **实时路况默认不可用**：高德交通态势属高级服务接口（官方要求商务咨询），
+  百度路况的开放接口准入条件未核验。界面会如实显示"不可用"及原因。
 - **不做预订与支付**，不提供机票/火车票比价。
 - **营业时间普遍缺失**：高德 POI 多数不含结构化营业时间，因此该维度校验多为提示级别。
 - **步行量为近似值**：高德步行路径规划不返回步数，步行距离由路径距离近似，且只统计已验证路段。
 - **游客经验数据当前为示例数据**：项目未接入任何未经授权的内容抓取。
   详见 [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) 的调研结论与可选方案。
 - **无账号体系**：MVP 面向单用户/匿名会话，数据存本地 SQLite。
+- **⚠ 条款风险（公开部署前务必阅读）**：高德协议 3.5 禁止「直接存储、缓存或技术手段抓取」
+  其服务数据，而本项目会把 POI 持久化进 SQLite 以支持行程恢复。个人认证配额还有
+  **1 年有效期**且限定个人研究学习用途。公开部署或商业使用前请先取得相应授权，
+  详见 [`docs/MAP_PROVIDERS.md`](docs/MAP_PROVIDERS.md) §7。
 
 ## 文档
 
 | 文档 | 内容 |
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | 开发规范、安全边界、工作流程（**改代码前必读**） |
+| [`docs/MAP_PROVIDERS.md`](docs/MAP_PROVIDERS.md) | 地图架构、Provider 替换方法、无 Key/有 Key 能力对照、条款风险 |
 | [`docs/PRD.md`](docs/PRD.md) | 产品定位、用户场景、MVP 范围、验收标准 |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 系统架构、模块职责、数据流、关键设计决策 |
 | [`docs/TECH_STACK.md`](docs/TECH_STACK.md) | 技术栈、版本要求、选择理由 |

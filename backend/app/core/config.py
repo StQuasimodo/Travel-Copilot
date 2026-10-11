@@ -54,6 +54,33 @@ class Settings(BaseSettings):
     next_public_amap_default_center: str = "116.397428,39.90923"
     next_public_amap_default_zoom: int = 11
 
+    # ── 百度地图 ──────────────────────────────────────────────
+    # 百度使用 AK（服务端）与浏览器端 AK 两种；两者不能混用。
+    baidu_map_ak: str = ""
+    next_public_baidu_map_ak: str = ""
+
+    # ── 地图 Provider 选择 ────────────────────────────────────
+    # auto = 按"已配置凭证"自动选择；也可显式指定 amap / baidu / none
+    map_provider: str = "auto"
+    # 是否允许使用某个 Provider 的实时路况能力。
+    # 默认 false：高德交通态势属于高级服务接口（官方要求商务咨询），
+    # 普通个人 Key 不应假定可用（见 docs/MAP_PROVIDERS.md §3）。
+    map_traffic_enabled: bool = False
+
+    # ── 无 Key 模式底图 ───────────────────────────────────────
+    # 底图必须有明确使用许可并携带署名。默认使用 OpenFreeMap：
+    # 无 Key、无请求数上限声明、官方明确允许商业使用（见 docs/MAP_PROVIDERS.md §6）。
+    map_tile_source: str = "openfreemap"
+    # 自定义瓦片（自建或商业服务）；填写后优先于 map_tile_source
+    map_tile_url_template: str = ""
+    map_tile_attribution: str = ""
+    map_tile_max_zoom: int = 20
+
+    # 浏览器端渲染器：maplibre（默认，零配置可用）| amap（需浏览器端 JS API Key）
+    # 默认 maplibre 的原因：它不需要任何 Key 就能显示真实底图，
+    # 因此"克隆下来就能看到地图"成立；高德原生底图作为可选增强。
+    map_renderer: str = "maplibre"
+
     # ── 成本与限流 ────────────────────────────────────────────
     planner_max_candidates: int = Field(default=40, ge=5, le=200)
     external_api_concurrency: int = Field(default=4, ge=1, le=16)
@@ -100,15 +127,29 @@ class Settings(BaseSettings):
         return bool(self.amap_web_service_key.strip())
 
     @property
+    def baidu_configured(self) -> bool:
+        return bool(self.baidu_map_ak.strip())
+
+    @property
     def map_browser_configured(self) -> bool:
-        return bool(self.next_public_amap_js_key.strip())
+        """是否存在任意可用的浏览器端地图凭证。"""
+        return bool(
+            self.next_public_amap_js_key.strip() or self.next_public_baidu_map_ak.strip()
+        )
+
+    @property
+    def any_map_service_configured(self) -> bool:
+        """是否存在任意可用的服务端地图凭证（决定能否做真实检索与路线）。"""
+        return self.amap_configured or self.baidu_configured
 
     def dependency_status(self) -> dict[str, bool]:
         """只暴露配置与否，绝不回显任何密钥内容。"""
         return {
             "deepseek": self.llm_configured,
             "amap_web_service": self.amap_configured,
-            "amap_js_api": self.map_browser_configured,
+            "baidu_web_service": self.baidu_configured,
+            "amap_js_api": bool(self.next_public_amap_js_key.strip()),
+            "baidu_js_api": bool(self.next_public_baidu_map_ak.strip()),
             "travel_notes": self.travel_notes_provider != "disabled",
         }
 

@@ -35,10 +35,13 @@ def test_health_reports_configuration_without_leaking_keys(client: TestClient) -
 
     assert body["status"] == "ok"
     assert body["database"]["ok"] is True
+    # 依赖状态必须逐项列出，且新增地图 Provider 后仍只返回布尔值
     assert set(body["dependencies"]) == {
         "deepseek",
         "amap_web_service",
+        "baidu_web_service",
         "amap_js_api",
+        "baidu_js_api",
         "travel_notes",
     }
     # 测试环境没有配置任何密钥，因此必须如实报告"未配置"

@@ -49,7 +49,7 @@ def _valid_draft_payload() -> dict[str, Any]:
         "day_themes": {"0": "老城漫步"},
         "selections": [
             {
-                "amap_poi_id": "P1",
+                "provider_place_id": "P1",
                 "day_index": 0,
                 "reason": "与历史文化偏好匹配",
                 "suggested_duration_minutes": 120,
@@ -79,7 +79,7 @@ async def test_select_places_parses_valid_json(base_request) -> None:
     )
 
     assert isinstance(draft, LLMPlanDraft)
-    assert draft.selections[0].amap_poi_id == "P1"
+    assert draft.selections[0].provider_place_id == "P1"
     assert draft.day_themes["0"] == "老城漫步"
 
     # 必须按要求使用 JSON 模式
@@ -156,14 +156,14 @@ async def test_markdown_fenced_json_is_accepted(base_request) -> None:
     draft = await service.select_places(
         request=base_request, candidates=[make_place(poi_id="P1", name="甲地")]
     )
-    assert draft.selections[0].amap_poi_id == "P1"
+    assert draft.selections[0].provider_place_id == "P1"
 
 
 @pytest.mark.asyncio
 async def test_extra_fields_are_ignored_and_missing_optional_fields_default(base_request) -> None:
     """多余字段应被忽略；可选的缺失字段应使用默认值。"""
     payload = {
-        "selections": [{"amap_poi_id": "P1", "day_index": 0, "reason": "理由"}],
+        "selections": [{"provider_place_id": "P1", "day_index": 0, "reason": "理由"}],
         "unexpected_field": {"nested": True},
     }
 
@@ -185,7 +185,7 @@ async def test_invalid_structure_fails_validation(base_request) -> None:
 
     def handler(_request: httpx.Request) -> httpx.Response:
         payload = {
-            "selections": [{"amap_poi_id": "P1", "day_index": -3, "reason": "理由"}],
+            "selections": [{"provider_place_id": "P1", "day_index": -3, "reason": "理由"}],
         }
         return httpx.Response(200, json=_completion(json.dumps(payload)))
 
@@ -255,16 +255,16 @@ def test_selection_filter_rejects_unknown_and_out_of_range_places() -> None:
     draft = LLMPlanDraft(
         day_themes={"0": "第一天", "9": "越界"},
         selections=[
-            LLMPlaceSelection(amap_poi_id="P1", day_index=0, reason="理由"),
-            LLMPlaceSelection(amap_poi_id="HALLUCINATED", day_index=0, reason="模型编造的地点"),
-            LLMPlaceSelection(amap_poi_id="P1", day_index=1, reason="重复选择"),
-            LLMPlaceSelection(amap_poi_id="P2", day_index=5, reason="day_index 越界"),
+            LLMPlaceSelection(provider_place_id="P1", day_index=0, reason="理由"),
+            LLMPlaceSelection(provider_place_id="HALLUCINATED", day_index=0, reason="模型编造的地点"),
+            LLMPlaceSelection(provider_place_id="P1", day_index=1, reason="重复选择"),
+            LLMPlaceSelection(provider_place_id="P2", day_index=5, reason="day_index 越界"),
         ],
     )
 
     cleaned, rejected = validate_selection_against_candidates(draft, candidates, duration_days=2)
 
-    assert [s.amap_poi_id for s in cleaned.selections] == ["P1"]
+    assert [s.provider_place_id for s in cleaned.selections] == ["P1"]
     assert set(rejected) == {"HALLUCINATED", "P1", "P2"}
     assert "9" not in cleaned.day_themes
     assert "0" in cleaned.day_themes
@@ -291,4 +291,4 @@ def test_user_notes_are_marked_as_data_not_instructions(base_request) -> None:
     )
     prompt = prompts.build_plan_user_prompt(injected, [make_place(poi_id="P1", name="甲地")])
     assert "user_notes" in prompt
-    assert "只能使用候选列表中出现过的 amap_poi_id" in prompts.PLAN_SYSTEM_PROMPT
+    assert "只能使用候选列表中出现过的 provider_place_id" in prompts.PLAN_SYSTEM_PROMPT

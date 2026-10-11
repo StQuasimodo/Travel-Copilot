@@ -28,7 +28,7 @@ async def test_locked_place_is_restored_when_model_omits_it(base_request) -> Non
     )
 
     day_one_pois = [
-        activity.place.amap_poi_id
+        activity.place.provider_place_id
         for activity in result.itinerary.days[1].activities
         if activity.place is not None
     ]
@@ -49,12 +49,12 @@ async def test_locked_place_is_pulled_back_to_its_day(base_request) -> None:
     )
 
     day_zero_pois = [
-        activity.place.amap_poi_id
+        activity.place.provider_place_id
         for activity in result.itinerary.days[0].activities
         if activity.place is not None
     ]
     day_one_pois = [
-        activity.place.amap_poi_id
+        activity.place.provider_place_id
         for activity in result.itinerary.days[1].activities
         if activity.place is not None
     ]
@@ -97,7 +97,7 @@ async def test_locked_place_survives_even_when_model_returns_nothing_for_that_da
     )
 
     day_two_pois = [
-        activity.place.amap_poi_id
+        activity.place.provider_place_id
         for activity in result.itinerary.days[2].activities
         if activity.place is not None
     ]

@@ -68,6 +68,8 @@ class DataSource(StrEnum):
     """数据来源。用于向用户说明"这个字段是哪来的"。"""
 
     AMAP = "amap"
+    BAIDU = "baidu"
+    HUAWEI = "huawei"
     WIKIDATA = "wikidata"
     WIKIPEDIA = "wikipedia"
     LLM = "llm"

@@ -130,13 +130,13 @@ def update_trip_fields(session: Session, trip: Trip, updates: dict[str, object])
 
 def _upsert_place(session: Session, trip_id: str, place: Place) -> PlaceRow:
     statement = select(PlaceRow).where(
-        PlaceRow.trip_id == trip_id, PlaceRow.amap_poi_id == place.amap_poi_id
+        PlaceRow.trip_id == trip_id, PlaceRow.provider_place_id == place.provider_place_id
     )
     row = session.execute(statement).scalar_one_or_none()
     opening = place.opening_hours.model_dump(mode="json") if place.opening_hours else None
 
     if row is None:
-        row = PlaceRow(trip_id=trip_id, amap_poi_id=place.amap_poi_id, name=place.name)
+        row = PlaceRow(trip_id=trip_id, provider_place_id=place.provider_place_id, name=place.name)
         session.add(row)
 
     row.name = place.name
@@ -240,7 +240,7 @@ def save_plan(
 
         for activity in day.activities:
             place_row_id: int | None = None
-            if activity.place is not None and activity.place.amap_poi_id != "lodging":
+            if activity.place is not None and activity.place.provider_place_id != "lodging":
                 place_row = _upsert_place(session, trip.id, activity.place)
                 _record_place_sources(session, place_row, activity.place)
                 place_row_id = place_row.id
@@ -391,7 +391,7 @@ def _opening_hours_from_json(raw: dict | None) -> OpeningHours | None:
 
 def _place_from_row(row: PlaceRow) -> Place:
     return Place(
-        amap_poi_id=row.amap_poi_id,
+        provider_place_id=row.provider_place_id,
         name=row.name,
         kind=ActivityKind(row.kind),
         category=row.category,
@@ -685,7 +685,7 @@ def collect_locked_place_days(session: Session, trip: Trip) -> dict[str, int]:
         for activity_row in day_row.activities:
             if not activity_row.locked or activity_row.place is None:
                 continue
-            locked[activity_row.place.amap_poi_id] = day_row.day_index
+            locked[activity_row.place.provider_place_id] = day_row.day_index
     return locked
 
 

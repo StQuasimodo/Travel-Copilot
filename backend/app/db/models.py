@@ -112,13 +112,13 @@ class Place(Base):
 
     __tablename__ = "places"
     __table_args__ = (
-        UniqueConstraint("trip_id", "amap_poi_id", name="uq_place_trip_poi"),
+        UniqueConstraint("trip_id", "provider_place_id", name="uq_place_trip_poi"),
         Index("ix_places_trip", "trip_id"),
     )
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), nullable=False)
-    amap_poi_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    provider_place_id: Mapped[str] = mapped_column(String(64), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     kind: Mapped[str] = mapped_column(String(30), default="sightseeing", nullable=False)
     category: Mapped[str | None] = mapped_column(String(160), nullable=True)

@@ -172,9 +172,9 @@ def _improve_with_two_opt(
         for place in order:
             if previous_key is not None and previous_point is not None:
                 minutes += leg_minutes(
-                    previous_key, place.amap_poi_id, _haversine_meters(previous_point, place.location)
+                    previous_key, place.provider_place_id, _haversine_meters(previous_point, place.location)
                 )
-            previous_key = place.amap_poi_id
+            previous_key = place.provider_place_id
             previous_point = place.location
         return minutes
 
@@ -492,12 +492,12 @@ async def build_days(
 
     for day_index in range(constraints.duration_days):
         selected = [
-            places_by_id[selection.amap_poi_id]
+            places_by_id[selection.provider_place_id]
             for selection in draft.selections
-            if selection.day_index == day_index and selection.amap_poi_id in places_by_id
+            if selection.day_index == day_index and selection.provider_place_id in places_by_id
         ]
         reason_by_id = {
-            selection.amap_poi_id: selection
+            selection.provider_place_id: selection
             for selection in draft.selections
             if selection.day_index == day_index
         }
@@ -552,7 +552,7 @@ async def _schedule_single_day(
     if lodging_point is not None:
         lodging_place = _lodging_placeholder(constraints, lodging_point)
         keyed_places.append((LODGING_KEY, lodging_place))
-    keyed_places.extend((place.amap_poi_id, place) for place in ordered)
+    keyed_places.extend((place.provider_place_id, place) for place in ordered)
 
     matrix = _TravelMatrix()
     travel_minutes = await _build_travel_matrix(
@@ -605,7 +605,7 @@ def _lodging_placeholder(constraints: PlanningConstraints, point: GeoPoint) -> P
     from datetime import datetime, timezone
 
     return Place(
-        amap_poi_id=LODGING_KEY,
+        provider_place_id=LODGING_KEY,
         name=constraints.lodging_label or "住宿地",
         kind=ActivityKind.LODGING,
         location=point,
@@ -643,7 +643,7 @@ def _lay_out_timeline(
         # 通勤：即使取不到实际路线也要记录该段，
         # 否则"某两点之间没有可行方案"这件事在行程里会彻底消失，用户无从判断。
         if previous_key is not None and previous_point is not None:
-            leg = matrix.get(previous_key, place.amap_poi_id)
+            leg = matrix.get(previous_key, place.provider_place_id)
             if leg is not None:
                 legs.append(leg)
                 if leg.duration_minutes is not None and leg.verified:
@@ -657,12 +657,12 @@ def _lay_out_timeline(
                 cursor = open_minutes
                 arrival = open_minutes
 
-        selection = reason_by_id.get(place.amap_poi_id)
+        selection = reason_by_id.get(place.provider_place_id)
         suggested = getattr(selection, "suggested_duration_minutes", None)
         tips = list(getattr(selection, "tips", []) or [])
         reason = getattr(selection, "reason", None) or f"位于{constraints.destination}，与你的兴趣偏好匹配"
         # 规则补选的内容必须标为 rule，不能借用模型的名义
-        if place.amap_poi_id in rule_filled:
+        if place.provider_place_id in rule_filled:
             reason_source = DataSource.RULE
         elif getattr(selection, "reason", None):
             reason_source = DataSource.LLM
@@ -702,7 +702,7 @@ def _lay_out_timeline(
         departure = visit_start + visit_minutes
         activities.append(
             Activity(
-                key=place.amap_poi_id,
+                key=place.provider_place_id,
                 day_index=day_index,
                 order_index=len(activities),
                 kind=place.kind,
@@ -718,7 +718,7 @@ def _lay_out_timeline(
             )
         )
         cursor = departure
-        previous_key = place.amap_poi_id
+        previous_key = place.provider_place_id
         previous_point = place.location
 
         # 游览被午餐切分时的后半段
@@ -738,7 +738,7 @@ def _lay_out_timeline(
             continue_start = cursor
             activities.append(
                 Activity(
-                    key=continuation_key(place.amap_poi_id),
+                    key=continuation_key(place.provider_place_id),
                     day_index=day_index,
                     order_index=len(activities),
                     kind=place.kind,

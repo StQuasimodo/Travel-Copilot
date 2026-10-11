@@ -19,22 +19,31 @@ from app.schemas.enums import (
     DataSource,
     TransitMode,
 )
+from app.schemas.map import CoordSystem, MapProviderId, PlaceRef
 
 LNG_MIN, LNG_MAX = -180.0, 180.0
 LAT_MIN, LAT_MAX = -90.0, 90.0
 
 
 class GeoPoint(BaseModel):
-    """GCJ-02 坐标（高德坐标系，与 JS API 一致）。"""
+    """地理坐标。
+
+    坐标系由承载它的模型声明（Place.coordinate_system / RouteResult.coordinate_system）。
+    本类型刻意不带坐标系标签，但**任何跨来源使用前都必须确认坐标系一致**，
+    混用 GCJ-02 与 WGS-84 会让地点偏移几十到几百米。转换见 app/services/map/coordinates.py。
+    """
 
     model_config = ConfigDict(extra="forbid")
 
     lng: Annotated[float, Field(ge=LNG_MIN, le=LNG_MAX)]
     lat: Annotated[float, Field(ge=LAT_MIN, le=LAT_MAX)]
 
-    @property
-    def amap_location(self) -> str:
-        """高德接口要求的 '经度,纬度' 格式，小数不超过 6 位。"""
+    def location_string(self) -> str:
+        """'经度,纬度' 字符串，小数 6 位。
+
+        这是高德与百度都接受的坐标传参格式（两者精度要求相同），
+        因此放在中立模型上而不是某个厂商的客户端里。
+        """
         return f"{self.lng:.6f},{self.lat:.6f}"
 
     @property
@@ -43,8 +52,12 @@ class GeoPoint(BaseModel):
         return not (abs(self.lng) < 1e-6 and abs(self.lat) < 1e-6)
 
     @classmethod
-    def parse_amap(cls, raw: str | None) -> GeoPoint | None:
-        """解析高德返回的 '116.397,39.909' 字符串。解析失败返回 None 而非猜值。"""
+    def parse_pair(cls, raw: str | None) -> GeoPoint | None:
+        """解析 '116.397,39.909' 字符串。
+
+        高德与百度的坐标字段格式一致，因此解析逻辑中立共享。
+        解析失败返回 None 而非猜值。
+        """
         if not raw or not isinstance(raw, str):
             return None
         parts = raw.split(",")
@@ -120,15 +133,25 @@ class CostEstimate(BaseModel):
 class Place(BaseModel):
     """一个真实存在的游玩/用餐地点。
 
-    只有通过高德 POI 检索得到 amap_poi_id 的地点才能进入行程。
+    只有通过地图服务商 POI 检索得到 provider 唯一标识的地点才能进入行程
+    （见 AGENTS.md §3.1：不允许模型发明地点）。
+
+    字段刻意保持厂商中立：标识、评分、分类都只表示"某个地图服务商返回的值"，
+    具体是哪家由 provider 字段决定。这样换供应商不需要改规划逻辑。
     """
 
     model_config = ConfigDict(extra="forbid")
 
-    amap_poi_id: Annotated[str, Field(min_length=1, max_length=64)]
+    # 提供该地点数据的服务商与坐标系。默认值保持与既有数据兼容（高德 GCJ-02）。
+    provider: MapProviderId = MapProviderId.AMAP
+    coordinate_system: CoordSystem = CoordSystem.GCJ02
+
+    provider_place_id: Annotated[str, Field(min_length=1, max_length=128)]
     name: Annotated[str, Field(min_length=1, max_length=120)]
     kind: ActivityKind = ActivityKind.SIGHTSEEING
-    category: str | None = Field(default=None, max_length=120, description="高德 POI type 原文")
+    category: str | None = Field(
+        default=None, max_length=120, description="服务商原始 POI 类型文本"
+    )
     location: GeoPoint
     address: str | None = Field(default=None, max_length=200)
     city: str | None = Field(default=None, max_length=60)
@@ -141,7 +164,12 @@ class Place(BaseModel):
     fetched_at: datetime
     raw_tags: list[str] = Field(default_factory=list)
 
-    @field_validator("amap_poi_id", "name")
+    @property
+    def ref(self) -> PlaceRef:
+        """跨服务商唯一的地点引用，用于去重与持久化。"""
+        return PlaceRef(provider=self.provider, provider_place_id=self.provider_place_id)
+
+    @field_validator("provider_place_id", "name")
     @classmethod
     def _strip(cls, value: str) -> str:
         return value.strip()
@@ -150,8 +178,11 @@ class Place(BaseModel):
 class RouteLeg(BaseModel):
     """两个活动之间的真实交通段。
 
-    耗时/距离只能来自高德路径规划。取不到时 duration_minutes 为 None 且
-    verified 为 False —— 不允许用直线距离或估算值冒充真实耗时。
+    耗时/距离只能来自地图服务商的路径规划接口。取不到时 duration_minutes 为 None 且
+    verified 为 False —— 不允许用直线距离或估算值冒充真实耗时（AGENTS.md §3.2）。
+
+    coordinate_system 说明 polyline 的坐标系：无 Key 模式下前端可能用 WGS-84 底图渲染，
+    必须知道自己拿到的是 GCJ-02 还是 BD-09，否则折线会整体偏移。
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -162,6 +193,8 @@ class RouteLeg(BaseModel):
     distance_meters: Annotated[int | None, Field(default=None, ge=0)] = None
     duration_minutes: Annotated[int | None, Field(default=None, ge=0)] = None
     verified: bool = False
+    provider: MapProviderId = MapProviderId.AMAP
+    coordinate_system: CoordSystem = CoordSystem.GCJ02
     source: DataSource = DataSource.AMAP
     confidence: Confidence = Confidence.UNKNOWN
     polyline: list[GeoPoint] = Field(default_factory=list)

@@ -232,7 +232,7 @@ def test_invalid_coordinate_is_error(constraints: PlanningConstraints) -> None:
     from app.schemas.place import GeoPoint, Place
 
     broken = Place(
-        amap_poi_id="P1",
+        provider_place_id="P1",
         name="坐标异常地点",
         location=GeoPoint(lng=0.0, lat=0.0),
         fetched_at=make_place(poi_id="x", name="x").fetched_at,

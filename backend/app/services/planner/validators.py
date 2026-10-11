@@ -88,7 +88,7 @@ class PlanValidator:
             if activity.place is None:
                 continue
             place = activity.place
-            if not place.amap_poi_id or place.amap_poi_id == "lodging":
+            if not place.provider_place_id or place.provider_place_id == "lodging":
                 issues.append(
                     ValidationIssue(
                         code=IssueCode.PLACE_NOT_FOUND,

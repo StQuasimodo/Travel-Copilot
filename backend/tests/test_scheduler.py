@@ -93,7 +93,7 @@ def _draft(selections: list[tuple[str, int]], *, meals: list | None = None) -> L
         day_themes={"0": "第一天"},
         selections=[
             LLMPlaceSelection(
-                amap_poi_id=poi_id,
+                provider_place_id=poi_id,
                 day_index=day_index,
                 reason="测试推荐理由",
                 suggested_duration_minutes=90,
@@ -179,7 +179,7 @@ async def test_build_days_preserves_order_without_geographic_anchor(
 
     near = make_place(poi_id="NEAR", name="近处", lng=120.151, lat=30.281)
     far = make_place(poi_id="FAR", name="远处", lng=120.35, lat=30.45)
-    places = {place.amap_poi_id: place for place in (near, far)}
+    places = {place.provider_place_id: place for place in (near, far)}
 
     client = FakeAmapClient()
     days = await build_days(
@@ -190,7 +190,7 @@ async def test_build_days_preserves_order_without_geographic_anchor(
     )
 
     day_zero = days[0]
-    visit_order = [a.place.amap_poi_id for a in day_zero.activities if a.place is not None]
+    visit_order = [a.place.provider_place_id for a in day_zero.activities if a.place is not None]
     assert visit_order == ["FAR", "NEAR"]
 
     transit_activities = [a for a in day_zero.activities if a.kind is ActivityKind.TRANSIT]
@@ -222,7 +222,7 @@ async def test_build_days_orders_by_proximity_from_lodging(
         client=FakeAmapClient(),  # type: ignore[arg-type]
     )
 
-    visit_order = [a.place.amap_poi_id for a in days[0].activities if a.place is not None]
+    visit_order = [a.place.provider_place_id for a in days[0].activities if a.place is not None]
     assert visit_order == ["NEAR", "FAR"], "应从离住宿最近的地点开始"
 
 
@@ -233,7 +233,7 @@ async def test_build_days_uses_real_route_duration_in_timeline(
     """时间轴上的通勤耗时必须等于路径规划返回的耗时。"""
     first = make_place(poi_id="P1", name="甲地", lng=120.15, lat=30.28)
     second = make_place(poi_id="P2", name="乙地", lng=120.16, lat=30.29)
-    places = {place.amap_poi_id: place for place in (first, second)}
+    places = {place.provider_place_id: place for place in (first, second)}
 
     client = FakeAmapClient()
     days = await build_days(
@@ -263,7 +263,7 @@ async def test_build_days_marks_unavailable_routes_without_inventing_duration(
     """路径规划失败时不得编造耗时，必须显式标记为未验证。"""
     first = make_place(poi_id="P1", name="甲地", lng=120.15, lat=30.28)
     second = make_place(poi_id="P2", name="乙地", lng=120.16, lat=30.29)
-    places = {place.amap_poi_id: place for place in (first, second)}
+    places = {place.provider_place_id: place for place in (first, second)}
 
     days = await build_days(
         constraints=constraints,
@@ -291,7 +291,7 @@ async def test_lunch_is_placed_inside_window(constraints: PlanningConstraints) -
         draft=LLMPlanDraft(
             selections=[
                 LLMPlaceSelection(
-                    amap_poi_id="P1",
+                    provider_place_id="P1",
                     day_index=0,
                     reason="全天游览",
                     suggested_duration_minutes=300,
@@ -362,7 +362,7 @@ async def test_lodging_is_used_as_start_point(constraints: PlanningConstraints) 
         places_by_id={"FAR": very_far, "NEAR": near_lodging},
         client=FakeAmapClient(),  # type: ignore[arg-type]
     )
-    order = [a.place.amap_poi_id for a in days[0].activities if a.place is not None]
+    order = [a.place.provider_place_id for a in days[0].activities if a.place is not None]
     assert order[0] == "NEAR", "应从距离住宿更近的地点开始"
 
 

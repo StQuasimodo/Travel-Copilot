@@ -337,22 +337,22 @@ def validate_selection_against_candidates(
     这是「模型不得发明地点」这条产品原则的执行点。返回被拒绝的 POI ID 便于
     在响应中如实告知用户模型曾给出无效内容。
     """
-    by_id = {place.amap_poi_id: place for place in candidates}
+    by_id = {place.provider_place_id: place for place in candidates}
     rejected: list[str] = []
     seen: set[str] = set()
     kept: list[Any] = []
 
     for selection in draft.selections:
-        if selection.amap_poi_id not in by_id:
-            rejected.append(selection.amap_poi_id)
+        if selection.provider_place_id not in by_id:
+            rejected.append(selection.provider_place_id)
             continue
-        if selection.amap_poi_id in seen:
-            rejected.append(selection.amap_poi_id)
+        if selection.provider_place_id in seen:
+            rejected.append(selection.provider_place_id)
             continue
         if not 0 <= selection.day_index < duration_days:
-            rejected.append(selection.amap_poi_id)
+            rejected.append(selection.provider_place_id)
             continue
-        seen.add(selection.amap_poi_id)
+        seen.add(selection.provider_place_id)
         kept.append(selection)
 
     meals = [meal for meal in draft.meals if 0 <= meal.day_index < duration_days]

@@ -8,7 +8,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Annotated
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.enums import (
     ActivityKind,
@@ -31,11 +31,18 @@ from app.schemas.travel import TravelRequest, TripSummary
 
 
 class LLMPlaceSelection(BaseModel):
-    """模型对单个地点的选择结果。"""
+    """模型对单个地点的选择结果。
 
-    model_config = ConfigDict(extra="ignore")
+    字段名从 provider_place_id 迁移到 provider_place_id 后，模型仍可能沿用旧名，
+    因此这里同时接受两者（前者作为过渡期别名），避免因字段名变化导致整份草稿作废。
+    """
 
-    amap_poi_id: Annotated[str, Field(min_length=1, max_length=64)]
+    model_config = ConfigDict(extra="ignore", populate_by_name=True)
+
+    provider_place_id: Annotated[
+        str,
+        Field(min_length=1, max_length=128, validation_alias=AliasChoices("provider_place_id", "provider_place_id")),
+    ]
     day_index: Annotated[int, Field(ge=0, le=20)]
     reason: Annotated[str, Field(min_length=1, max_length=300, description="推荐理由")]
     suggested_duration_minutes: Annotated[int | None, Field(default=None, ge=15, le=480)] = None
@@ -59,7 +66,11 @@ class LLMMealSuggestion(BaseModel):
     slot: ActivityKind = ActivityKind.MEAL
     area_hint: str | None = Field(default=None, max_length=80)
     cuisine_hint: str | None = Field(default=None, max_length=80)
-    amap_poi_id: str | None = Field(default=None, max_length=64)
+    provider_place_id: str | None = Field(
+        default=None,
+        max_length=128,
+        validation_alias=AliasChoices("provider_place_id", "provider_place_id"),
+    )
     note: str | None = Field(default=None, max_length=200)
 
 

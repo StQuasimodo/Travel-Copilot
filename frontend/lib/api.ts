@@ -7,16 +7,20 @@
  */
 
 import type {
+  ActiveMapConfig,
   ApiErrorBody,
   CreateTripPayload,
   HealthResponse,
   MapConfigResponse,
+  MapDiagnoseReport,
+  MapProviderInfo,
   MetaOptions,
   PlaceSearchResponse,
   PlanRequestPayload,
   PlanVersionRecord,
   ReplanResponse,
   RevisionRecord,
+  TrafficResultDto,
   TripDetail,
   TripSummary,
 } from './types';
@@ -54,6 +58,9 @@ export class ApiError extends Error {
     return (
       this.code === 'LLM_NOT_CONFIGURED' ||
       this.code === 'AMAP_NOT_CONFIGURED' ||
+      this.code === 'BAIDU_NOT_CONFIGURED' ||
+      this.code === 'MAP_PROVIDER_NOT_CONFIGURED' ||
+      this.code === 'MAP_CAPABILITY_UNAVAILABLE' ||
       this.code === 'MAP_BROWSER_NOT_CONFIGURED'
     );
   }
@@ -165,6 +172,21 @@ export const getHealth = () => request<HealthResponse>('/health');
 export const getMetaOptions = () => request<MetaOptions>('/meta/options');
 
 export const getMapConfig = () => request<MapConfigResponse>('/config/map');
+
+// ── 地图 Provider ─────────────────────────────────────────────
+
+/** 当前生效的地图配置（含底图瓦片与坐标系）。 */
+export const getActiveMapConfig = () => request<ActiveMapConfig>('/map/config');
+
+/** 所有 Provider 的能力状态，用于逐项显示可用性。 */
+export const getMapCapabilities = () => request<MapProviderInfo[]>('/map/capabilities');
+
+/** 对当前 Provider 做一次真实能力诊断（会消耗少量上游配额）。 */
+export const diagnoseMapProvider = () => request<MapDiagnoseReport>('/map/diagnose');
+
+/** 查询实时路况。多数情况下返回 available=false 并说明原因。 */
+export const getTraffic = (lng: number, lat: number, radius = 1000) =>
+  request<TrafficResultDto>(`/map/traffic?lng=${lng}&lat=${lat}&radius=${radius}`);
 
 // ── 旅行计划 ──────────────────────────────────────────────────
 

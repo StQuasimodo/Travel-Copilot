@@ -18,7 +18,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { MapPinned, RefreshCw, Sparkles } from 'lucide-react';
 
 import { AppHeader } from '@/components/app-header';
-import { AmapView } from '@/components/map/amap-view';
+import { MapView } from '@/components/map';
 import { DayTimeline } from '@/components/timeline/day-timeline';
 import { EditToolbar } from '@/components/trip/edit-toolbar';
 import { IssuesPanel } from '@/components/trip/issues-panel';
@@ -442,16 +442,18 @@ export default function TripWorkspacePage() {
                       </span>
                     ) : null}
                   </div>
-                  <AmapView
+                  <MapView
                     activities={selectedDayActivities}
                     selectedKey={selectedKey}
                     onSelectActivity={handleSelectActivity}
                     height={460}
                   />
+                  {/* 图例由地图组件内部渲染（它会根据是否有真实路线动态调整说明），
+                      这里只补充与数据无关的通用说明，避免出现两份重复的图例。 */}
                   <ul className="space-y-1 text-[12px] leading-relaxed text-sand-500">
                     <li>· 标记上的编号与时间轴中的顺序一致，点击标记或卡片会在另一侧同步高亮。</li>
-                    <li>· 虚线表示这段路线未能从高德获取有效路径，耗时未知；实线为已核实路线。</li>
                     <li>· 只画当天有坐标的地点，交通与休息等没有独立地点的安排不会出现在地图上。</li>
+                    <li>· 底图与地点数据来源相互独立：换底图不会改变行程内容。</li>
                   </ul>
                 </div>
 

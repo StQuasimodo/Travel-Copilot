@@ -1,3 +1,3 @@
-from app.api.routes import config, health, places, routes, trips
+from app.api.routes import config, health, map, places, routes, trips
 
-__all__ = ["config", "health", "places", "routes", "trips"]
+__all__ = ["config", "health", "map", "places", "routes", "trips"]

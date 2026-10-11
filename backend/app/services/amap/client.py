@@ -22,11 +22,13 @@ from app.core.config import Settings, get_settings
 from app.core.errors import ErrorCode, NotConfiguredError, UpstreamError
 from app.core.logging import get_logger, timed
 from app.schemas.enums import ActivityKind, Confidence, CostSource, DataSource, TransitMode
+from app.schemas.map import CoordSystem, MapProviderId
 from app.schemas.place import CostEstimate, GeoPoint, OpeningHours, Place, RouteLeg
 
 logger = get_logger(__name__)
 
-REST_BASE = "https://restapi.amap.com"
+# 高德 Web 服务 API 默认入口。可覆盖，便于针对本地 mock 服务器做集成测试。
+AMAP_REST_BASE = "https://restapi.amap.com"
 
 # 信息码里代表"配额/权限"类问题的取值，用于给出可操作的提示而不是笼统报错
 _QUOTA_INFO_CODES = frozenset(
@@ -127,10 +129,13 @@ class AmapClient:
         settings: Settings | None = None,
         *,
         client: httpx.AsyncClient | None = None,
+        base_url: str | None = None,
     ) -> None:
         self._settings = settings or get_settings()
         self._client = client
         self._owns_client = client is None
+        # 允许指向本地 mock 服务器，便于在不消耗真实配额的前提下做集成测试
+        self._base_url = (base_url or AMAP_REST_BASE).rstrip("/")
         self._semaphore = asyncio.Semaphore(self._settings.external_api_concurrency)
         self._place_cache: TtlCache[str, Place] = TtlCache(
             maxsize=1024, ttl_seconds=self._settings.cache_poi_ttl_seconds, name="amap_place"
@@ -201,7 +206,7 @@ class AmapClient:
         if self._settings.amap_sign_enabled and self._settings.amap_web_service_secret:
             cleaned["sig"] = _md5_signature(cleaned, self._settings.amap_web_service_secret)
 
-        url = f"{REST_BASE}{path}"
+        url = f"{self._base_url}{path}"
         client = await self._get_client()
         max_attempts = 2  # 首次 + 1 次重试；不对配额/鉴权错误重试
         last_error: Exception | None = None
@@ -271,7 +276,7 @@ class AmapClient:
         """把高德 POI 原始对象转成内部模型。坐标缺失直接返回 None（不猜）。"""
         poi_id = str(raw.get("id") or "").strip()
         name = str(raw.get("name") or "").strip()
-        location = GeoPoint.parse_amap(raw.get("location"))
+        location = GeoPoint.parse_pair(raw.get("location"))
         if not poi_id or not name or location is None:
             return None
 
@@ -325,7 +330,7 @@ class AmapClient:
             address = None
 
         return Place(
-            amap_poi_id=poi_id,
+            provider_place_id=poi_id,
             name=name,
             kind=kind,
             category=category,
@@ -373,7 +378,7 @@ class AmapClient:
             place = self._parse_place(raw)
             if place is not None:
                 places.append(place)
-                self._place_cache.set(place.amap_poi_id, place)
+                self._place_cache.set(place.provider_place_id, place)
         return places
 
     async def search_around(
@@ -389,7 +394,7 @@ class AmapClient:
         payload = await self._request(
             "/v5/place/around",
             {
-                "location": center.amap_location,
+                "location": center.location_string(),
                 "keywords": keywords,
                 "types": types,
                 "radius": min(max(radius_meters, 100), 50000),
@@ -405,7 +410,7 @@ class AmapClient:
             place = self._parse_place(raw)
             if place is not None:
                 places.append(place)
-                self._place_cache.set(place.amap_poi_id, place)
+                self._place_cache.set(place.provider_place_id, place)
         return places
 
     async def get_place_detail(self, poi_id: str) -> Place | None:
@@ -444,7 +449,7 @@ class AmapClient:
         geocodes = payload.get("geocodes") or []
         if not geocodes or not isinstance(geocodes[0], dict):
             return None
-        point = GeoPoint.parse_amap(geocodes[0].get("location"))
+        point = GeoPoint.parse_pair(geocodes[0].get("location"))
         if point is not None:
             self._geocode_cache.set(cache_key, point)
         return point
@@ -453,7 +458,7 @@ class AmapClient:
         """坐标 → 结构化地址。"""
         payload = await self._request(
             "/v3/geocode/regeo",
-            {"location": point.amap_location, "extensions": "base"},
+            {"location": point.location_string(), "extensions": "base"},
             operation="逆地理编码",
         )
         regeocode = payload.get("regeocode")
@@ -468,7 +473,7 @@ class AmapClient:
             return []
         points: list[GeoPoint] = []
         for chunk in raw_polyline.split(";"):
-            point = GeoPoint.parse_amap(chunk)
+            point = GeoPoint.parse_pair(chunk)
             if point is not None:
                 points.append(point)
         # 折线只用于地图展示，点数过多会显著撑大响应体
@@ -492,7 +497,7 @@ class AmapClient:
         失败时返回 verified=False 的 RouteLeg 而不是抛异常，让上层继续排程并
         产生一条可见的 warning —— 静默丢数据比失败更危险。
         """
-        cache_key = f"{mode}|{origin.amap_location}|{destination.amap_location}|{city or ''}"
+        cache_key = f"{mode}|{origin.location_string()}|{destination.location_string()}|{city or ''}"
         cached = self._route_cache.get(cache_key)
         if cached is not None:
             return RouteLeg(
@@ -509,8 +514,8 @@ class AmapClient:
             )
 
         params: dict[str, Any] = {
-            "origin": origin.amap_location,
-            "destination": destination.amap_location,
+            "origin": origin.location_string(),
+            "destination": destination.location_string(),
             "show_fields": "cost,polyline",
         }
         if mode is TransitMode.TRANSIT:
@@ -642,17 +647,17 @@ class AmapClient:
         key = self._ensure_configured()
         parts = [
             f"key={key}",
-            f"location={center.amap_location}",
+            f"location={center.location_string()}",
             f"zoom={zoom}",
             f"size={size}",
         ]
         for index, marker in enumerate(markers or []):
-            parts.append(f"markers=mid,0x1E88E5,{index + 1}:{marker.amap_location}")
+            parts.append(f"markers=mid,0x1E88E5,{index + 1}:{marker.location_string()}")
         for path in paths or []:
             if len(path) >= 2:
-                encoded = ";".join(p.amap_location for p in path)
+                encoded = ";".join(p.location_string() for p in path)
                 parts.append(f"paths=0x1E88E5,0.8,5,,{encoded}")
-        return f"{REST_BASE}/v3/staticmap?{'&'.join(parts)}"
+        return f"{self._base_url}/v3/staticmap?{'&'.join(parts)}"
 
     # ── 缓存统计 ──────────────────────────────────────────────
 
