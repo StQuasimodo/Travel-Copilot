@@ -1,0 +1,29 @@
+[project]
+name = "travel-copilot-backend"
+version = "0.1.0"
+description = "AI 旅行规划后端：真实地图数据 + 结构化模型规划 + 确定性约束校验"
+requires-python = ">=3.11,<3.14"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+filterwarnings = [
+    "ignore::DeprecationWarning",
+]
+markers = [
+    "live: 需要真实 API Key 的联网测试，默认跳过（用 -m live 显式运行）",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.mypy]
+python_version = "3.11"
+warn_unused_ignores = true
+ignore_missing_imports = true

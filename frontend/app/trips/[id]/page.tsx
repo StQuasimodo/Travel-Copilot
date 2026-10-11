@@ -1,0 +1,542 @@
+'use client';
+
+/**
+ * 行程工作台（产品核心界面）。
+ *
+ * 关键设计：
+ * - 地图与时间轴共享同一个 selectedKey：点地图高亮卡片、点卡片高亮地图标记，
+ *   这是"地图上的点"和"时间轴上的卡片"一一对应的产品要求（docs/PRD.md §6.6）。
+ * - 所有修改都走后端接口，成功后整体替换 detail（含 issues 与 degraded），
+ *   绝不在前端本地拼装一份与校验结果不一致的行程（AGENTS.md §3.9）。
+ * - 移动端把地图排在时间轴之前：先建立地理概念，再看具体安排。
+ * - 时间轴卡片由 DayTimeline 提供 `id="activity-{key}"`，这里据此做滚动定位。
+ */
+
+import Link from 'next/link';
+import { useParams } from 'next/navigation';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { MapPinned, RefreshCw, Sparkles } from 'lucide-react';
+
+import { AppHeader } from '@/components/app-header';
+import { AmapView } from '@/components/map/amap-view';
+import { DayTimeline } from '@/components/timeline/day-timeline';
+import { EditToolbar } from '@/components/trip/edit-toolbar';
+import { IssuesPanel } from '@/components/trip/issues-panel';
+import { OverviewPanel } from '@/components/trip/overview-panel';
+import { Alert, Badge, Button, EmptyState, LoadingState } from '@/components/ui';
+import {
+  ApiError,
+  deleteActivity,
+  getTrip,
+  lockActivity,
+  moveActivity,
+  planTrip,
+} from '@/lib/api';
+import { formatDateLabel, formatDateRange, formatDateTime, formatDuration } from '@/lib/format';
+import type {
+  Activity,
+  PlanRequestPayload,
+  PlanTrigger,
+  ReplanResponse,
+  TripDetail,
+} from '@/lib/types';
+import { cn } from '@/lib/utils';
+
+interface Notice {
+  tone: 'info' | 'success' | 'warning' | 'danger' | 'config';
+  title: string;
+  message: string;
+  /** 配置类与危险类错误带出的修复指引 */
+  hint?: string | null;
+  /** 后端 Pydantic 校验失败的字段明细，必须让用户看到 */
+  fields?: { field: string; message: string }[];
+}
+
+const PLAN_TRIGGER_TITLES: Record<PlanTrigger, string> = {
+  initial: '已生成行程',
+  preferences_changed: '已按新偏好重新规划',
+  natural_language: '已按你的要求重新规划',
+  manual_edit: '已更新行程',
+  regenerate: '已重新规划',
+};
+
+/**
+ * 与 Button variant="secondary" size="sm" 保持一致的链接样式。
+ * Button 渲染的是 <button>，把 <Link> 塞进去会产生 button 嵌套 a 的无效结构。
+ */
+const SECONDARY_LINK_CLASSES =
+  'inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-sand-300 bg-white px-3 text-[13px] font-medium text-sand-800 transition-colors hover:bg-sand-100';
+
+function findActivity(detail: TripDetail, activityKey: string): Activity | undefined {
+  for (const day of detail.itinerary.days) {
+    const matched = day.activities.find((activity) => activity.key === activityKey);
+    if (matched) return matched;
+  }
+  return undefined;
+}
+
+/** 把任意异常收敛成可渲染的提示，并按错误码选择语气（配置缺失 ≠ 失败，重试没用）。 */
+function noticeFromApiError(caught: unknown, title: string): Notice {
+  if (caught instanceof ApiError) {
+    const tone: Notice['tone'] = caught.isConfigurationError
+      ? 'config'
+      : caught.isRateLimited
+        ? 'warning'
+        : 'danger';
+    return {
+      tone,
+      title,
+      message: caught.message,
+      hint: caught.hint,
+      fields: caught.fieldErrors,
+    };
+  }
+  return {
+    tone: 'danger',
+    title,
+    message: caught instanceof Error ? caught.message : '发生了未知错误，请稍后重试。',
+    hint: null,
+    fields: [],
+  };
+}
+
+export default function TripWorkspacePage() {
+  const { id: tripId } = useParams<{ id: string }>();
+
+  const [detail, setDetail] = useState<TripDetail | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<Notice | null>(null);
+  const [selectedDayIndex, setSelectedDayIndex] = useState(0);
+  const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [planning, setPlanning] = useState(false);
+  // 用于「重新加载」按钮：递增即可重跑下面的加载 effect
+  const [reloadToken, setReloadToken] = useState(0);
+  /**
+   * 同一帧内的连点只能靠 ref 拦住：React 的 state 更新是异步的，
+   * 只按 planning / busyKey 判断会漏掉快速双击，导致一次点击触发两次规划。
+   */
+  const inFlightRef = useRef(false);
+
+  useEffect(() => {
+    if (!tripId) return;
+    let cancelled = false;
+    setLoading(true);
+    setError(null);
+    setSelectedKey(null);
+    setSelectedDayIndex(0);
+
+    getTrip(tripId)
+      .then((data) => {
+        if (!cancelled) setDetail(data);
+      })
+      .catch((caught: unknown) => {
+        if (cancelled) return;
+        setError(
+          caught instanceof ApiError ? caught.message : '无法读取行程，请稍后重试。',
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [tripId, reloadToken]);
+
+  // 选中任一活动（地图标记或时间轴卡片）后，把对应卡片滚到视野中央
+  useEffect(() => {
+    if (!selectedKey || typeof document === 'undefined') return;
+    const node = document.getElementById(`activity-${selectedKey}`);
+    node?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }, [selectedKey]);
+
+  const applyReplanResponse = useCallback((response: ReplanResponse, title: string) => {
+    setDetail(response.detail);
+    // 被删掉或被替换的活动可能已不在行程里，清掉选中状态，避免高亮悬空
+    setSelectedKey((previous) =>
+      previous && findActivity(response.detail, previous) ? previous : null,
+    );
+    setNotice({
+      tone: 'success',
+      title,
+      message:
+        response.applied_summary ||
+        `已更新到方案 v${response.plan_version}，并重新跑过约束校验。`,
+    });
+  }, []);
+
+  const runPlan = useCallback(
+    async (payload: PlanRequestPayload) => {
+      if (!tripId || inFlightRef.current) return;
+      inFlightRef.current = true;
+      setPlanning(true);
+      setNotice(null);
+      try {
+        const response = await planTrip(tripId, payload);
+        applyReplanResponse(
+          response,
+          PLAN_TRIGGER_TITLES[response.trigger] ?? '行程已更新',
+        );
+      } catch (caught: unknown) {
+        setNotice(noticeFromApiError(caught, '规划失败'));
+      } finally {
+        inFlightRef.current = false;
+        setPlanning(false);
+      }
+    },
+    [tripId, applyReplanResponse],
+  );
+
+  // EditToolbar 的 onPlan 在 effect 依赖里可能出现，保持引用稳定
+  const handlePlanRequest = useCallback(
+    (payload: PlanRequestPayload) => {
+      void runPlan(payload);
+    },
+    [runPlan],
+  );
+
+  const handleRegenerate = () => {
+    void runPlan({ regenerate: true });
+  };
+
+  const handleSelectActivity = (activityKey: string) => {
+    setSelectedKey(activityKey);
+  };
+
+  const handleSelectDay = (index: number) => {
+    setSelectedDayIndex(index);
+    const target = detail?.itinerary.days[index];
+    if (selectedKey && target && !target.activities.some((item) => item.key === selectedKey)) {
+      setSelectedKey(null);
+    }
+  };
+
+  const handleDeleteActivity = async (activityKey: string) => {
+    // 规划或其它修改在途时不再发起第二个请求：并发修改同一份行程会互相覆盖
+    if (!tripId || inFlightRef.current) return;
+    inFlightRef.current = true;
+    setBusyKey(activityKey);
+    setNotice(null);
+    try {
+      const response = await deleteActivity(tripId, activityKey);
+      applyReplanResponse(response, '已删除该活动');
+    } catch (caught: unknown) {
+      setNotice(noticeFromApiError(caught, '删除失败'));
+    } finally {
+      inFlightRef.current = false;
+      setBusyKey(null);
+    }
+  };
+
+  const handleMoveActivity = async (activityKey: string, direction: -1 | 1) => {
+    if (!tripId || !detail || inFlightRef.current) return;
+    const target = findActivity(detail, activityKey);
+    if (!target) return;
+    inFlightRef.current = true;
+    setBusyKey(activityKey);
+    setNotice(null);
+    try {
+      // 后端要求显式带上 day_index（顺序调整只在当天内进行）
+      const response = await moveActivity(tripId, activityKey, target.day_index, direction);
+      applyReplanResponse(response, direction === -1 ? '已上移该活动' : '已下移该活动');
+    } catch (caught: unknown) {
+      setNotice(noticeFromApiError(caught, '调整顺序失败'));
+    } finally {
+      inFlightRef.current = false;
+      setBusyKey(null);
+    }
+  };
+
+  const handleToggleLock = async (activityKey: string, locked: boolean) => {
+    if (!tripId || inFlightRef.current) return;
+    inFlightRef.current = true;
+    setBusyKey(activityKey);
+    setNotice(null);
+    try {
+      const updated = await lockActivity(tripId, activityKey, locked);
+      setDetail(updated);
+      setSelectedKey((previous) =>
+        previous && findActivity(updated, previous) ? previous : null,
+      );
+      // 只说"状态已保存"：锁定对排程的影响由后端决定，前端不替后端承诺结果
+      setNotice({
+        tone: 'success',
+        title: locked ? '已锁定该安排' : '已取消锁定',
+        message: '锁定状态已保存。',
+      });
+    } catch (caught: unknown) {
+      setNotice(noticeFromApiError(caught, '锁定状态修改失败'));
+    } finally {
+      inFlightRef.current = false;
+      setBusyKey(null);
+    }
+  };
+
+  const days = detail ? detail.itinerary.days : [];
+  // 重新规划后日期数量可能变化，这里夹紧索引，保证不会越界崩溃
+  const safeDayIndex = days.length === 0 ? 0 : Math.min(Math.max(selectedDayIndex, 0), days.length - 1);
+  const selectedDay = days[safeDayIndex] ?? null;
+  const selectedDayActivities = selectedDay ? selectedDay.activities : [];
+  const hasAnyActivity = days.some((day) => day.activities.length > 0);
+  const isEmpty = detail !== null && (detail.plan_version === 0 || !hasAnyActivity);
+  const mutationBlocked = planning || busyKey !== null;
+
+  return (
+    <div className="min-h-screen">
+      <AppHeader />
+      <main className="mx-auto w-full max-w-[1400px] space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+        {loading ? (
+          <LoadingState
+            title="正在读取行程…"
+            description="加载行程详情、约束校验结果与降级说明。"
+          />
+        ) : null}
+
+        {!loading && error ? (
+          <Alert
+            tone="danger"
+            title="行程读取失败"
+            action={
+              <Button variant="secondary" size="sm" onClick={() => setReloadToken((token) => token + 1)}>
+                重新加载
+              </Button>
+            }
+          >
+            <p>{error}</p>
+          </Alert>
+        ) : null}
+
+        {!loading && !error && detail ? (
+          <>
+            <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+              <div className="min-w-0 space-y-1">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h1 className="text-xl font-semibold tracking-tight text-sand-900 sm:text-2xl">
+                    {detail.summary.destination}
+                  </h1>
+                  <Badge tone={detail.plan_version > 0 ? 'info' : 'muted'}>
+                    {detail.plan_version > 0 ? `方案 v${detail.plan_version}` : '尚未生成方案'}
+                  </Badge>
+                </div>
+                <p className="text-[13px] leading-relaxed text-sand-500">
+                  {formatDateRange(detail.summary.start_date, detail.summary.end_date)}
+                  <span className="mx-1.5 text-sand-300">·</span>
+                  {detail.summary.duration_days} 天
+                  <span className="mx-1.5 text-sand-300">·</span>
+                  {detail.summary.traveler_count} 人
+                  {detail.generated_at ? (
+                    <>
+                      <span className="mx-1.5 text-sand-300">·</span>
+                      生成于 {formatDateTime(detail.generated_at)}
+                    </>
+                  ) : null}
+                </p>
+              </div>
+              <div className="flex shrink-0 items-center gap-2">
+                <Link href="/trips" className={SECONDARY_LINK_CLASSES}>
+                  返回列表
+                </Link>
+                <Button
+                  size="sm"
+                  loading={planning}
+                  disabled={mutationBlocked}
+                  onClick={handleRegenerate}
+                  icon={<RefreshCw className="size-4" />}
+                >
+                  重新规划
+                </Button>
+              </div>
+            </header>
+
+            {/* 降级说明必须始终可见：它解释了哪些数据被替换、哪些能力被削弱 */}
+            {detail.degraded.map((item, index) => (
+              <Alert
+                key={`${item.feature}-${index}`}
+                tone="warning"
+                title={`能力降级：${item.feature}`}
+              >
+                <p>{item.reason}</p>
+                {item.hint ? <p className="text-sand-500">{item.hint}</p> : null}
+              </Alert>
+            ))}
+
+            {detail.is_sample_notes ? (
+              <Alert tone="warning" title="游客经验数据为示例数据">
+                <p>
+                  当前展示的游客经验数据为示例数据，不是真实小红书笔记，请勿当成真实游客反馈使用。
+                </p>
+              </Alert>
+            ) : null}
+
+            {notice ? (
+              <Alert
+                tone={notice.tone}
+                title={notice.title}
+                action={
+                  <Button variant="ghost" size="sm" onClick={() => setNotice(null)}>
+                    知道了
+                  </Button>
+                }
+              >
+                <p>{notice.message}</p>
+                {notice.hint ? <p>{notice.hint}</p> : null}
+                {notice.fields && notice.fields.length > 0 ? (
+                  <ul className="list-disc space-y-0.5 pl-4">
+                    {notice.fields.map((item) => (
+                      <li key={item.field}>
+                        <code className="font-mono">{item.field}</code>：{item.message}
+                      </li>
+                    ))}
+                  </ul>
+                ) : null}
+              </Alert>
+            ) : null}
+
+            {planning ? (
+              <Alert tone="info" title="正在重新规划…">
+                <p>
+                  正在检索真实地点、计算通勤耗时并重跑 12 类约束校验，通常需要 30 秒到 2
+                  分钟。期间请不要重复提交。
+                </p>
+              </Alert>
+            ) : null}
+
+            <EditToolbar
+              preferences={detail.preferences}
+              busy={planning}
+              onPlan={handlePlanRequest}
+            />
+
+            <OverviewPanel detail={detail} onSelectDay={handleSelectDay} />
+
+            {isEmpty ? (
+              <EmptyState
+                icon={<MapPinned className="size-9" />}
+                title="还没有生成行程"
+                description="这个行程目前没有任何安排。点击下方按钮后，后端会按你的偏好检索真实地点、计算通勤耗时，并跑完 12 类约束校验后给出可执行的行程。"
+                action={
+                  <Button
+                    size="lg"
+                    loading={planning}
+                    disabled={mutationBlocked}
+                    onClick={handleRegenerate}
+                    icon={<Sparkles className="size-4" />}
+                  >
+                    生成行程
+                  </Button>
+                }
+              />
+            ) : (
+              // 显式 grid-cols-1：只有 minmax(0,1fr) 才能保证 360px 下不出现横向滚动
+              <section className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
+                {/* 地图列：移动端先出现，桌面端固定在右列 */}
+                <div className="order-1 space-y-2 lg:order-2 lg:sticky lg:top-20 lg:self-start">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <h2 className="text-base font-semibold text-sand-900">当日地图</h2>
+                    {selectedDay ? (
+                      <span className="text-[12px] text-sand-500">
+                        {formatDateLabel(selectedDay.date)}
+                      </span>
+                    ) : null}
+                  </div>
+                  <AmapView
+                    activities={selectedDayActivities}
+                    selectedKey={selectedKey}
+                    onSelectActivity={handleSelectActivity}
+                    height={460}
+                  />
+                  <ul className="space-y-1 text-[12px] leading-relaxed text-sand-500">
+                    <li>· 标记上的编号与时间轴中的顺序一致，点击标记或卡片会在另一侧同步高亮。</li>
+                    <li>· 虚线表示这段路线未能从高德获取有效路径，耗时未知；实线为已核实路线。</li>
+                    <li>· 只画当天有坐标的地点，交通与休息等没有独立地点的安排不会出现在地图上。</li>
+                  </ul>
+                </div>
+
+                {/* 左列：日期选择 + 时间轴 + 校验结果 */}
+                <div className="order-2 space-y-5 lg:order-1">
+                  <div className="space-y-2">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h2 className="text-base font-semibold text-sand-900">每日安排</h2>
+                      <span className="text-[12px] text-sand-500">共 {days.length} 天</span>
+                    </div>
+                    <div className="scrollbar-slim -mx-1 flex gap-2 overflow-x-auto px-1 py-1">
+                      {days.map((day, index) => {
+                        const active = index === safeDayIndex;
+                        return (
+                          <button
+                            key={day.day_index}
+                            type="button"
+                            aria-pressed={active}
+                            onClick={() => handleSelectDay(index)}
+                            className={cn(
+                              'flex min-w-[8.5rem] shrink-0 flex-col gap-0.5 rounded-xl border px-3 py-2 text-left transition-colors',
+                              active
+                                ? 'border-ocean-600 bg-ocean-50 ring-1 ring-ocean-600'
+                                : 'border-sand-300 bg-white hover:border-sand-400 hover:bg-sand-100',
+                            )}
+                          >
+                            <span
+                              className={cn(
+                                'text-[13px] font-semibold',
+                                active ? 'text-ocean-800' : 'text-sand-800',
+                              )}
+                            >
+                              第 {index + 1} 天
+                            </span>
+                            <span className="text-[12px] text-sand-500">
+                              {formatDateLabel(day.date)}
+                            </span>
+                            <span className="text-[11px] text-sand-500">
+                              {day.summary.activity_count} 个活动 ·{' '}
+                              {formatDuration(day.summary.total_activity_minutes)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+
+                  <div
+                    className={cn(planning && 'pointer-events-none opacity-60')}
+                    aria-busy={planning || undefined}
+                  >
+                    {selectedDay && selectedDay.activities.length > 0 ? (
+                      <DayTimeline
+                        day={selectedDay}
+                        selectedKey={selectedKey}
+                        onSelectActivity={handleSelectActivity}
+                        onDeleteActivity={handleDeleteActivity}
+                        onMoveActivity={handleMoveActivity}
+                        onToggleLock={handleToggleLock}
+                        busyKey={busyKey}
+                      />
+                    ) : (
+                      <EmptyState
+                        title="这一天还没有安排"
+                        description="这一天的活动已被删空。可以在上方工具栏里调整偏好后重新规划，或直接重新生成整份行程。"
+                      />
+                    )}
+                  </div>
+
+                  <IssuesPanel
+                    issues={detail.issues}
+                    selectedDayIndex={safeDayIndex}
+                    onSelectDay={handleSelectDay}
+                  />
+                </div>
+              </section>
+            )}
+
+            <p className="pt-1 text-[12px] leading-relaxed text-sand-500">
+              地点、坐标与通勤耗时来自高德地图；排程、加总与 12 类约束校验由后端确定性代码完成，
+              模型只负责挑选地点与解释理由。标为估算或未知的数据不会被当作事实展示。
+            </p>
+          </>
+        ) : null}
+      </main>
+    </div>
+  );
+}

@@ -1,0 +1,375 @@
+"""规划相关的请求/响应契约，以及 LLM 结构化输出的校验模型。
+
+LLM 返回的内容一律先当作不可信输入，用这里的模型校验后才进入业务逻辑。
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Annotated
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+
+from app.schemas.enums import (
+    ActivityKind,
+    Confidence,
+    DataSource,
+    Interest,
+    IssueCode,
+    IssueSeverity,
+    Pace,
+    PlanTrigger,
+    RevisionAction,
+    WalkingTolerance,
+)
+from app.schemas.place import Activity, DayPlan, GeoPoint, Place
+from app.schemas.travel import TravelRequest, TripSummary
+
+# ─────────────────────────────────────────────────────────────
+# LLM 结构化输出（不可信输入）
+# ─────────────────────────────────────────────────────────────
+
+
+class LLMPlaceSelection(BaseModel):
+    """模型对单个地点的选择结果。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    amap_poi_id: Annotated[str, Field(min_length=1, max_length=64)]
+    day_index: Annotated[int, Field(ge=0, le=20)]
+    reason: Annotated[str, Field(min_length=1, max_length=300, description="推荐理由")]
+    suggested_duration_minutes: Annotated[int | None, Field(default=None, ge=15, le=480)] = None
+    tips: list[str] = Field(default_factory=list, max_length=5)
+
+    @field_validator("tips")
+    @classmethod
+    def _clean_tips(cls, value: list[str]) -> list[str]:
+        return [tip.strip()[:120] for tip in value if tip and tip.strip()][:5]
+
+
+class LLMMealSuggestion(BaseModel):
+    """模型给出的用餐建议。
+
+    只描述区域与风格，不指定具体餐厅 —— 除非该餐厅也在候选集内。
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    day_index: Annotated[int, Field(ge=0, le=20)]
+    slot: ActivityKind = ActivityKind.MEAL
+    area_hint: str | None = Field(default=None, max_length=80)
+    cuisine_hint: str | None = Field(default=None, max_length=80)
+    amap_poi_id: str | None = Field(default=None, max_length=64)
+    note: str | None = Field(default=None, max_length=200)
+
+
+class LLMPlanDraft(BaseModel):
+    """模型输出的完整规划草稿。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    day_themes: dict[str, str] = Field(default_factory=dict, description="day_index -> 主题")
+    selections: list[LLMPlaceSelection] = Field(default_factory=list)
+    meals: list[LLMMealSuggestion] = Field(default_factory=list)
+    overall_advice: str | None = Field(default=None, max_length=600)
+
+    @field_validator("day_themes", mode="before")
+    @classmethod
+    def _coerce_keys(cls, value: object) -> object:
+        """模型可能返回 {"0": "..."} 或 {0: "..."}，统一成字符串键。"""
+        if isinstance(value, dict):
+            return {str(key): str(theme) for key, theme in value.items()}
+        return value
+
+
+class LLMInstructionResult(BaseModel):
+    """自然语言修改指令的解析结果。"""
+
+    model_config = ConfigDict(extra="ignore")
+
+    intent: Annotated[str, Field(min_length=1, max_length=60)]
+    summary: Annotated[str, Field(min_length=1, max_length=300)]
+    remove_poi_ids: list[str] = Field(default_factory=list, max_length=20)
+    add_keywords: list[str] = Field(default_factory=list, max_length=10)
+    pace: Pace | None = None
+    day_index: int | None = None
+    notes: str | None = Field(default=None, max_length=300)
+
+
+# ─────────────────────────────────────────────────────────────
+# 约束校验
+# ─────────────────────────────────────────────────────────────
+
+
+class ValidationIssue(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    code: IssueCode
+    severity: IssueSeverity
+    message: str
+    day_index: int | None = None
+    activity_key: str | None = None
+    place_name: str | None = None
+    suggestion: str | None = None
+    details: dict[str, str | int | float | bool | None] = Field(default_factory=dict)
+
+
+# ─────────────────────────────────────────────────────────────
+# 用量与降级
+# ─────────────────────────────────────────────────────────────
+
+
+class UsageRecord(BaseModel):
+    """按 provider 分开统计，便于成本归因。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    provider: str
+    operation: str
+    calls: int = 0
+    cache_hits: int = 0
+    duration_ms: float = 0.0
+    prompt_tokens: int = 0
+    completion_tokens: int = 0
+    total_tokens: int = 0
+    estimated_cost: float | None = None
+    errors: int = 0
+
+
+class UsageSummary(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    records: list[UsageRecord] = Field(default_factory=list)
+    total_tokens: int = 0
+    total_llm_calls: int = 0
+    total_map_calls: int = 0
+    total_duration_ms: float = 0.0
+    estimated_cost: float | None = None
+    cost_note: str | None = None
+
+
+class DegradedFeature(BaseModel):
+    """明确告知用户哪些能力因缺少配置或上游失败而不可用。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    feature: str
+    reason: str
+    hint: str | None = None
+
+
+# ─────────────────────────────────────────────────────────────
+# Itinerary 聚合
+# ─────────────────────────────────────────────────────────────
+
+
+class Itinerary(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    trip_id: str
+    destination: str
+    start_date: str
+    end_date: str
+    duration_days: int
+    days: list[DayPlan] = Field(default_factory=list)
+    overall_advice: str | None = None
+
+
+class TripPreferences(BaseModel):
+    """本次旅行的偏好快照。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    interests: list[Interest]
+    pace: Pace
+    walking_tolerance: WalkingTolerance
+    wake_up_time: str
+    queue_tolerance: str
+    crowd_tolerance: str
+    transfer_tolerance: str
+    notes: str | None = None
+    lodging_label: str | None = None
+    lodging_location: GeoPoint | None = None
+
+
+class TripDetail(BaseModel):
+    """行程工作台需要的全部数据。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    summary: TripSummary
+    request: TravelRequest
+    preferences: TripPreferences
+    itinerary: Itinerary
+    issues: list[ValidationIssue] = Field(default_factory=list)
+    plan_version: int
+    generated_at: datetime | None = None
+    degraded: list[DegradedFeature] = Field(default_factory=list)
+    usage: UsageSummary | None = None
+    is_sample_notes: bool = False
+
+
+# ─────────────────────────────────────────────────────────────
+# API 请求
+# ─────────────────────────────────────────────────────────────
+
+
+class CreateTripRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    request: TravelRequest
+    auto_plan: bool = Field(default=False, description="创建后立即尝试规划（需要已配置全部 Key）")
+
+
+class PlanRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    instruction: str | None = Field(default=None, max_length=500)
+    preference_overrides: PreferenceOverrides | None = None
+    regenerate: bool = False
+
+
+class PreferenceOverrides(BaseModel):
+    """局部修改偏好后重新规划。未提供的字段沿用原值。"""
+
+    model_config = ConfigDict(extra="forbid")
+
+    pace: Pace | None = None
+    walking_tolerance: WalkingTolerance | None = None
+    interests: Annotated[list[Interest] | None, Field(default=None, max_length=5)] = None
+    wake_up_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    total_budget: Annotated[float | None, Field(default=None, gt=0, le=1_000_000)] = None
+    notes: Annotated[str | None, Field(default=None, max_length=500)] = None
+
+
+class MoveActivityRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    day_index: Annotated[int, Field(ge=0, le=30)]
+    direction: Annotated[int, Field(ge=-1, le=1)]
+
+    @model_validator(mode="after")
+    def _non_zero(self) -> MoveActivityRequest:
+        if self.direction == 0:
+            raise ValueError("direction 必须为 -1（上移）或 1（下移）")
+        return self
+
+
+class LockActivityRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    locked: bool
+
+
+class ReplanResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    trip_id: str
+    plan_version: int
+    trigger: PlanTrigger
+    applied_summary: str
+    detail: TripDetail
+
+
+class RevisionRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    id: int
+    plan_version: int
+    action: RevisionAction
+    description: str
+    payload: dict[str, object] = Field(default_factory=dict)
+    created_at: datetime
+
+
+class PlanVersionRecord(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    version: int
+    trigger: PlanTrigger
+    model: str | None
+    total_tokens: int
+    duration_ms: float
+    created_at: datetime
+    issue_count: int
+
+
+# ─────────────────────────────────────────────────────────────
+# 地图与地点检索
+# ─────────────────────────────────────────────────────────────
+
+
+class MapConfigResponse(BaseModel):
+    """下发浏览器端地图配置。
+
+    这里只包含浏览器必需的 JS API Key 与安全密钥，二者按高德设计本就必须
+    进入浏览器；服务端 Web 服务 Key 与签名密钥永不出现于此。
+    安全密钥通过后端代理脚本注入，避免明文出现在前端源码中。
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    configured: bool
+    js_key: str | None = None
+    proxy_script_path: str = "/api/config/map/script"
+    default_center: str
+    default_zoom: int
+    hint: str | None = None
+
+
+class PlaceSearchResult(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    place: Place
+    distance_meters: int | None = None
+
+
+class PlaceSearchResponse(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    query: str
+    city: str | None
+    results: list[PlaceSearchResult]
+    total: int
+    source: DataSource = DataSource.AMAP
+    cached: bool = False
+
+
+class RoutePreviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    origin: GeoPoint
+    destination: GeoPoint
+    mode: str = Field(default="walking", pattern=r"^(walking|driving|transit|bicycling)$")
+    city: str | None = Field(default=None, max_length=40)
+
+
+__all__ = [
+    "Activity",
+    "Confidence",
+    "CreateTripRequest",
+    "DayPlan",
+    "DegradedFeature",
+    "Itinerary",
+    "LLMInstructionResult",
+    "LLMMealSuggestion",
+    "LLMPlaceSelection",
+    "LLMPlanDraft",
+    "LockActivityRequest",
+    "MapConfigResponse",
+    "MoveActivityRequest",
+    "Place",
+    "PlaceSearchResponse",
+    "PlaceSearchResult",
+    "PlanRequest",
+    "PlanVersionRecord",
+    "PreferenceOverrides",
+    "ReplanResponse",
+    "RevisionRecord",
+    "RoutePreviewRequest",
+    "TripDetail",
+    "TripPreferences",
+    "UsageRecord",
+    "UsageSummary",
+    "ValidationIssue",
+]

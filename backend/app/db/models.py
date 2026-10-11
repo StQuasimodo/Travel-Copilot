@@ -1,0 +1,325 @@
+"""SQLAlchemy 模型。
+
+设计目标（见 docs/ARCHITECTURE.md §3）：数据要可查询，不能只存成一份 JSON 大字段。
+JSON 只用于天然结构化的嵌套小对象（如营业时间），完整快照另存 plan_versions 以便恢复与调试。
+"""
+
+from __future__ import annotations
+
+import uuid
+from datetime import date, datetime, timezone
+
+from sqlalchemy import (
+    Boolean,
+    Date,
+    DateTime,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    JSON,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+def _uuid() -> str:
+    return uuid.uuid4().hex
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class Base(DeclarativeBase):
+    pass
+
+
+class Trip(Base):
+    """一次旅行。"""
+
+    __tablename__ = "trips"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    destination: Mapped[str] = mapped_column(String(80), nullable=False)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    duration_days: Mapped[int] = mapped_column(Integer, nullable=False)
+    adults: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    children: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_budget: Mapped[float | None] = mapped_column(Float, nullable=True)
+    budget_includes_transport: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    budget_includes_lodging: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    currency: Mapped[str] = mapped_column(String(8), default="CNY", nullable=False)
+
+    lodging_name: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    lodging_area: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    lodging_lng: Mapped[float | None] = mapped_column(Float, nullable=True)
+    lodging_lat: Mapped[float | None] = mapped_column(Float, nullable=True)
+
+    status: Mapped[str] = mapped_column(String(30), default="draft", nullable=False)
+    current_version: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    preferences: Mapped[TripPreference | None] = relationship(
+        back_populates="trip", cascade="all, delete-orphan", uselist=False
+    )
+    days: Mapped[list[Day]] = relationship(
+        back_populates="trip", cascade="all, delete-orphan", order_by="Day.day_index"
+    )
+    versions: Mapped[list[PlanVersion]] = relationship(
+        back_populates="trip", cascade="all, delete-orphan", order_by="PlanVersion.version"
+    )
+    revisions: Mapped[list[PlanRevision]] = relationship(
+        back_populates="trip", cascade="all, delete-orphan"
+    )
+    issues: Mapped[list[ValidationIssueRecord]] = relationship(
+        back_populates="trip", cascade="all, delete-orphan"
+    )
+
+
+class TripPreference(Base):
+    """本次旅行的偏好快照，与 Trip 一对一。"""
+
+    __tablename__ = "trip_preferences"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    trip_id: Mapped[str] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), unique=True, nullable=False
+    )
+    interests: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    pace: Mapped[str] = mapped_column(String(20), nullable=False)
+    walking_tolerance: Mapped[str] = mapped_column(String(20), nullable=False)
+    wake_up_time: Mapped[str] = mapped_column(String(5), default="08:00", nullable=False)
+    queue_tolerance: Mapped[str] = mapped_column(String(10), default="medium", nullable=False)
+    crowd_tolerance: Mapped[str] = mapped_column(String(10), default="medium", nullable=False)
+    transfer_tolerance: Mapped[str] = mapped_column(String(10), default="medium", nullable=False)
+    notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
+    )
+
+    trip: Mapped[Trip] = relationship(back_populates="preferences")
+
+
+class Place(Base):
+    """真实地点。唯一约束保证同一次旅行内同一 POI 不重复入库。"""
+
+    __tablename__ = "places"
+    __table_args__ = (
+        UniqueConstraint("trip_id", "amap_poi_id", name="uq_place_trip_poi"),
+        Index("ix_places_trip", "trip_id"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), nullable=False)
+    amap_poi_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    kind: Mapped[str] = mapped_column(String(30), default="sightseeing", nullable=False)
+    category: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    lng: Mapped[float] = mapped_column(Float, nullable=False)
+    lat: Mapped[float] = mapped_column(Float, nullable=False)
+    address: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    city: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    tel: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    rating: Mapped[float | None] = mapped_column(Float, nullable=True)
+    opening_hours: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    ticket_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    ticket_source: Mapped[str] = mapped_column(String(20), default="unknown", nullable=False)
+    source: Mapped[str] = mapped_column(String(20), default="amap", nullable=False)
+    confidence: Mapped[str] = mapped_column(String(20), default="verified", nullable=False)
+    raw_tags: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    sources: Mapped[list[PlaceSource]] = relationship(
+        back_populates="place", cascade="all, delete-orphan"
+    )
+
+
+class PlaceSource(Base):
+    """地点字段的来源记录，回答"这个数据是哪来的"。"""
+
+    __tablename__ = "place_sources"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    place_id: Mapped[int] = mapped_column(
+        ForeignKey("places.id", ondelete="CASCADE"), nullable=False
+    )
+    field_name: Mapped[str] = mapped_column(String(60), nullable=False)
+    source: Mapped[str] = mapped_column(String(20), nullable=False)
+    confidence: Mapped[str] = mapped_column(String(20), nullable=False)
+    source_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    note: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    place: Mapped[Place] = relationship(back_populates="sources")
+
+
+class Day(Base):
+    __tablename__ = "days"
+    __table_args__ = (UniqueConstraint("trip_id", "day_index", name="uq_day_trip_index"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), nullable=False)
+    day_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    date: Mapped[date] = mapped_column(Date, nullable=False)
+    title: Mapped[str] = mapped_column(String(120), nullable=False)
+    theme: Mapped[str | None] = mapped_column(String(160), nullable=True)
+
+    total_activity_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_transit_minutes: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    estimated_cost: Mapped[float | None] = mapped_column(Float, nullable=True)
+    estimated_walking_meters: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    trip: Mapped[Trip] = relationship(back_populates="days")
+    activities: Mapped[list[Activity]] = relationship(
+        back_populates="day", cascade="all, delete-orphan", order_by="Activity.order_index"
+    )
+    route_legs: Mapped[list[RouteLeg]] = relationship(
+        back_populates="day", cascade="all, delete-orphan"
+    )
+
+
+class Activity(Base):
+    """时间轴条目。place_id 为空时表示用餐/休息/交通等非地点条目。"""
+
+    __tablename__ = "activities"
+    __table_args__ = (
+        UniqueConstraint("day_id", "activity_key", name="uq_activity_day_key"),
+        Index("ix_activities_day_order", "day_id", "order_index"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    day_id: Mapped[int] = mapped_column(ForeignKey("days.id", ondelete="CASCADE"), nullable=False)
+    place_id: Mapped[int | None] = mapped_column(
+        ForeignKey("places.id", ondelete="SET NULL"), nullable=True
+    )
+    activity_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    order_index: Mapped[int] = mapped_column(Integer, nullable=False)
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)
+    title: Mapped[str] = mapped_column(String(160), nullable=False)
+    start_time: Mapped[str] = mapped_column(String(5), nullable=False)
+    end_time: Mapped[str] = mapped_column(String(5), nullable=False)
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False)
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    reason_source: Mapped[str] = mapped_column(String(20), default="llm", nullable=False)
+    tips: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    cost_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
+    cost_source: Mapped[str] = mapped_column(String(20), default="unknown", nullable=False)
+    locked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+
+    day: Mapped[Day] = relationship(back_populates="activities")
+    place: Mapped[Place | None] = relationship()
+
+
+class RouteLeg(Base):
+    """两个活动之间的真实交通段。"""
+
+    __tablename__ = "route_legs"
+    __table_args__ = (Index("ix_route_legs_day", "day_id"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    day_id: Mapped[int] = mapped_column(ForeignKey("days.id", ondelete="CASCADE"), nullable=False)
+    from_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    to_key: Mapped[str] = mapped_column(String(64), nullable=False)
+    mode: Mapped[str] = mapped_column(String(20), nullable=False)
+    distance_meters: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    duration_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    verified: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    confidence: Mapped[str] = mapped_column(String(20), default="unknown", nullable=False)
+    source: Mapped[str] = mapped_column(String(20), default="amap", nullable=False)
+    polyline: Mapped[list[list[float]]] = mapped_column(JSON, default=list, nullable=False)
+    instruction: Mapped[str | None] = mapped_column(String(300), nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    fetched_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    day: Mapped[Day] = relationship(back_populates="route_legs")
+
+
+class ValidationIssueRecord(Base):
+    """最近一次规划的约束校验结果。"""
+
+    __tablename__ = "validation_issues"
+    __table_args__ = (Index("ix_issues_trip_version", "trip_id", "plan_version"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), nullable=False)
+    plan_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    code: Mapped[str] = mapped_column(String(50), nullable=False)
+    severity: Mapped[str] = mapped_column(String(10), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    day_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    activity_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    place_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    suggestion: Mapped[str | None] = mapped_column(Text, nullable=True)
+    details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    trip: Mapped[Trip] = relationship(back_populates="issues")
+
+
+class PlanVersion(Base):
+    """规划版本。snapshot_json 用于恢复与调试，不作为唯一数据源。"""
+
+    __tablename__ = "plan_versions"
+    __table_args__ = (UniqueConstraint("trip_id", "version", name="uq_version_trip"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), nullable=False)
+    version: Mapped[int] = mapped_column(Integer, nullable=False)
+    trigger: Mapped[str] = mapped_column(String(30), nullable=False)
+    model: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    duration_ms: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    issue_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    snapshot_json: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    trip: Mapped[Trip] = relationship(back_populates="versions")
+
+
+class PlanRevision(Base):
+    """用户的每一次修改记录，保证行程可追溯。"""
+
+    __tablename__ = "plan_revisions"
+    __table_args__ = (Index("ix_revisions_trip", "trip_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), nullable=False)
+    plan_version: Mapped[int] = mapped_column(Integer, nullable=False)
+    action: Mapped[str] = mapped_column(String(30), nullable=False)
+    description: Mapped[str] = mapped_column(String(300), nullable=False)
+    payload: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    trip: Mapped[Trip] = relationship(back_populates="revisions")
+
+
+class ApiUsage(Base):
+    """外部调用计量，按 provider 分开统计，用于成本归因。"""
+
+    __tablename__ = "api_usage"
+    __table_args__ = (Index("ix_usage_trip", "trip_id", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    trip_id: Mapped[str | None] = mapped_column(
+        ForeignKey("trips.id", ondelete="CASCADE"), nullable=True
+    )
+    plan_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    provider: Mapped[str] = mapped_column(String(30), nullable=False)
+    operation: Mapped[str] = mapped_column(String(60), nullable=False)
+    calls: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    cache_hits: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    duration_ms: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
+    prompt_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    completion_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    total_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    errors: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

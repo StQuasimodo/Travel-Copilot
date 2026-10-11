@@ -1,0 +1,704 @@
+"""旅行计划的持久化与读取。
+
+事务边界由调用方（API 层的 get_db 依赖）控制，这里只负责查询与写入逻辑。
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+from sqlalchemy import delete, select
+from sqlalchemy.orm import Session, selectinload
+
+from app.db.models import (
+    Activity as ActivityRow,
+    Day as DayRow,
+    PlanRevision,
+    PlanVersion,
+    Place as PlaceRow,
+    PlaceSource,
+    RouteLeg as RouteLegRow,
+    Trip,
+    TripPreference,
+    ValidationIssueRecord,
+)
+from app.schemas.enums import (
+    ActivityKind,
+    Confidence,
+    CostSource,
+    DataSource,
+    PlanTrigger,
+    RevisionAction,
+)
+from app.schemas.place import Activity, CostEstimate, DayPlan, DaySummary, GeoPoint, OpeningHours, Place, RouteLeg
+from app.schemas.plan import Itinerary, TripDetail, TripPreferences, UsageSummary, ValidationIssue
+from app.schemas.travel import TravelRequest, TripSummary
+from app.services.planner.pipeline import PlanResult
+
+
+def _trip_query():
+    return select(Trip).options(
+        selectinload(Trip.preferences),
+        selectinload(Trip.days).selectinload(DayRow.activities).selectinload(ActivityRow.place),
+        selectinload(Trip.days).selectinload(DayRow.route_legs),
+        selectinload(Trip.versions),
+        selectinload(Trip.issues),
+    )
+
+
+def get_trip(session: Session, trip_id: str) -> Trip | None:
+    return session.execute(_trip_query().where(Trip.id == trip_id)).scalar_one_or_none()
+
+
+def list_trips(session: Session, *, limit: int = 50, offset: int = 0) -> list[Trip]:
+    statement = (
+        select(Trip)
+        .options(
+            selectinload(Trip.preferences),
+            selectinload(Trip.versions),
+        )
+        .order_by(Trip.created_at.desc())
+        .limit(limit)
+        .offset(offset)
+    )
+    return list(session.execute(statement).scalars().all())
+
+
+def create_trip(session: Session, request: TravelRequest) -> Trip:
+    trip = Trip(
+        destination=request.destination,
+        start_date=request.start_date,
+        end_date=request.resolved_end_date,
+        duration_days=request.resolved_days,
+        adults=request.adults,
+        children=request.children,
+        total_budget=request.total_budget,
+        budget_includes_transport=request.budget_includes_transport,
+        budget_includes_lodging=request.budget_includes_lodging,
+        currency=request.currency,
+        lodging_name=request.lodging_name,
+        lodging_area=request.lodging_area,
+        lodging_lng=request.lodging_lng,
+        lodging_lat=request.lodging_lat,
+        status="draft",
+    )
+    session.add(trip)
+    session.flush()
+
+    session.add(
+        TripPreference(
+            trip_id=trip.id,
+            interests=[interest.value for interest in request.interests],
+            pace=request.pace.value,
+            walking_tolerance=request.walking_tolerance.value,
+            wake_up_time=request.wake_up_time.strftime("%H:%M"),
+            queue_tolerance=request.queue_tolerance.value,
+            crowd_tolerance=request.crowd_tolerance.value,
+            transfer_tolerance=request.transfer_tolerance.value,
+            notes=request.notes,
+        )
+    )
+    session.flush()
+    session.refresh(trip)
+    return trip
+
+
+def update_preferences(
+    session: Session, trip: Trip, updates: dict[str, object]
+) -> None:
+    """局部更新偏好。键必须是 TripPreference 的字段名。"""
+    preference = trip.preferences
+    if preference is None:
+        return
+    for key, value in updates.items():
+        if value is not None and hasattr(preference, key):
+            setattr(preference, key, value)
+    session.flush()
+
+
+def update_trip_fields(session: Session, trip: Trip, updates: dict[str, object]) -> None:
+    for key, value in updates.items():
+        if value is not None and hasattr(trip, key):
+            setattr(trip, key, value)
+    session.flush()
+
+
+# ─────────────────────────────────────────────────────────────
+# 行程写入
+# ─────────────────────────────────────────────────────────────
+
+
+def _upsert_place(session: Session, trip_id: str, place: Place) -> PlaceRow:
+    statement = select(PlaceRow).where(
+        PlaceRow.trip_id == trip_id, PlaceRow.amap_poi_id == place.amap_poi_id
+    )
+    row = session.execute(statement).scalar_one_or_none()
+    opening = place.opening_hours.model_dump(mode="json") if place.opening_hours else None
+
+    if row is None:
+        row = PlaceRow(trip_id=trip_id, amap_poi_id=place.amap_poi_id, name=place.name)
+        session.add(row)
+
+    row.name = place.name
+    row.kind = place.kind.value
+    row.category = place.category
+    row.lng = place.location.lng
+    row.lat = place.location.lat
+    row.address = place.address
+    row.city = place.city
+    row.tel = place.tel
+    row.rating = place.rating
+    row.opening_hours = opening
+    row.ticket_amount = place.ticket.amount
+    row.ticket_source = place.ticket.source.value
+    row.source = place.source.value
+    row.confidence = place.confidence.value
+    row.raw_tags = list(place.raw_tags)
+    row.fetched_at = place.fetched_at
+    session.flush()
+    return row
+
+
+def _record_place_sources(session: Session, place_row: PlaceRow, place: Place) -> None:
+    """记录关键字段的来源，保证每个数据都能回答"从哪来"。"""
+    session.execute(delete(PlaceSource).where(PlaceSource.place_id == place_row.id))
+    entries: list[PlaceSource] = [
+        PlaceSource(
+            place_id=place_row.id,
+            field_name="name",
+            source=DataSource.AMAP.value,
+            confidence=Confidence.VERIFIED.value,
+            note="高德 POI 名称",
+        ),
+        PlaceSource(
+            place_id=place_row.id,
+            field_name="location",
+            source=DataSource.AMAP.value,
+            confidence=Confidence.VERIFIED.value,
+            note="高德 POI 坐标（GCJ-02）",
+        ),
+        PlaceSource(
+            place_id=place_row.id,
+            field_name="address",
+            source=place.source.value,
+            confidence=place.confidence.value,
+            note="高德 POI 地址" if place.address else "地址缺失",
+        ),
+        PlaceSource(
+            place_id=place_row.id,
+            field_name="ticket",
+            source=place.ticket.source.value,
+            confidence=Confidence.VERIFIED.value
+            if place.ticket.source is CostSource.AMAP_POI
+            else Confidence.UNKNOWN.value,
+            note=place.ticket.note or "费用来源未知",
+        ),
+        PlaceSource(
+            place_id=place_row.id,
+            field_name="opening_hours",
+            source=(place.opening_hours.source.value if place.opening_hours else DataSource.AMAP.value),
+            confidence=Confidence.VERIFIED.value
+            if place.opening_hours and place.opening_hours.is_usable
+            else Confidence.UNKNOWN.value,
+            note="高德未提供可靠营业时间，行程未按营业时间约束"
+            if not (place.opening_hours and place.opening_hours.is_usable)
+            else "高德 POI 营业时间字段",
+        ),
+    ]
+    session.add_all(entries)
+
+
+def save_plan(
+    session: Session,
+    *,
+    trip: Trip,
+    result: PlanResult,
+    trigger: PlanTrigger,
+    instruction: str | None = None,
+) -> PlanVersion:
+    """把一次规划结果写入数据库，并生成新的版本号。"""
+    version = trip.current_version + 1
+
+    # 覆盖式写入：行程是"当前状态"，历史由 plan_versions 保存
+    session.execute(delete(DayRow).where(DayRow.trip_id == trip.id))
+    session.flush()
+
+    for day in result.itinerary.days:
+        day_row = DayRow(
+            trip_id=trip.id,
+            day_index=day.day_index,
+            date=date.fromisoformat(day.date),
+            title=day.title,
+            theme=day.theme,
+            total_activity_minutes=day.summary.total_activity_minutes,
+            total_transit_minutes=day.summary.total_transit_minutes,
+            estimated_cost=day.summary.estimated_cost,
+            estimated_walking_meters=day.summary.estimated_walking_meters,
+        )
+        session.add(day_row)
+        session.flush()
+
+        for activity in day.activities:
+            place_row_id: int | None = None
+            if activity.place is not None and activity.place.amap_poi_id != "lodging":
+                place_row = _upsert_place(session, trip.id, activity.place)
+                _record_place_sources(session, place_row, activity.place)
+                place_row_id = place_row.id
+
+            session.add(
+                ActivityRow(
+                    day_id=day_row.id,
+                    place_id=place_row_id,
+                    activity_key=activity.key,
+                    order_index=activity.order_index,
+                    kind=activity.kind.value,
+                    title=activity.title,
+                    start_time=activity.start_time,
+                    end_time=activity.end_time,
+                    duration_minutes=activity.duration_minutes,
+                    reason=activity.reason,
+                    reason_source=activity.reason_source.value,
+                    tips=list(activity.tips),
+                    cost_amount=activity.cost.amount,
+                    cost_source=activity.cost.source.value,
+                    locked=activity.locked,
+                )
+            )
+
+        for leg in day.activities:
+            if leg.transit_from_previous is None:
+                continue
+            route = leg.transit_from_previous
+            session.add(
+                RouteLegRow(
+                    day_id=day_row.id,
+                    from_key=route.from_key,
+                    to_key=route.to_key,
+                    mode=route.mode.value,
+                    distance_meters=route.distance_meters,
+                    duration_minutes=route.duration_minutes,
+                    verified=route.verified,
+                    confidence=route.confidence.value,
+                    source=route.source.value,
+                    polyline=[[point.lng, point.lat] for point in route.polyline],
+                    instruction=route.instruction,
+                    error_code=route.error_code,
+                    fetched_at=route.fetched_at,
+                )
+            )
+
+    # 校验结果按版本保存
+    session.execute(
+        delete(ValidationIssueRecord).where(ValidationIssueRecord.trip_id == trip.id)
+    )
+    for issue in result.issues:
+        session.add(
+            ValidationIssueRecord(
+                trip_id=trip.id,
+                plan_version=version,
+                code=issue.code.value,
+                severity=issue.severity.value,
+                message=issue.message,
+                day_index=issue.day_index,
+                activity_key=issue.activity_key,
+                place_name=issue.place_name,
+                suggestion=issue.suggestion,
+                details=dict(issue.details),
+            )
+        )
+
+    version_row = PlanVersion(
+        trip_id=trip.id,
+        version=version,
+        trigger=trigger.value,
+        model=result.model,
+        total_tokens=result.usage.total_tokens,
+        duration_ms=result.duration_ms,
+        issue_count=len(result.issues),
+        snapshot_json=result.snapshot(),
+    )
+    session.add(version_row)
+
+    trip.current_version = version
+    trip.status = "planned"
+    if instruction:
+        add_revision(
+            session,
+            trip=trip,
+            action=RevisionAction.APPLY_INSTRUCTION,
+            description=f"按自然语言要求重新规划：{instruction[:200]}",
+            payload={"instruction": instruction, "trigger": trigger.value},
+        )
+    session.flush()
+    return version_row
+
+
+def add_revision(
+    session: Session,
+    *,
+    trip: Trip,
+    action: RevisionAction,
+    description: str,
+    payload: dict[str, object] | None = None,
+) -> PlanRevision:
+    revision = PlanRevision(
+        trip_id=trip.id,
+        plan_version=trip.current_version,
+        action=action.value,
+        description=description[:300],
+        payload=payload or {},
+    )
+    session.add(revision)
+    session.flush()
+    return revision
+
+
+def bump_version(
+    session: Session,
+    *,
+    trip: Trip,
+    result: PlanResult,
+    trigger: PlanTrigger,
+    action: RevisionAction,
+    description: str,
+    payload: dict[str, object] | None = None,
+) -> PlanVersion:
+    """人工编辑后的版本写入：既保存新快照，也记录修改动作。"""
+    version_row = save_plan(session, trip=trip, result=result, trigger=trigger)
+    add_revision(
+        session,
+        trip=trip,
+        action=action,
+        description=description,
+        payload=payload,
+    )
+    return version_row
+
+
+# ─────────────────────────────────────────────────────────────
+# 行程读取
+# ─────────────────────────────────────────────────────────────
+
+
+def _opening_hours_from_json(raw: dict | None) -> OpeningHours | None:
+    if not raw:
+        return None
+    try:
+        return OpeningHours.model_validate(raw)
+    except Exception:  # noqa: BLE001 - 历史数据格式可能变化，读取失败不应导致 500
+        return None
+
+
+def _place_from_row(row: PlaceRow) -> Place:
+    return Place(
+        amap_poi_id=row.amap_poi_id,
+        name=row.name,
+        kind=ActivityKind(row.kind),
+        category=row.category,
+        location=GeoPoint(lng=row.lng, lat=row.lat),
+        address=row.address,
+        city=row.city,
+        tel=row.tel,
+        rating=row.rating,
+        opening_hours=_opening_hours_from_json(row.opening_hours),
+        ticket=CostEstimate(
+            amount=row.ticket_amount,
+            source=CostSource(row.ticket_source),
+            note="高德 POI 返回的费用字段" if row.ticket_amount is not None else None,
+        ),
+        source=DataSource(row.source),
+        confidence=Confidence(row.confidence),
+        fetched_at=row.fetched_at,
+        raw_tags=list(row.raw_tags or []),
+    )
+
+
+def _activity_from_row(row: ActivityRow) -> Activity:
+    return Activity(
+        key=row.activity_key,
+        day_index=0,  # 由调用方按天覆盖
+        order_index=row.order_index,
+        kind=ActivityKind(row.kind),
+        title=row.title,
+        place=_place_from_row(row.place) if row.place is not None else None,
+        start_time=row.start_time,
+        end_time=row.end_time,
+        duration_minutes=row.duration_minutes,
+        reason=row.reason,
+        reason_source=DataSource(row.reason_source),
+        tips=list(row.tips or []),
+        cost=CostEstimate(amount=row.cost_amount, source=CostSource(row.cost_source)),
+        locked=row.locked,
+    )
+
+
+def _route_from_row(row: RouteLegRow) -> RouteLeg:
+    from app.schemas.enums import TransitMode
+
+    return RouteLeg(
+        from_key=row.from_key,
+        to_key=row.to_key,
+        mode=TransitMode(row.mode),
+        distance_meters=row.distance_meters,
+        duration_minutes=row.duration_minutes,
+        verified=row.verified,
+        confidence=Confidence(row.confidence),
+        source=DataSource(row.source),
+        polyline=[GeoPoint(lng=point[0], lat=point[1]) for point in (row.polyline or [])],
+        instruction=row.instruction,
+        error_code=row.error_code,
+        fetched_at=row.fetched_at,
+    )
+
+
+def build_itinerary(session: Session, trip: Trip) -> Itinerary:
+    """把数据库中的行程还原成 API 契约对象。"""
+    days: list[DayPlan] = []
+    route_by_target: dict[str, RouteLeg] = {}
+    for day_row in sorted(trip.days, key=lambda item: item.day_index):
+        for leg_row in day_row.route_legs:
+            route_by_target[leg_row.to_key] = _route_from_row(leg_row)
+
+    for day_row in sorted(trip.days, key=lambda item: item.day_index):
+        activities: list[Activity] = []
+        for activity_row in sorted(day_row.activities, key=lambda item: item.order_index):
+            activity = _activity_from_row(activity_row)
+            activity.day_index = day_row.day_index
+            activity.transit_from_previous = route_by_target.get(activity_row.activity_key)
+            activities.append(activity)
+        days.append(
+            DayPlan(
+                day_index=day_row.day_index,
+                date=day_row.date.isoformat(),
+                title=day_row.title,
+                theme=day_row.theme,
+                activities=activities,
+                summary=DaySummary(
+                    total_activity_minutes=day_row.total_activity_minutes,
+                    total_transit_minutes=day_row.total_transit_minutes,
+                    estimated_cost=day_row.estimated_cost,
+                    estimated_walking_meters=day_row.estimated_walking_meters,
+                    activity_count=len(
+                        [a for a in activities if a.place is not None]
+                    ),
+                    start_time=activities[0].start_time if activities else None,
+                    end_time=activities[-1].end_time if activities else None,
+                ),
+            )
+        )
+
+    return Itinerary(
+        trip_id=trip.id,
+        destination=trip.destination,
+        start_date=trip.start_date.isoformat(),
+        end_date=trip.end_date.isoformat(),
+        duration_days=trip.duration_days,
+        days=days,
+        overall_advice=_latest_advice(trip),
+    )
+
+
+def _latest_advice(trip: Trip) -> str | None:
+    versions = sorted(trip.versions, key=lambda item: item.version, reverse=True)
+    if not versions:
+        return None
+    snapshot = versions[0].snapshot_json or {}
+    itinerary = snapshot.get("itinerary")
+    if isinstance(itinerary, dict):
+        advice = itinerary.get("overall_advice")
+        return advice if isinstance(advice, str) else None
+    return None
+
+
+def build_issues(session: Session, trip: Trip, version: int) -> list[ValidationIssue]:
+    statement = select(ValidationIssueRecord).where(
+        ValidationIssueRecord.trip_id == trip.id,
+        ValidationIssueRecord.plan_version == version,
+    )
+    issues: list[ValidationIssue] = []
+    for row in session.execute(statement).scalars().all():
+        issues.append(
+            ValidationIssue(
+                code=row.code,
+                severity=row.severity,
+                message=row.message,
+                day_index=row.day_index,
+                activity_key=row.activity_key,
+                place_name=row.place_name,
+                suggestion=row.suggestion,
+                details=dict(row.details or {}),
+            )
+        )
+    # 严重级别优先展示，便于用户先处理真问题
+    order = {"error": 0, "warning": 1, "info": 2}
+    issues.sort(key=lambda issue: (order.get(issue.severity.value, 3), issue.day_index or 0))
+    return issues
+
+
+def build_preferences(trip: Trip) -> TripPreferences:
+    from app.schemas.enums import Interest, Pace, WalkingTolerance
+
+    preference = trip.preferences
+    lodging_location = None
+    if trip.lodging_lng is not None and trip.lodging_lat is not None:
+        candidate = GeoPoint(lng=trip.lodging_lng, lat=trip.lodging_lat)
+        if candidate.is_usable:
+            lodging_location = candidate
+    if preference is None:
+        return TripPreferences(
+            interests=[],
+            pace=Pace.MODERATE,
+            walking_tolerance=WalkingTolerance.MEDIUM,
+            wake_up_time="08:00",
+            queue_tolerance="medium",
+            crowd_tolerance="medium",
+            transfer_tolerance="medium",
+            lodging_label=trip.lodging_name or trip.lodging_area,
+            lodging_location=lodging_location,
+        )
+    return TripPreferences(
+        interests=[Interest(item) for item in preference.interests],
+        pace=Pace(preference.pace),
+        walking_tolerance=WalkingTolerance(preference.walking_tolerance),
+        wake_up_time=preference.wake_up_time,
+        queue_tolerance=preference.queue_tolerance,
+        crowd_tolerance=preference.crowd_tolerance,
+        transfer_tolerance=preference.transfer_tolerance,
+        notes=preference.notes,
+        lodging_label=trip.lodging_name or trip.lodging_area,
+        lodging_location=lodging_location,
+    )
+
+
+def build_request(trip: Trip) -> TravelRequest:
+    """从数据库还原用户需求，用于重新规划。"""
+    from datetime import time as _time
+
+    from app.schemas.enums import Interest, Pace, Tolerance, WalkingTolerance
+
+    preference = trip.preferences
+    interests = (
+        [Interest(item) for item in preference.interests] if preference is not None else [Interest.FOOD]
+    )
+    wake_up = _time(8, 0)
+    if preference is not None and preference.wake_up_time:
+        try:
+            hour, minute = preference.wake_up_time.split(":")
+            wake_up = _time(int(hour), int(minute))
+        except (ValueError, TypeError):
+            wake_up = _time(8, 0)
+
+    return TravelRequest(
+        destination=trip.destination,
+        start_date=trip.start_date,
+        end_date=trip.end_date,
+        duration_days=trip.duration_days,
+        adults=trip.adults,
+        children=trip.children,
+        total_budget=trip.total_budget,
+        budget_includes_transport=trip.budget_includes_transport,
+        budget_includes_lodging=trip.budget_includes_lodging,
+        currency=trip.currency,
+        lodging_name=trip.lodging_name,
+        lodging_area=trip.lodging_area,
+        lodging_lng=trip.lodging_lng,
+        lodging_lat=trip.lodging_lat,
+        interests=interests,
+        pace=Pace(preference.pace) if preference else Pace.MODERATE,
+        walking_tolerance=WalkingTolerance(preference.walking_tolerance)
+        if preference
+        else WalkingTolerance.MEDIUM,
+        wake_up_time=wake_up,
+        queue_tolerance=Tolerance(preference.queue_tolerance) if preference else Tolerance.MEDIUM,
+        crowd_tolerance=Tolerance(preference.crowd_tolerance) if preference else Tolerance.MEDIUM,
+        transfer_tolerance=Tolerance(preference.transfer_tolerance)
+        if preference
+        else Tolerance.MEDIUM,
+        notes=preference.notes if preference else None,
+    )
+
+
+def build_summary(session: Session, trip: Trip) -> TripSummary:
+    itinerary = build_itinerary(session, trip)
+    known_costs = [
+        day.summary.estimated_cost
+        for day in itinerary.days
+        if day.summary.estimated_cost is not None
+    ]
+    preference = trip.preferences
+    return TripSummary(
+        id=trip.id,
+        destination=trip.destination,
+        start_date=trip.start_date,
+        end_date=trip.end_date,
+        duration_days=trip.duration_days,
+        traveler_count=trip.adults + trip.children,
+        total_budget=trip.total_budget,
+        estimated_total_cost=round(sum(known_costs), 2) if known_costs else None,
+        currency=trip.currency,
+        pace=preference.pace if preference else "moderate",
+        interests=[item for item in (preference.interests if preference else [])],
+        status=trip.status,
+        current_version=trip.current_version,
+        created_at=trip.created_at.isoformat(),
+    )
+
+
+def build_trip_detail(
+    session: Session,
+    trip: Trip,
+    *,
+    usage: UsageSummary | None = None,
+    degraded: list | None = None,
+    is_sample_notes: bool = False,
+) -> TripDetail:
+    from app.schemas.plan import DegradedFeature
+
+    return TripDetail(
+        summary=build_summary(session, trip),
+        request=build_request(trip),
+        preferences=build_preferences(trip),
+        itinerary=build_itinerary(session, trip),
+        issues=build_issues(session, trip, trip.current_version),
+        plan_version=trip.current_version,
+        generated_at=trip.updated_at,
+        degraded=degraded or [],
+        usage=usage,
+        is_sample_notes=is_sample_notes,
+    )
+
+
+def collect_existing_places(session: Session, trip: Trip) -> list[Place]:
+    """复用上一次规划已获取的地点数据，避免重复调用地图接口。"""
+    statement = select(PlaceRow).where(PlaceRow.trip_id == trip.id)
+    return [_place_from_row(row) for row in session.execute(statement).scalars().all()]
+
+
+def collect_locked_place_days(session: Session, trip: Trip) -> dict[str, int]:
+    """收集被用户锁定的地点及其所在日期。
+
+    重新规划时这些地点必须保留 —— 否则界面上的「锁定」就是一个骗人的按钮。
+    非地点类活动（用餐、休息）无法通过地点标识保留，因此不在此列出。
+    """
+    locked: dict[str, int] = {}
+    for day_row in sorted(trip.days, key=lambda item: item.day_index):
+        for activity_row in day_row.activities:
+            if not activity_row.locked or activity_row.place is None:
+                continue
+            locked[activity_row.place.amap_poi_id] = day_row.day_index
+    return locked
+
+
+__all__ = [
+    "build_itinerary",
+    "build_preferences",
+    "build_request",
+    "build_summary",
+    "build_trip_detail",
+    "collect_existing_places",
+    "collect_locked_place_days",
+    "create_trip",
+    "get_trip",
+    "list_trips",
+    "save_plan",
+]

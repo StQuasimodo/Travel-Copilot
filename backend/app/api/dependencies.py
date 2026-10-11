@@ -1,0 +1,82 @@
+"""FastAPI 依赖注入。
+
+外部服务客户端按请求创建。这样做的取舍：
+- 好处：每个请求的连接池与缓存生命周期清晰，不会因为长驻客户端共享状态而互相影响。
+- 代价：跨请求的连接复用依赖 httpx 的连接池，进程内 POI/路线缓存通过下面的
+  共享缓存实例保留（缓存按 trip 无关的 key 索引，跨请求复用是有意为之，直接省钱）。
+
+服务端密钥只在这里进入内存，永不进入任何响应体。
+"""
+
+from __future__ import annotations
+
+import threading
+import time
+from typing import Annotated
+
+from fastapi import Depends, Request
+from sqlalchemy.orm import Session
+
+from app.core.cache import TtlCache
+from app.core.config import Settings, get_settings
+from app.core.errors import AppError, ErrorCode
+from app.db.session import get_db
+from app.services.amap.client import AmapClient
+from app.services.llm.service import LLMService
+from app.services.travel_notes.base import TravelNoteProvider
+from app.services.travel_notes.factory import build_travel_note_provider
+
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+SessionDep = Annotated[Session, Depends(get_db)]
+
+# 行程级规划节流：防止用户反复点击导致重复消耗模型与地图配额
+_plan_guard = TtlCache[str, float](maxsize=2048, ttl_seconds=3600, name="plan_rate_limit")
+_plan_lock = threading.Lock()
+
+
+def get_amap_client(settings: SettingsDep) -> AmapClient:
+    """每个请求一个客户端实例。
+
+    客户端内部持有共享的 TTL 缓存（按地点/路线 key 索引，与请求无关），
+    因此跨请求复用缓存结果，直接减少高德调用量。
+    """
+    return AmapClient(settings)
+
+
+def get_llm_service(settings: SettingsDep) -> LLMService:
+    return LLMService(settings)
+
+
+def get_notes_provider(settings: SettingsDep) -> TravelNoteProvider:
+    return build_travel_note_provider(settings)
+
+
+AmapDep = Annotated[AmapClient, Depends(get_amap_client)]
+LLMDep = Annotated[LLMService, Depends(get_llm_service)]
+NotesDep = Annotated[TravelNoteProvider, Depends(get_notes_provider)]
+
+
+def enforce_plan_rate_limit(trip_id: str, settings: Settings) -> None:
+    """同一行程在配置的时间窗内只允许触发一次规划。
+
+    为什么需要：规划会真实消耗模型 token 与地图配额，重复点击必须被拦住。
+    """
+    window = settings.plan_rate_limit_seconds
+    if window <= 0:
+        return
+    with _plan_lock:
+        last = _plan_guard.get(trip_id)
+        now = time.monotonic()
+        if last is not None and now - last < window:
+            remaining = int(window - (now - last)) + 1
+            raise AppError(
+                ErrorCode.PLAN_RATE_LIMITED,
+                f"该行程刚刚规划过，请 {remaining} 秒后再试，以免重复消耗模型与地图配额。",
+                status_code=429,
+                details={"retry_after_seconds": remaining},
+            )
+        _plan_guard.set(trip_id, now)
+
+
+def request_id_of(request: Request) -> str | None:
+    return getattr(request.state, "request_id", None)

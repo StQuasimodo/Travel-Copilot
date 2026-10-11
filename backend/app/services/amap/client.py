@@ -1,0 +1,681 @@
+"""高德 Web 服务 API 客户端。
+
+仅在后端使用。API Key 与数字签名密钥永远不会出现在响应体中。
+
+关键纪律（见 AGENTS.md §3.1–3.2）：
+- 地点坐标/地址/POI ID 以高德返回为准，绝不接受模型生成的值。
+- 交通距离与耗时只能来自路径规划接口；取不到就返回 None，不用直线距离顶替。
+"""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import time
+from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+
+from app.core.cache import TtlCache
+from app.core.config import Settings, get_settings
+from app.core.errors import ErrorCode, NotConfiguredError, UpstreamError
+from app.core.logging import get_logger, timed
+from app.schemas.enums import ActivityKind, Confidence, CostSource, DataSource, TransitMode
+from app.schemas.place import CostEstimate, GeoPoint, OpeningHours, Place, RouteLeg
+
+logger = get_logger(__name__)
+
+REST_BASE = "https://restapi.amap.com"
+
+# 信息码里代表"配额/权限"类问题的取值，用于给出可操作的提示而不是笼统报错
+_QUOTA_INFO_CODES = frozenset(
+    {
+        "10003",  # 访问已超出日访问量
+        "10044",  # 账号维度日调用量超限
+        "10045",  # 账号维度并发量超限
+        "10019",  # 使用的某个服务被禁用
+        "10020",  # 某个服务日调用量超限
+        "10021",  # 某个服务并发量超限
+        "10029",  # 某个 key 的某个服务日调用量超限
+    }
+)
+_AUTH_INFO_CODES = frozenset(
+    {
+        "10001",  # key 不正确或过期
+        "10002",  # 没有权限使用相应的服务
+        "10005",  # IP 白名单出错
+        "10006",  # 绑定域名无效
+        "10007",  # 数字签名未通过验证
+        "10008",  # MD5 安全码未通过验证
+        "10009",  # 请求 key 与绑定平台不符
+        "10012",  # 权限被拒绝
+        "10013",  # 无权限使用此功能
+        "20000",  # 参数错误 / 无权限
+        "20001",  # 此 key 未开通该服务
+        "20002",  # 此 key 已被删除或停用
+        "20003",  # 此 key 的日调用量已用完
+        "20800",  # 规划点不在中国境内
+        "20802",  # 找不到对应的公交线路
+    }
+)
+
+# 兴趣偏好 → 高德 POI 类型码 & 检索关键词。
+# 用类型码而不是纯自然语言，能显著提高检索命中率并减少请求数（成本控制）。
+INTEREST_QUERIES: dict[str, list[tuple[str, str]]] = {
+    "history_culture": [("110000", "历史文化"), ("110200", "文物古迹"), ("140100", "博物馆")],
+    "food": [("050000", "特色美食"), ("050100", "中餐厅"), ("050500", "小吃")],
+    "nature": [("110000", "自然风光"), ("110100", "公园广场"), ("110103", "风景名胜")],
+    "photography": [("110000", "拍照打卡"), ("110200", "地标建筑")],
+    "shopping": [("060000", "购物中心"), ("060100", "商场")],
+    "entertainment": [("080000", "娱乐场所"), ("080300", "影剧院")],
+    "nightlife": [("080000", "夜市酒吧"), ("050000", "夜宵")],
+    "family": [("110101", "公园"), ("080000", "亲子娱乐"), ("140100", "科技馆")],
+}
+
+# 高德 POI 类型码首位 → 行程活动类型
+_CATEGORY_PREFIX_TO_KIND: dict[str, ActivityKind] = {
+    "05": ActivityKind.MEAL,
+    "06": ActivityKind.SHOPPING,
+    "08": ActivityKind.ENTERTAINMENT,
+    "10": ActivityKind.LODGING,
+    "11": ActivityKind.SIGHTSEEING,
+    "14": ActivityKind.SIGHTSEEING,
+}
+
+
+def _md5_signature(params: dict[str, str], secret: str) -> str:
+    """高德数字签名：按参数名升序拼接 query，追加密钥后取 MD5。
+
+    注意：签名必须基于**未做 URL 编码**的原始值。
+    """
+    query = "&".join(f"{key}={params[key]}" for key in sorted(params) if params[key] not in (None, ""))
+    return hashlib.md5(f"{query}{secret}".encode()).hexdigest()
+
+
+class AmapResponseError(UpstreamError):
+    """高德返回 status=0 时抛出，携带原始信息码便于排查。"""
+
+    def __init__(self, info_code: str, info: str, endpoint: str) -> None:
+        if info_code in _QUOTA_INFO_CODES:
+            code, message = (
+                ErrorCode.UPSTREAM_QUOTA_EXCEEDED,
+                f"高德接口配额已用尽或该服务被禁用（信息码 {info_code}）：{info}",
+            )
+        elif info_code in _AUTH_INFO_CODES:
+            code, message = (
+                ErrorCode.UPSTREAM_AUTH_FAILED,
+                f"高德接口鉴权或权限失败（信息码 {info_code}）：{info}",
+            )
+        else:
+            code, message = (
+                ErrorCode.UPSTREAM_INVALID_RESPONSE,
+                f"高德接口返回错误（信息码 {info_code}）：{info}",
+            )
+        super().__init__(code, message, provider="amap", details={"endpoint": endpoint, "info_code": info_code})
+        self.info_code = info_code
+
+
+class AmapClient:
+    """高德 Web 服务 API 的异步客户端。
+
+    使用方式：作为 async context manager，或在应用生命周期中创建一个共享实例。
+    """
+
+    def __init__(
+        self,
+        settings: Settings | None = None,
+        *,
+        client: httpx.AsyncClient | None = None,
+    ) -> None:
+        self._settings = settings or get_settings()
+        self._client = client
+        self._owns_client = client is None
+        self._semaphore = asyncio.Semaphore(self._settings.external_api_concurrency)
+        self._place_cache: TtlCache[str, Place] = TtlCache(
+            maxsize=1024, ttl_seconds=self._settings.cache_poi_ttl_seconds, name="amap_place"
+        )
+        self._route_cache: TtlCache[str, dict[str, Any]] = TtlCache(
+            maxsize=512, ttl_seconds=self._settings.cache_route_ttl_seconds, name="amap_route"
+        )
+        self._geocode_cache: TtlCache[str, GeoPoint] = TtlCache(
+            maxsize=256, ttl_seconds=self._settings.cache_poi_ttl_seconds, name="amap_geocode"
+        )
+
+    # ── 生命周期 ──────────────────────────────────────────────
+
+    async def __aenter__(self) -> AmapClient:
+        return self
+
+    async def __aexit__(self, *_exc_info: object) -> None:
+        await self.aclose()
+
+    async def aclose(self) -> None:
+        if self._owns_client and self._client is not None:
+            await self._client.aclose()
+            self._client = None
+
+    @property
+    def configured(self) -> bool:
+        return self._settings.amap_configured
+
+    def _ensure_configured(self) -> str:
+        key = self._settings.amap_web_service_key.strip()
+        if not key:
+            raise NotConfiguredError(
+                ErrorCode.AMAP_NOT_CONFIGURED,
+                "未配置高德 Web 服务 API Key，无法查询真实地点与路线。",
+                hint="请在 .env 中设置 AMAP_WEB_SERVICE_KEY（类型须为「Web服务」），然后重启后端。",
+            )
+        return key
+
+    async def _get_client(self) -> httpx.AsyncClient:
+        if self._client is None:
+            self._client = httpx.AsyncClient(
+                timeout=httpx.Timeout(10.0, connect=5.0),
+                limits=httpx.Limits(
+                    max_connections=self._settings.external_api_concurrency * 2,
+                    max_keepalive_connections=self._settings.external_api_concurrency,
+                ),
+                headers={"User-Agent": "TravelCopilot/0.1 (+https://localhost)"},
+            )
+        return self._client
+
+    # ── 底层请求 ──────────────────────────────────────────────
+
+    async def _request(
+        self,
+        path: str,
+        params: dict[str, Any],
+        *,
+        operation: str,
+    ) -> dict[str, Any]:
+        """发起一次高德请求，带超时、重试与错误分类。"""
+        key = self._ensure_configured()
+        cleaned: dict[str, str] = {"key": key}
+        for name, value in params.items():
+            if value is None:
+                continue
+            cleaned[name] = str(value)
+
+        if self._settings.amap_sign_enabled and self._settings.amap_web_service_secret:
+            cleaned["sig"] = _md5_signature(cleaned, self._settings.amap_web_service_secret)
+
+        url = f"{REST_BASE}{path}"
+        client = await self._get_client()
+        max_attempts = 2  # 首次 + 1 次重试；不对配额/鉴权错误重试
+        last_error: Exception | None = None
+
+        for attempt in range(1, max_attempts + 1):
+            async with self._semaphore:
+                try:
+                    with timed(
+                        logger, "amap.request", provider="amap", endpoint=path, attempt=attempt
+                    ):
+                        response = await client.get(url, params=cleaned)
+                    response.raise_for_status()
+                    payload = response.json()
+                except httpx.TimeoutException as exc:
+                    last_error = UpstreamError(
+                        ErrorCode.UPSTREAM_TIMEOUT,
+                        f"高德接口 {operation} 请求超时，请稍后重试。",
+                        provider="amap",
+                        status_code=504,
+                        details={"endpoint": path},
+                    )
+                    _ = exc
+                except httpx.HTTPStatusError as exc:
+                    status = exc.response.status_code
+                    if status == 429:
+                        last_error = UpstreamError(
+                            ErrorCode.UPSTREAM_RATE_LIMITED,
+                            "高德接口触发限流，请降低频率后重试。",
+                            provider="amap",
+                            status_code=429,
+                            details={"endpoint": path},
+                        )
+                    else:
+                        last_error = UpstreamError(
+                            ErrorCode.UPSTREAM_UNAVAILABLE,
+                            f"高德接口 {operation} 返回 HTTP {status}。",
+                            provider="amap",
+                            status_code=502,
+                            details={"endpoint": path, "http_status": status},
+                        )
+                except (httpx.HTTPError, ValueError) as exc:
+                    last_error = UpstreamError(
+                        ErrorCode.UPSTREAM_INVALID_RESPONSE,
+                        f"高德接口 {operation} 响应无法解析：{exc}",
+                        provider="amap",
+                        details={"endpoint": path},
+                    )
+                else:
+                    if str(payload.get("status")) == "1":
+                        return payload
+                    info_code = str(payload.get("infocode", "unknown"))
+                    info = str(payload.get("info", "未知错误"))
+                    error = AmapResponseError(info_code, info, path)
+                    # 鉴权/配额问题重试没有意义，直接抛出
+                    raise error
+
+            if attempt < max_attempts:
+                await asyncio.sleep(0.4 * attempt)
+
+        assert last_error is not None
+        raise last_error
+
+    # ── POI 搜索 ──────────────────────────────────────────────
+
+    @staticmethod
+    def _parse_place(raw: dict[str, Any]) -> Place | None:
+        """把高德 POI 原始对象转成内部模型。坐标缺失直接返回 None（不猜）。"""
+        poi_id = str(raw.get("id") or "").strip()
+        name = str(raw.get("name") or "").strip()
+        location = GeoPoint.parse_amap(raw.get("location"))
+        if not poi_id or not name or location is None:
+            return None
+
+        category = str(raw.get("type") or "").strip() or None
+        kind = ActivityKind.SIGHTSEEING
+        if category:
+            kind = _CATEGORY_PREFIX_TO_KIND.get(category[:2], ActivityKind.SIGHTSEEING)
+
+        # 高德 POI 的营业时间字段（biz_ext.open_time）覆盖度很低，有则解析、无则留空
+        opening_hours: OpeningHours | None = None
+        biz_ext = raw.get("biz_ext")
+        if isinstance(biz_ext, dict):
+            raw_open = biz_ext.get("open_time")
+            if isinstance(raw_open, str) and raw_open.strip():
+                opening_hours = OpeningHours(
+                    raw_text=raw_open.strip(),
+                    verified=False,  # 高德不保证其准确性，标为未核实
+                    source=DataSource.AMAP,
+                )
+
+        # 门票/人均消费：只有高德明确返回时才记录，否则保持 unknown
+        ticket = CostEstimate(source=CostSource.UNKNOWN)
+        if isinstance(biz_ext, dict):
+            for field_name in ("cost", "price"):
+                raw_cost = biz_ext.get(field_name)
+                if raw_cost in (None, "", "[]"):
+                    continue
+                try:
+                    amount = float(raw_cost)
+                except (TypeError, ValueError):
+                    continue
+                if amount > 0:
+                    ticket = CostEstimate(
+                        amount=round(amount, 2),
+                        source=CostSource.AMAP_POI,
+                        note=f"高德 POI 字段 {field_name}",
+                    )
+                    break
+
+        raw_rating = raw.get("rating") if isinstance(raw.get("rating"), str) else None
+        rating: float | None = None
+        if raw_rating:
+            try:
+                parsed = float(raw_rating)
+                rating = round(parsed, 2) if 0 < parsed <= 5 else None
+            except ValueError:
+                rating = None
+
+        address = raw.get("address")
+        if isinstance(address, list):  # 高德偶尔把 address 返回成空数组
+            address = None
+
+        return Place(
+            amap_poi_id=poi_id,
+            name=name,
+            kind=kind,
+            category=category,
+            location=location,
+            address=str(address).strip() if isinstance(address, str) and address.strip() else None,
+            city=str(raw.get("cityname") or "").strip() or None,
+            tel=str(raw.get("tel") or "").strip() or None,
+            rating=rating,
+            opening_hours=opening_hours,
+            ticket=ticket,
+            source=DataSource.AMAP,
+            confidence=Confidence.VERIFIED,
+            fetched_at=datetime.now(timezone.utc),
+            raw_tags=[str(raw.get("typecode") or "")] if raw.get("typecode") else [],
+        )
+
+    async def search_places(
+        self,
+        *,
+        keywords: str,
+        city: str | None = None,
+        types: str | None = None,
+        page_size: int = 20,
+        page_num: int = 1,
+    ) -> list[Place]:
+        """关键字搜索地点（/v5/place/text）。"""
+        payload = await self._request(
+            "/v5/place/text",
+            {
+                "keywords": keywords,
+                "region": city,
+                "city_limit": "true" if city else None,
+                "types": types,
+                "page_size": min(page_size, 25),
+                "page_num": page_num,
+                "show_fields": "business,photos",
+            },
+            operation="地点搜索",
+        )
+        pois = payload.get("pois") or []
+        places: list[Place] = []
+        for raw in pois:
+            if not isinstance(raw, dict):
+                continue
+            place = self._parse_place(raw)
+            if place is not None:
+                places.append(place)
+                self._place_cache.set(place.amap_poi_id, place)
+        return places
+
+    async def search_around(
+        self,
+        *,
+        center: GeoPoint,
+        keywords: str | None = None,
+        types: str | None = None,
+        radius_meters: int = 3000,
+        page_size: int = 20,
+    ) -> list[Place]:
+        """周边搜索（/v5/place/around）。"""
+        payload = await self._request(
+            "/v5/place/around",
+            {
+                "location": center.amap_location,
+                "keywords": keywords,
+                "types": types,
+                "radius": min(max(radius_meters, 100), 50000),
+                "page_size": min(page_size, 25),
+                "show_fields": "business",
+            },
+            operation="周边搜索",
+        )
+        places: list[Place] = []
+        for raw in payload.get("pois") or []:
+            if not isinstance(raw, dict):
+                continue
+            place = self._parse_place(raw)
+            if place is not None:
+                places.append(place)
+                self._place_cache.set(place.amap_poi_id, place)
+        return places
+
+    async def get_place_detail(self, poi_id: str) -> Place | None:
+        """按 POI ID 获取详情，带缓存。"""
+        cached = self._place_cache.get(poi_id)
+        if cached is not None:
+            return cached
+
+        payload = await self._request(
+            "/v5/place/detail",
+            {"id": poi_id, "show_fields": "business,photos"},
+            operation="地点详情",
+        )
+        pois = payload.get("pois") or []
+        if not pois or not isinstance(pois[0], dict):
+            return None
+        place = self._parse_place(pois[0])
+        if place is not None:
+            self._place_cache.set(poi_id, place)
+        return place
+
+    # ── 地理编码 ──────────────────────────────────────────────
+
+    async def geocode(self, address: str, city: str | None = None) -> GeoPoint | None:
+        """地址 → 坐标。解析失败返回 None。"""
+        cache_key = f"{city or ''}|{address}"
+        cached = self._geocode_cache.get(cache_key)
+        if cached is not None:
+            return cached
+
+        payload = await self._request(
+            "/v3/geocode/geo",
+            {"address": address, "city": city},
+            operation="地理编码",
+        )
+        geocodes = payload.get("geocodes") or []
+        if not geocodes or not isinstance(geocodes[0], dict):
+            return None
+        point = GeoPoint.parse_amap(geocodes[0].get("location"))
+        if point is not None:
+            self._geocode_cache.set(cache_key, point)
+        return point
+
+    async def reverse_geocode(self, point: GeoPoint) -> dict[str, Any] | None:
+        """坐标 → 结构化地址。"""
+        payload = await self._request(
+            "/v3/geocode/regeo",
+            {"location": point.amap_location, "extensions": "base"},
+            operation="逆地理编码",
+        )
+        regeocode = payload.get("regeocode")
+        return regeocode if isinstance(regeocode, dict) else None
+
+    # ── 路径规划 ──────────────────────────────────────────────
+
+    @staticmethod
+    def _parse_polyline(raw_polyline: Any) -> list[GeoPoint]:
+        """解析 '116.1,39.1;116.2,39.2' 形式的折线。"""
+        if not isinstance(raw_polyline, str) or not raw_polyline.strip():
+            return []
+        points: list[GeoPoint] = []
+        for chunk in raw_polyline.split(";"):
+            point = GeoPoint.parse_amap(chunk)
+            if point is not None:
+                points.append(point)
+        # 折线只用于地图展示，点数过多会显著撑大响应体
+        if len(points) > 500:
+            step = len(points) // 500 + 1
+            points = points[::step]
+        return points
+
+    async def plan_route(
+        self,
+        *,
+        origin: GeoPoint,
+        destination: GeoPoint,
+        mode: TransitMode,
+        city: str | None = None,
+        from_key: str = "",
+        to_key: str = "",
+    ) -> RouteLeg:
+        """调用路径规划 2.0 获取真实距离与耗时。
+
+        失败时返回 verified=False 的 RouteLeg 而不是抛异常，让上层继续排程并
+        产生一条可见的 warning —— 静默丢数据比失败更危险。
+        """
+        cache_key = f"{mode}|{origin.amap_location}|{destination.amap_location}|{city or ''}"
+        cached = self._route_cache.get(cache_key)
+        if cached is not None:
+            return RouteLeg(
+                from_key=from_key,
+                to_key=to_key,
+                mode=mode,
+                distance_meters=cached.get("distance_meters"),
+                duration_minutes=cached.get("duration_minutes"),
+                verified=True,
+                confidence=Confidence.VERIFIED,
+                polyline=[GeoPoint(**p) for p in cached.get("polyline", [])],
+                instruction=cached.get("instruction"),
+                fetched_at=datetime.now(timezone.utc),
+            )
+
+        params: dict[str, Any] = {
+            "origin": origin.amap_location,
+            "destination": destination.amap_location,
+            "show_fields": "cost,polyline",
+        }
+        if mode is TransitMode.TRANSIT:
+            path = "/v5/direction/transit/integrated"
+            # 公交规划必须带城市参数，缺城市无法规划
+            params["city1"] = city
+            params["city2"] = city
+            params["strategy"] = 0
+        elif mode is TransitMode.WALKING:
+            path = "/v5/direction/walking"
+            params["isindoor"] = 0
+        elif mode is TransitMode.BICYCLING:
+            path = "/v5/direction/bicycling"
+        else:
+            path = "/v5/direction/driving"
+            params["strategy"] = 32  # 默认：高德推荐（综合最优）
+
+        try:
+            payload = await self._request(path, params, operation="路径规划")
+        except UpstreamError as exc:
+            logger.warning(
+                "amap.route_failed",
+                extra={"mode": mode.value, "error_code": exc.code.value, "provider": "amap"},
+            )
+            return RouteLeg(
+                from_key=from_key,
+                to_key=to_key,
+                mode=mode,
+                verified=False,
+                confidence=Confidence.UNKNOWN,
+                error_code=exc.code.value,
+                instruction=None,
+            )
+
+        parsed = self._extract_route(payload, mode)
+        if parsed is None:
+            return RouteLeg(
+                from_key=from_key,
+                to_key=to_key,
+                mode=mode,
+                verified=False,
+                confidence=Confidence.UNKNOWN,
+                error_code="NO_ROUTE_IN_RESPONSE",
+            )
+
+        self._route_cache.set(cache_key, parsed)
+        return RouteLeg(
+            from_key=from_key,
+            to_key=to_key,
+            mode=mode,
+            distance_meters=parsed["distance_meters"],
+            duration_minutes=parsed["duration_minutes"],
+            verified=True,
+            confidence=Confidence.VERIFIED,
+            polyline=[GeoPoint(**p) for p in parsed["polyline"]],
+            instruction=parsed.get("instruction"),
+            fetched_at=datetime.now(timezone.utc),
+        )
+
+    @staticmethod
+    def _extract_route(payload: dict[str, Any], mode: TransitMode) -> dict[str, Any] | None:
+        """从 v5 响应中取出距离、耗时与折线。距离单位为米，耗时单位为秒。"""
+        route = payload.get("route")
+        if not isinstance(route, dict):
+            return None
+
+        if mode is TransitMode.TRANSIT:
+            transits = route.get("transits") or []
+            if not transits or not isinstance(transits[0], dict):
+                return None
+            first = transits[0]
+            polyline: list[GeoPoint] = []
+            for segment in first.get("segments") or []:
+                if not isinstance(segment, dict):
+                    continue
+                walking = segment.get("walking")
+                if isinstance(walking, dict):
+                    polyline.extend(AmapClient._parse_polyline(walking.get("polyline")))
+                bus = segment.get("bus")
+                if isinstance(bus, dict):
+                    for busline in bus.get("buslines") or []:
+                        if isinstance(busline, dict):
+                            polyline.extend(AmapClient._parse_polyline(busline.get("polyline")))
+            distance = _to_int(first.get("distance"))
+            duration_seconds = _to_int(first.get("duration"))
+            return {
+                "distance_meters": distance,
+                "duration_minutes": _to_minutes(duration_seconds),
+                "polyline": [p.model_dump() for p in polyline],
+                "instruction": None,
+            }
+
+        paths = route.get("paths") or []
+        if not paths or not isinstance(paths[0], dict):
+            return None
+        first_path = paths[0]
+        polyline = []
+        for step in first_path.get("steps") or []:
+            if isinstance(step, dict):
+                polyline.extend(AmapClient._parse_polyline(step.get("polyline")))
+        # 优先使用顶层 distance/duration；缺失时回退到 cost 字段
+        distance = _to_int(first_path.get("distance"))
+        duration_seconds = _to_int(first_path.get("duration"))
+        cost = first_path.get("cost")
+        if duration_seconds is None and isinstance(cost, dict):
+            duration_seconds = _to_int(cost.get("duration"))
+        if distance is None and isinstance(cost, dict):
+            distance = _to_int(cost.get("distance"))
+
+        return {
+            "distance_meters": distance,
+            "duration_minutes": _to_minutes(duration_seconds),
+            "polyline": [p.model_dump() for p in polyline],
+            "instruction": None,
+        }
+
+    # ── 静态地图 ──────────────────────────────────────────────
+
+    def static_map_url(
+        self,
+        *,
+        center: GeoPoint,
+        zoom: int = 13,
+        size: str = "750*420",
+        markers: list[GeoPoint] | None = None,
+        paths: list[list[GeoPoint]] | None = None,
+    ) -> str:
+        """生成静态地图 URL。仅在后端使用，URL 中含 Key，不要直接下发给前端。"""
+        key = self._ensure_configured()
+        parts = [
+            f"key={key}",
+            f"location={center.amap_location}",
+            f"zoom={zoom}",
+            f"size={size}",
+        ]
+        for index, marker in enumerate(markers or []):
+            parts.append(f"markers=mid,0x1E88E5,{index + 1}:{marker.amap_location}")
+        for path in paths or []:
+            if len(path) >= 2:
+                encoded = ";".join(p.amap_location for p in path)
+                parts.append(f"paths=0x1E88E5,0.8,5,,{encoded}")
+        return f"{REST_BASE}/v3/staticmap?{'&'.join(parts)}"
+
+    # ── 缓存统计 ──────────────────────────────────────────────
+
+    def cache_stats(self) -> list[dict[str, Any]]:
+        return [
+            self._place_cache.stats(),
+            self._route_cache.stats(),
+            self._geocode_cache.stats(),
+        ]
+
+
+def _to_int(value: Any) -> int | None:
+    """高德大量数值以字符串返回，且空值形如 []。"""
+    if value in (None, "", "[]"):
+        return None
+    try:
+        return int(float(value))
+    except (TypeError, ValueError):
+        return None
+
+
+def _to_minutes(seconds: int | None) -> int | None:
+    """秒 → 分钟，向上取整（宁可多留 1 分钟，也不要让行程挤在一起）。"""
+    if seconds is None:
+        return None
+    return max(1, -(-seconds // 60))
