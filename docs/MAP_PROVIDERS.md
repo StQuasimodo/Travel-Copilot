@@ -78,16 +78,39 @@
 但**未经真实 AK 验证**。`capabilities().notes` 中会向用户明确标注这一点，
 不会假装已验证。
 
-### 3.3 华为（Map Kit / Petal Maps）
+### 3.3 华为（Map Kit / Petal Maps）—— 已核验：**不适合 Web 应用，故未接入**
 
-**整体待验证。** `developer.huawei.com`、`developer.harmonyos.com`、`device.harmonyos.com`
-的文档页均为前端渲染 SPA，抓取只得到占位符（`Document` / `文档中心`）；`www.agconnect.cn`
-DNS 解析失败。官方站内搜索索引中确实存在 Map Kit 的 **JavaScript** 文档页，
-但**内容无法读取**，因此**不能**得出"华为没有 Web SDK / 没有 REST 地点搜索"这一结论，
-也不应据此做技术取舍。
+**核验方式**：官方文档站是前端渲染 SPA，普通抓取只能拿到占位符。
+本次改用无头浏览器执行 JS 后读取正文（工具：`frontend/scripts/fetch-rendered.mjs`），
+成功读到 Map Kit 全部章节的真实内容。核验日期见文末。
 
-**需要做的事**：用可执行 JS 的浏览器重新核验 SDK 平台矩阵与 REST API 清单。
-在此之前不提供华为适配器，也不在文档中对其能力作任何断言。
+**核验结论（依据官方页面原文）**：
+
+| 问题 | 官方原文 / 事实 | 出处 |
+|---|---|---|
+| 产品定位 | 「您可以轻松地在 **HarmonyOS 应用/元服务**中集成地图相关的功能」 | Map Kit简介 |
+| 支持的平台 | 所有能力的"支持的设备"一栏均为 **Phone、Tablet、PC/2in1、Wearable**；**全程未出现浏览器/Web/JavaScript** | Map Kit简介 |
+| 接口形式 | 全部为 **ArkTS 客户端 API**，形如 `import { petalMaps } from '@kit.MapKit'`，参数依赖 `common.Context` | 通过地图应用实现导航等能力 / 静态图 |
+| 开发准备 | 需在 **DevEco Studio** 中为 HarmonyOS 应用开通地图服务 | 开发准备 |
+| 能力清单 | 创建地图、地图交互、绘制、位置搜索（含正/逆地理编码）、路径规划（驾车/步行/骑行）、静态图、地图Picker、离线地图、坐标转换 | Map Kit简介 |
+| 坐标系 | 中国大陆 **GCJ-02**，中国台湾与海外 **WGS-84** | Map Kit简介 |
+| Web SDK | **不存在** | 全站无 JS/Web SDK 条目 |
+| 服务端 REST API | **不存在**（逐个关键词检索确认：无 REST / 服务端API / HTTP接口 / Web SDK / JavaScript API / OpenAPI 条目） | 全站检索 |
+
+**结论**：华为 Map Kit 是**面向 HarmonyOS 原生应用的客户端 SDK**，
+既没有浏览器端 JavaScript SDK，也没有服务端 REST 接口，
+因此**无法接入本项目的 Web 架构**（Next.js + FastAPI）。
+这不是"待验证"，而是**已核验的不适用**。
+
+**这对项目意味着什么**：
+- 不实现华为适配器 —— 不是遗漏，而是核验后的结论；
+- 如果未来要做 HarmonyOS 原生客户端，Map Kit 是合适选择（能力齐全、坐标系与我们一致）；
+- 届时它应作为一个**独立的客户端 Provider**，与本服务的 Web 地图 Provider 并列，
+  而不是替换现有的服务端适配器。
+
+> 与早先版本的差异：上一版文档把华为标记为"整体待验证（SPA 读不到正文）"。
+> 本次借助浏览器渲染补齐了核验，结论从"未知"变为"已核验为不适用"。
+> 原先"不能据此断言华为没有 Web SDK"的谨慎表述已被**实际证据**取代。
 
 ### 3.4 开源渲染组件
 
@@ -128,6 +151,7 @@ DNS 解析失败。官方站内搜索索引中确实存在 Map Kit 的 **JavaScr
 | 高德原生底图 | — | 需另配浏览器端 JS API Key + `MAP_RENDERER=amap` | — |
 
 ⚠ = 代码已实现且有 mock 测试，但未经真实凭证验证。
+华为未列入本表：已核验其无 Web SDK 与服务端 REST API，不适用于本架构（见 §3.3）。
 
 **无 Key 模式下的三个诚实性约束**（均有代码与测试保证）：
 1. 不编造地点：`NoKeyMapProvider` 不实现 `PlaceSearcher`，调用直接返回可操作的错误；

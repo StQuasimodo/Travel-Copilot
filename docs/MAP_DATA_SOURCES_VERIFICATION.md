@@ -1,5 +1,21 @@
 # 地图能力与开放数据源：官方文档核验报告
 
+> **⚠ 后续核验更新（阅读本文件前请先看这段）**
+>
+> 本报告撰写时，华为文档站（前端渲染 SPA）与一批官方域名在本机网络下无法读取正文，
+> 因此 Part A（华为 Map Kit）与 Part B 的 OSM / Wikimedia 部分被整体标为 `待验证`。
+>
+> **Part A 已用无头浏览器执行 JS 后补齐核验**，结论是：
+> 华为 Map Kit 为**面向 HarmonyOS 原生应用的客户端 SDK**（全部能力为 `@kit.MapKit`
+> 的 ArkTS 接口，支持设备为 Phone / Tablet / PC/2in1 / Wearable），
+> **不存在 Web SDK，也不存在服务端 REST API**，因此不适用于本项目的 Web 架构。
+> 完整证据链见 [`MAP_PROVIDERS.md`](MAP_PROVIDERS.md) §3.3。
+> 用于本次核验的工具是 [`../frontend/scripts/fetch-rendered.mjs`](../frontend/scripts/fetch-rendered.mjs)
+> —— 任何"SPA 文档站读不到正文"的场景都可以用它复核。
+>
+> Part B 中 OSM 瓦片使用政策与最终底图选型结果，见 [`MAP_PROVIDERS.md`](MAP_PROVIDERS.md) §6。
+> **本文件其余内容保留为当时的核验原始记录，未作改写。**
+
 > 核验方式：仅使用官方/一手站点，通过 HTTP 抓取官方页面正文。
 > 规则：**每一条结论必须给出 URL**；无法从官方页面确认的，一律写 `待验证`，不使用博客或第三方转述。
 >

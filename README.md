@@ -118,7 +118,11 @@ cd frontend && node scripts/ui-check.mjs --trip <tripId>   # 布局、控制台�
 node scripts/ui-check.mjs --form-flow                      # 走完四步表单并提交
 node scripts/ui-check.mjs --trip <tripId> --plan-attempt   # 验证缺少 Key 时的错误提示
 node scripts/map-check.mjs --trip <tripId>                 # 验证无 Key 时底图是否真的渲染
+node scripts/fetch-rendered.mjs <url>                      # 读取前端渲染(SPA)页面的正文
 ```
+
+`scripts/fetch-rendered.mjs` 用无头浏览器执行 JS 后取正文，用于核验那些
+"普通抓取只能拿到占位符"的官方文档站（本次华为 Map Kit 的核验就靠它完成）。
 
 ### 用 `-m live` 验证你的 Key 是否真的可用
 
