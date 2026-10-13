@@ -212,7 +212,7 @@ export function ActivityCard({
 
             {activity.place ? (
               <div className="grid gap-2 text-[12px] sm:grid-cols-2">
-                <DetailRow label="高德 POI" value={activity.place.amap_poi_id} mono />
+                <DetailRow label="地点标识" value={activity.place.provider_place_id} mono />
                 <DetailRow
                   label="营业时间"
                   value={

@@ -66,6 +66,7 @@ def init_db() -> None:
     Base.metadata.create_all(bind=engine)
     _migrate_places_columns(engine)
     _repair_broken_place_foreign_key(engine)
+    _migrate_provider_columns(engine)
 
 
 # places 表在引入 Provider 架构前的遗留列。这些列在新模型中已不存在。
@@ -73,6 +74,98 @@ _LEGACY_PLACES_COLUMNS = ("amap_poi_id",)
 
 # 迁移过程中使用的临时表名。若外键仍指向它，说明该库被早期版本的迁移脚本损坏过。
 _LEGACY_PLACES_TABLE = "places_legacy"
+
+# 引入地图 Provider 架构时漏掉的列：provider / coordinate_system。
+# 不加这两列的后果很严重 —— 读取地点时会回退到模型默认值，
+# 把演示数据（provider=none）或百度数据（provider=baidu）统统标成高德（amap）。
+# 这是"把数据伪装成另一来源"的正确性问题，因此单独做一次带回填的迁移。
+_PROVIDER_COLUMNS: tuple[tuple[str, str, str], ...] = (
+    ("provider", "VARCHAR(20)", "amap"),
+    ("coordinate_system", "VARCHAR(10)", "gcj02"),
+)
+
+
+def _migrate_provider_columns(engine: Engine) -> None:
+    """补上 provider / coordinate_system 两列，并按 source 回填历史数据。
+
+    回填依据：source 字段一直在持久化，它能可靠地反映数据真实来源。
+    - source 为 amap/baidu/huawei → provider 取同名值
+    - source 为 fixture（演示数据）→ provider 取 none，绝不能标成某家厂商
+    - 其余（user 等）→ 保持默认，由 coordinate_system 与 confidence 共同表达不确定性
+    """
+    with engine.connect() as connection:
+        rows = connection.exec_driver_sql("PRAGMA table_info(places)").fetchall()
+        if not rows:
+            return
+        existing = {row[1] for row in rows}
+        missing = [column for column, _, _ in _PROVIDER_COLUMNS if column not in existing]
+        if not missing:
+            return
+
+        logger.warning("db.migrate_provider_columns", extra={"missing": missing})
+
+    with engine.begin() as connection:
+        for column, column_type, default in _PROVIDER_COLUMNS:
+            if column in missing:
+                connection.exec_driver_sql(
+                    f'ALTER TABLE places ADD COLUMN "{column}" {column_type} DEFAULT \'{default}\''
+                )
+
+        # 按 source 回填 provider（覆盖列默认值）
+        connection.exec_driver_sql(
+            "UPDATE places SET provider = source "
+            "WHERE source IN ('amap','baidu','huawei')"
+        )
+        # 演示数据的坐标由 seed_demo.py 按 GCJ-02 录入（真实杭州坐标），
+        # 因此 coordinate_system 保持 gcj02；关键是把 provider 标成 none，
+        # 绝不能让它留在默认值 amap 上。
+        connection.exec_driver_sql(
+            "UPDATE places SET provider = 'none' WHERE source = 'fixture'"
+        )
+        # 坐标系：先统一为 GCJ-02，再单独把百度改成 BD-09。
+        # 顺序很重要 —— 反过来写会把百度覆盖回 gcj02（曾经踩过这个坑）。
+        connection.exec_driver_sql(
+            "UPDATE places SET coordinate_system = 'gcj02' "
+            "WHERE provider IN ('amap','baidu','huawei','none')"
+        )
+        connection.exec_driver_sql(
+            "UPDATE places SET coordinate_system = 'bd09' WHERE provider = 'baidu'"
+        )
+
+
+def _missing_column_expression(name: str) -> str | None:
+    """旧表缺少某列时，拷贝阶段该列应取什么值。
+
+    只对**非空列**需要取值（NOT NULL 约束不允许 NULL）；可空列返回 None 表示跳过，
+    让它保持 NULL。取值必须按语义正确，不能图省事统一填默认值 ——
+    例如 provider 若统一填 'amap'，演示数据就会被标成高德数据。
+    """
+    if name == "provider":
+        # 按 source 推断：演示数据(fixture) → none，其余按来源同名映射
+        return (
+            "CASE \"source\" "
+            "WHEN 'amap' THEN 'amap' "
+            "WHEN 'baidu' THEN 'baidu' "
+            "WHEN 'huawei' THEN 'huawei' "
+            "WHEN 'fixture' THEN 'none' "
+            "ELSE 'none' END"
+        )
+    if name == "coordinate_system":
+        return "CASE WHEN \"source\" = 'baidu' THEN 'bd09' ELSE 'gcj02' END"
+    if name == "provider_place_id":
+        # 正常情况下由上面的 COALESCE 分支处理；这里只是兜底，避免出现 NULL
+        return "COALESCE(\"amap_poi_id\", 'legacy-unknown')"
+    if name in {"kind"}:
+        return "'sightseeing'"
+    if name in {"ticket_source", "cost_source"}:
+        return "'unknown'"
+    if name in {"source"}:
+        return "'amap'"
+    if name in {"confidence"}:
+        return "'unknown'"
+    if name in {"raw_tags", "tips", "payload", "details", "snapshot_json"}:
+        return "'[]'"
+    return None
 
 
 def _repair_broken_place_foreign_key(engine: Engine) -> None:
@@ -211,20 +304,32 @@ def _migrate_places_columns(engine: Engine) -> None:
                 connection.exec_driver_sql("ALTER TABLE places RENAME TO places_legacy")
                 PlaceModel.__table__.create(bind=connection)
 
-                # 两边都存在的列直接拷贝；provider_place_id 用旧列兜底（可能为 NULL）
-                copied = [name for name in target_columns if name in existing]
-                column_list = ", ".join(f'"{name}"' for name in copied)
-                if "provider_place_id" in copied:
-                    # COALESCE 保证已有值不被覆盖，同时补上半迁移状态下的 NULL
-                    select_list = ", ".join(
-                        'COALESCE("provider_place_id", "amap_poi_id")'
-                        if name == "provider_place_id"
-                        else f'"{name}"'
-                        for name in copied
-                    )
-                else:
-                    select_list = column_list
+                # 逐列构造拷贝表达式。两类特殊处理：
+                # 1) provider_place_id：旧列叫 amap_poi_id，需要回退取值；
+                # 2) 旧表根本没有的非空列（provider / coordinate_system）：
+                #    模型的 default 只是 Python 端默认值，原生 INSERT ... SELECT 不会触发，
+                #    直接拷贝会插入 NULL 并违反 NOT NULL 约束 —— 必须显式给出取值。
+                select_expressions: list[str] = []
+                copied_columns: list[str] = []
+                for name in target_columns:
+                    if name == "provider_place_id" and "provider_place_id" not in existing:
+                        select_expressions.append('COALESCE("provider_place_id", "amap_poi_id")')
+                        copied_columns.append(name)
+                        continue
+                    if name in existing:
+                        if name == "provider_place_id":
+                            select_expressions.append('COALESCE("provider_place_id", "amap_poi_id")')
+                        else:
+                            select_expressions.append(f'"{name}"')
+                        copied_columns.append(name)
+                        continue
+                    missing_value = _missing_column_expression(name)
+                    if missing_value is not None:
+                        select_expressions.append(f"{missing_value} AS \"{name}\"")
+                        copied_columns.append(name)
 
+                column_list = ", ".join(f'"{name}"' for name in copied_columns)
+                select_list = ", ".join(select_expressions)
                 connection.exec_driver_sql(
                     f"INSERT INTO places ({column_list}) SELECT {select_list} FROM places_legacy"
                 )

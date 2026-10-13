@@ -109,7 +109,12 @@ export interface CostEstimate {
 }
 
 export interface Place {
-  amap_poi_id: string;
+  /** 提供该地点数据的服务商；「none」表示演示数据，不是地图检索结果 */
+  provider: MapProviderId;
+  /** 坐标所属坐标系，前端叠加到底图前需据此转换 */
+  coordinate_system: CoordSystemId;
+  /** 服务商侧的地点唯一标识（高德 POI ID / 百度 uid） */
+  provider_place_id: string;
   name: string;
   kind: ActivityKind;
   category: string | null;
@@ -133,6 +138,10 @@ export interface RouteLeg {
   distance_meters: number | null;
   duration_minutes: number | null;
   verified: boolean;
+  /** 提供该路线的服务商 */
+  provider: MapProviderId;
+  /** 折线坐标所属坐标系，叠加到底图前需据此转换 */
+  coordinate_system: CoordSystemId;
   source: DataSource;
   confidence: Confidence;
   polyline: GeoPoint[];

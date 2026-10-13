@@ -31,6 +31,7 @@ from app.schemas.enums import (
     RevisionAction,
 )
 from app.schemas.place import Activity, CostEstimate, DayPlan, DaySummary, GeoPoint, OpeningHours, Place, RouteLeg
+from app.schemas.map import CoordSystem, MapProviderId
 from app.schemas.plan import Itinerary, TripDetail, TripPreferences, UsageSummary, ValidationIssue
 from app.schemas.travel import TravelRequest, TripSummary
 from app.services.planner.pipeline import PlanResult
@@ -151,6 +152,9 @@ def _upsert_place(session: Session, trip_id: str, place: Place) -> PlaceRow:
     row.opening_hours = opening
     row.ticket_amount = place.ticket.amount
     row.ticket_source = place.ticket.source.value
+    # 服务商与坐标系必须写库：漏写会让读取时回退到默认值，把数据来源标错
+    row.provider = place.provider.value
+    row.coordinate_system = place.coordinate_system.value
     row.source = place.source.value
     row.confidence = place.confidence.value
     row.raw_tags = list(place.raw_tags)
@@ -390,7 +394,23 @@ def _opening_hours_from_json(raw: dict | None) -> OpeningHours | None:
 
 
 def _place_from_row(row: PlaceRow) -> Place:
+    """把数据库行还原成 Place。
+
+    必须显式带上 provider 与 coordinate_system：这两个字段一旦漏传就会回退到
+    模型默认值（amap / gcj02），把演示数据或百度数据错误地标成高德数据。
+    为兼容极早期未迁移的行，这里对空值做一次按 source 推断的兜底。
+    """
+    provider_raw = (row.provider or "").strip()
+    coord_raw = (row.coordinate_system or "").strip()
+    source = DataSource(row.source)
+    if not provider_raw:
+        provider_raw = _infer_provider_from_source(source)
+    if not coord_raw:
+        coord_raw = "bd09" if provider_raw == MapProviderId.BAIDU.value else "gcj02"
+
     return Place(
+        provider=MapProviderId(provider_raw),
+        coordinate_system=CoordSystem(coord_raw),
         provider_place_id=row.provider_place_id,
         name=row.name,
         kind=ActivityKind(row.kind),
@@ -404,13 +424,27 @@ def _place_from_row(row: PlaceRow) -> Place:
         ticket=CostEstimate(
             amount=row.ticket_amount,
             source=CostSource(row.ticket_source),
-            note="高德 POI 返回的费用字段" if row.ticket_amount is not None else None,
+            note="服务商 POI 返回的费用字段" if row.ticket_amount is not None else None,
         ),
-        source=DataSource(row.source),
+        source=source,
         confidence=Confidence(row.confidence),
         fetched_at=row.fetched_at,
         raw_tags=list(row.raw_tags or []),
     )
+
+
+def _infer_provider_from_source(source: DataSource) -> str:
+    """按 source 推断服务商，仅用于兼容 provider 列尚未回填的历史数据。
+
+    演示数据（fixture）必须推断为 none —— 绝不能因为默认值而标成某家地图厂商。
+    """
+    mapping = {
+        DataSource.AMAP: MapProviderId.AMAP.value,
+        DataSource.BAIDU: MapProviderId.BAIDU.value,
+        DataSource.HUAWEI: MapProviderId.HUAWEI.value,
+        DataSource.FIXTURE: MapProviderId.NONE.value,
+    }
+    return mapping.get(source, MapProviderId.NONE.value)
 
 
 def _activity_from_row(row: ActivityRow) -> Activity:

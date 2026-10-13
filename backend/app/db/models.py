@@ -118,7 +118,17 @@ class Place(Base):
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), nullable=False)
-    provider_place_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    # 提供该地点数据的服务商与坐标系。
+    # MUST 持久化：否则读取时会回退到模型默认值，把演示数据（none）或
+    # 百度数据（baidu）误标成高德（amap）—— 这是把数据伪装成另一来源的正确性问题。
+    # server_default 让原生 SQL 插入也能满足 NOT NULL，避免迁移与手工脚本踩坑。
+    provider: Mapped[str] = mapped_column(
+        String(20), default="amap", server_default="amap", nullable=False
+    )
+    coordinate_system: Mapped[str] = mapped_column(
+        String(10), default="gcj02", server_default="gcj02", nullable=False
+    )
+    provider_place_id: Mapped[str] = mapped_column(String(128), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
     kind: Mapped[str] = mapped_column(String(30), default="sightseeing", nullable=False)
     category: Mapped[str | None] = mapped_column(String(160), nullable=True)

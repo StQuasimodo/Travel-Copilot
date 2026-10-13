@@ -533,12 +533,56 @@ export default function TripWorkspacePage() {
             )}
 
             <p className="pt-1 text-[12px] leading-relaxed text-sand-500">
-              地点、坐标与通勤耗时来自高德地图；排程、加总与 12 类约束校验由后端确定性代码完成，
-              模型只负责挑选地点与解释理由。标为估算或未知的数据不会被当作事实展示。
+              {describeDataSource(detail)}
             </p>
           </>
         ) : null}
       </main>
     </div>
+  );
+}
+
+/**
+ * 生成数据来源脚注。
+ *
+ * 为什么不能写死"来自高德"：演示行程（无任何地图 Key 时由 seed_demo.py 生成）
+ * 的地点并非任何地图服务商的检索结果。写死厂商名会让用户以为这些是真实 POI 数据 ——
+ * 这正是 AGENTS.md §3.5 明确禁止的"把模拟数据伪装成真实外部数据"。
+ * 因此这里根据行程里地点实际的来源动态生成说明。
+ */
+function describeDataSource(detail: TripDetail): string {
+  const providers = new Set<string>();
+  for (const day of detail.itinerary.days) {
+    for (const activity of day.activities) {
+      if (activity.place) providers.add(activity.place.provider);
+    }
+  }
+
+  const providerLabels: Record<string, string> = {
+    amap: '高德地图',
+    baidu: '百度地图',
+    huawei: '华为地图',
+  };
+
+  const named = [...providers].filter((provider) => provider in providerLabels);
+  const hasDemoData = providers.has('none') || providers.has('fixture');
+
+  if (named.length === 0) {
+    return (
+      '本行程的地点为演示数据，不是任何地图服务商的检索结果，也没有真实路径规划耗时。' +
+      '排程、加总与 12 类约束校验由后端确定性代码完成。标为估算或未知的数据不会被当作事实展示。' +
+      '配置地图与模型 API Key 后重新规划即可生成真实行程。'
+    );
+  }
+
+  const sourceText = named.map((provider) => providerLabels[provider]).join('、');
+  const demoNote = hasDemoData
+    ? '行程中另有标注为「演示数据」的地点，它们不是地图检索结果。'
+    : '';
+
+  return (
+    `地点、坐标与通勤耗时来自${sourceText}；` +
+    `排程、加总与 12 类约束校验由后端确定性代码完成，模型只负责挑选地点与解释理由。` +
+    `${demoNote}标为估算或未知的数据不会被当作事实展示。`
   );
 }
