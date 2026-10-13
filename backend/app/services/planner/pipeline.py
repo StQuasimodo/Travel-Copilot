@@ -110,15 +110,23 @@ async def gather_candidates(
     collected: dict[str, Place] = {}
 
     request = constraints.request
-    queries: list[tuple[str, str]] = []
+    # 每个兴趣产出两类查询：
+    #   - 类型码查询（keywords 只给目的地，地域限定交给 city）
+    #   - 关键词查询
+    # 之所以分开而不是"关键词 + 类型码"一起传：高德/百度的关键字检索在同时给出
+    # keywords 与 types 时按**交集**处理，而「杭州历史文化」这类拼接串几乎必然零结果
+    # （其匹配是地名匹配而非分词）。分开查询再合并，覆盖面明显更好。
+    queries: list[tuple[str | None, str]] = []
     for interest in request.interests:
         for type_code, keyword in _interest_queries(interest):
-            queries.append((type_code, f"{keyword}"))
+            if type_code:
+                queries.append((type_code, constraints.destination))
+            queries.append((None, keyword))
 
-    async def run_query(type_code: str, keyword: str) -> list[Place]:
+    async def run_query(type_code: str | None, keyword: str) -> list[Place]:
         try:
             return await client.search_places(
-                keywords=f"{constraints.destination}{keyword}",
+                keywords=keyword,
                 city=constraints.destination,
                 types=type_code,
                 page_size=CANDIDATES_PER_INTEREST,
@@ -128,31 +136,40 @@ async def gather_candidates(
         except Exception as exc:  # noqa: BLE001 - 单个关键词失败不影响其他检索
             logger.warning(
                 "planner.query_failed",
-                extra={"keyword": keyword, "error": str(exc)[:200], "provider": "amap"},
+                extra={"keyword": keyword, "types": type_code, "error": str(exc)[:200]},
             )
             return []
+
+    def merge(places: list[Place]) -> None:
+        """按 (服务商, 服务商内 ID) 去重，并按实际返回的服务商记一次用量。
+
+        只按 provider_place_id 去重是错的：高德 POI ID 与百度 uid 是两套命名空间，
+        同一字符串可能指不同地点。用 composite_id 才能正确区分。
+
+        用量归因同样以**地点自带的 provider** 为准，而不是去猜客户端类型：
+        数据本身带着来源，这是最可靠的口径，也避免把别家的调用算到某一家头上。
+        """
+        if not places:
+            return
+        if usage is not None:
+            providers = {place.provider.value for place in places}
+            for provider in providers:
+                usage.record(provider=provider, operation="place_search", calls=1)
+        for place in places:
+            collected.setdefault(place.ref.composite_id, place)
 
     if queries:
         results = await asyncio.gather(*(run_query(code, kw) for code, kw in queries))
         for places in results:
-            if usage is not None:
-                usage.record(provider="amap", operation="place_search", calls=1)
-            for place in places:
-                collected.setdefault(place.provider_place_id, place)
+            merge(places)
 
     # 候选不足时用通用关键词兜底，避免"因为兴趣太窄导致无行程"
     if len(collected) < max(6, limit // 3):
         fallback_results = await asyncio.gather(
-            *(
-                run_query("", keyword)
-                for keyword in FALLBACK_QUERIES
-            )
+            *(run_query(None, keyword) for keyword in FALLBACK_QUERIES)
         )
         for places in fallback_results:
-            if usage is not None:
-                usage.record(provider="amap", operation="place_search", calls=1)
-            for place in places:
-                collected.setdefault(place.provider_place_id, place)
+            merge(places)
 
     candidates = list(collected.values())[:limit]
 

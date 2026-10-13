@@ -112,7 +112,12 @@ class Place(Base):
 
     __tablename__ = "places"
     __table_args__ = (
-        UniqueConstraint("trip_id", "provider_place_id", name="uq_place_trip_poi"),
+        # 唯一性必须包含 provider：高德 POI ID 与百度 uid 是两套独立命名空间，
+        # 仅按 provider_place_id 去重会把不同厂商的不同地点当成同一个，
+        # 进而在切换 Provider 后互相覆盖（AGENTS.md §3.1 要求地点身份可追溯）。
+        UniqueConstraint(
+            "trip_id", "provider", "provider_place_id", name="uq_place_trip_provider_poi"
+        ),
         Index("ix_places_trip", "trip_id"),
     )
 
@@ -130,7 +135,12 @@ class Place(Base):
     )
     provider_place_id: Mapped[str] = mapped_column(String(128), nullable=False)
     name: Mapped[str] = mapped_column(String(160), nullable=False)
-    kind: Mapped[str] = mapped_column(String(30), default="sightseeing", nullable=False)
+    # 非空字符串列一律同时声明 Python 默认值与 server_default：
+    # 前者服务于 ORM 写入，后者服务于原生 SQL（迁移拷贝、手工脚本、导入工具）。
+    # 只声明 Python 默认值时，原生 INSERT 会插入 NULL 并违反 NOT NULL 约束。
+    kind: Mapped[str] = mapped_column(
+        String(30), default="sightseeing", server_default="sightseeing", nullable=False
+    )
     category: Mapped[str | None] = mapped_column(String(160), nullable=True)
     lng: Mapped[float] = mapped_column(Float, nullable=False)
     lat: Mapped[float] = mapped_column(Float, nullable=False)
@@ -140,10 +150,18 @@ class Place(Base):
     rating: Mapped[float | None] = mapped_column(Float, nullable=True)
     opening_hours: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     ticket_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
-    ticket_source: Mapped[str] = mapped_column(String(20), default="unknown", nullable=False)
-    source: Mapped[str] = mapped_column(String(20), default="amap", nullable=False)
-    confidence: Mapped[str] = mapped_column(String(20), default="verified", nullable=False)
-    raw_tags: Mapped[list[str]] = mapped_column(JSON, default=list, nullable=False)
+    ticket_source: Mapped[str] = mapped_column(
+        String(20), default="unknown", server_default="unknown", nullable=False
+    )
+    source: Mapped[str] = mapped_column(
+        String(20), default="amap", server_default="amap", nullable=False
+    )
+    confidence: Mapped[str] = mapped_column(
+        String(20), default="verified", server_default="verified", nullable=False
+    )
+    raw_tags: Mapped[list[str]] = mapped_column(
+        JSON, default=list, server_default="[]", nullable=False
+    )
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     sources: Mapped[list[PlaceSource]] = relationship(

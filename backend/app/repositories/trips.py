@@ -130,14 +130,27 @@ def update_trip_fields(session: Session, trip: Trip, updates: dict[str, object])
 
 
 def _upsert_place(session: Session, trip_id: str, place: Place) -> PlaceRow:
+    """按 (行程, 服务商, 服务商内 ID) 三元组写入地点。
+
+    必须带上 provider：高德 POI ID 与百度 uid 是两套独立的命名空间，
+    同一个字符串在不同厂商下可能是**完全不同的地点**。只按 ID 去重会导致
+    切换 Provider 后新数据覆盖旧数据，或把两家地点混淆成一个。
+    """
     statement = select(PlaceRow).where(
-        PlaceRow.trip_id == trip_id, PlaceRow.provider_place_id == place.provider_place_id
+        PlaceRow.trip_id == trip_id,
+        PlaceRow.provider == place.provider.value,
+        PlaceRow.provider_place_id == place.provider_place_id,
     )
     row = session.execute(statement).scalar_one_or_none()
     opening = place.opening_hours.model_dump(mode="json") if place.opening_hours else None
 
     if row is None:
-        row = PlaceRow(trip_id=trip_id, provider_place_id=place.provider_place_id, name=place.name)
+        row = PlaceRow(
+            trip_id=trip_id,
+            provider=place.provider.value,
+            provider_place_id=place.provider_place_id,
+            name=place.name,
+        )
         session.add(row)
 
     row.name = place.name

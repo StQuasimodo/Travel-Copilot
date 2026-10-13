@@ -67,6 +67,7 @@ def init_db() -> None:
     _migrate_places_columns(engine)
     _repair_broken_place_foreign_key(engine)
     _migrate_provider_columns(engine)
+    _migrate_place_unique_constraint(engine)
 
 
 # places 表在引入 Provider 架构前的遗留列。这些列在新模型中已不存在。
@@ -217,6 +218,52 @@ def _repair_broken_place_foreign_key(engine: Engine) -> None:
             connection.exec_driver_sql("PRAGMA foreign_keys=ON")
 
 
+def _migrate_place_unique_constraint(engine: Engine) -> None:
+    """把地点唯一约束从 (行程, POI ID) 升级为 (行程, 服务商, POI ID)。
+
+    旧约束只按 provider_place_id 去重，而高德 POI ID 与百度 uid 是两套独立命名空间，
+    同一个字符串可能指向完全不同的地点。旧约束会让"同一行程内切换 Provider 后
+    两家各有一个同 ID 地点"这种合法情况插入失败。
+
+    做法：检测旧约束索引是否存在，存在则按当前模型重建 places 表（保留数据）。
+    """
+    with engine.connect() as connection:
+        rows = connection.exec_driver_sql("PRAGMA table_info(places)").fetchall()
+        if not rows:
+            return
+        indexes = {
+            row[1]
+            for row in connection.exec_driver_sql(
+                "SELECT type, name FROM sqlite_master WHERE tbl_name='places'"
+            ).fetchall()
+        }
+        # 旧约束在 SQLite 中体现为自动索引 sqlite_autoindex_places_N，
+        # 无法按名字判断语义，因此改用"索引列组合"来识别。
+        legacy_found = False
+        for name in indexes:
+            if not name or name.startswith("sqlite_autoindex") is False:
+                continue
+            info = connection.exec_driver_sql(f'PRAGMA index_info("{name}")').fetchall()
+            columns = [row[2] for row in info]
+            if columns == ["trip_id", "provider_place_id"]:
+                legacy_found = True
+                break
+        if not legacy_found:
+            return
+
+    logger.warning("db.migrate_place_unique_constraint")
+
+    from app.db.models import Place as PlaceModel
+
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+        # 重建表会 RENAME，必须关外键，否则引用表的外键会被改写（见 _repair_broken_place_foreign_key）
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        try:
+            _rebuild_table(connection, "places", PlaceModel.__table__)
+        finally:
+            connection.exec_driver_sql("PRAGMA foreign_keys=ON")
+
+
 def _rebuild_table(connection, table: str, model_table) -> None:  # noqa: ANN001
     """按模型定义重建一张表并保留数据。
 
@@ -242,10 +289,27 @@ def _rebuild_table(connection, table: str, model_table) -> None:  # noqa: ANN001
             row[1]
             for row in connection.exec_driver_sql(f'PRAGMA table_info("{temporary}")').fetchall()
         }
-        copied = [column.name for column in model_table.columns if column.name in existing]
+        # 逐列构造：旧表已有的直接拷贝；模型新增的列要给出取值，否则 NOT NULL 会挡下整次迁移
+        # （模型 default 是 Python 端默认值，原生 INSERT ... SELECT 不会触发）。
+        copied: list[str] = []
+        expressions: list[str] = []
+        for column in model_table.columns:
+            name = column.name
+            if name in existing:
+                copied.append(name)
+                expressions.append(f'"{name}"')
+                continue
+            if column.nullable:
+                continue  # 可空列缺失时留空即可
+            missing_value = _missing_column_expression(name)
+            if missing_value is not None:
+                copied.append(name)
+                expressions.append(f"{missing_value} AS \"{name}\"")
+
         column_list = ", ".join(f'"{name}"' for name in copied)
+        select_list = ", ".join(expressions)
         connection.exec_driver_sql(
-            f'INSERT INTO "{table}" ({column_list}) SELECT {column_list} FROM "{temporary}"'
+            f'INSERT INTO "{table}" ({column_list}) SELECT {select_list} FROM "{temporary}"'
         )
         connection.exec_driver_sql(f'DROP TABLE "{temporary}"')
     except Exception:

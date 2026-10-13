@@ -246,3 +246,136 @@ def test_migration_is_idempotent(tmp_path: Path) -> None:
     connection.close()
     assert columns.count("provider") == 1
     assert columns.count("coordinate_system") == 1
+
+
+# ─────────────────────────────────────────────────────────────
+# 跨服务商的地点身份
+# ─────────────────────────────────────────────────────────────
+
+
+def test_same_place_id_from_different_providers_do_not_collide(db_session) -> None:
+    """不同服务商的相同 ID 必须是两个不同地点。
+
+    高德 POI ID 与百度 uid 是两套独立命名空间。若只按 provider_place_id 去重，
+    百度返回的同名 ID 会覆盖掉高德的地点，反之亦然 —— 在切换 Provider 后
+    这会造成"地点被悄悄替换成另一家的数据"。
+    """
+    from app.repositories import trips as trips_repository
+
+    trip = _make_trip(db_session)
+    shared_id = "SAME-ID-123"
+
+    amap_place = _place(
+        provider=MapProviderId.AMAP,
+        coordinate_system=CoordSystem.GCJ02,
+        source=DataSource.AMAP,
+        poi_id=shared_id,
+        name="高德的地点",
+    )
+    baidu_place = _place(
+        provider=MapProviderId.BAIDU,
+        coordinate_system=CoordSystem.BD09,
+        source=DataSource.BAIDU,
+        poi_id=shared_id,
+        name="百度的地点",
+    )
+
+    row_amap = trips_repository._upsert_place(db_session, trip.id, amap_place)  # noqa: SLF001
+    db_session.flush()
+    row_baidu = trips_repository._upsert_place(db_session, trip.id, baidu_place)  # noqa: SLF001
+    db_session.flush()
+
+    assert row_amap.id != row_baidu.id, "两家服务商的同 ID 地点必须是两行"
+    db_session.expire_all()
+
+    stored = db_session.get(PlaceRow, row_amap.id)
+    assert stored is not None
+    assert stored.name == "高德的地点", "高德地点不得被百度数据覆盖"
+    assert stored.provider == "amap"
+
+    stored_baidu = db_session.get(PlaceRow, row_baidu.id)
+    assert stored_baidu is not None
+    assert stored_baidu.name == "百度的地点"
+    assert stored_baidu.provider == "baidu"
+
+
+def test_repeated_upsert_of_same_provider_place_updates_in_place(db_session) -> None:
+    """同一服务商的同一地点重复写入应更新而不是新增。"""
+    from app.repositories import trips as trips_repository
+
+    trip = _make_trip(db_session)
+    first = _place(
+        provider=MapProviderId.AMAP,
+        coordinate_system=CoordSystem.GCJ02,
+        source=DataSource.AMAP,
+        poi_id="AMAP-1",
+        name="旧名称",
+    )
+    row1 = trips_repository._upsert_place(db_session, trip.id, first)  # noqa: SLF001
+    db_session.flush()
+
+    updated = _place(
+        provider=MapProviderId.AMAP,
+        coordinate_system=CoordSystem.GCJ02,
+        source=DataSource.AMAP,
+        poi_id="AMAP-1",
+        name="新名称",
+    )
+    row2 = trips_repository._upsert_place(db_session, trip.id, updated)  # noqa: SLF001
+    db_session.flush()
+
+    assert row1.id == row2.id
+    assert row2.name == "新名称"
+    total = db_session.query(PlaceRow).filter(PlaceRow.trip_id == trip.id).count()
+    assert total == 1
+
+
+def test_legacy_unique_constraint_is_migrated(tmp_path: Path) -> None:
+    """旧库的 (行程, POI ID) 唯一约束必须被升级，否则同 ID 跨厂商会插入失败。"""
+    from sqlalchemy import create_engine
+
+    from app.db.session import _migrate_place_unique_constraint
+
+    db_path = tmp_path / "legacy_unique.db"
+    connection = sqlite3.connect(db_path)
+    connection.executescript(
+        """
+        CREATE TABLE places (
+            id INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT,
+            trip_id VARCHAR(32) NOT NULL,
+            provider VARCHAR(20) NOT NULL DEFAULT 'amap',
+            coordinate_system VARCHAR(10) NOT NULL DEFAULT 'gcj02',
+            provider_place_id VARCHAR(128) NOT NULL,
+            name VARCHAR(160) NOT NULL,
+            kind VARCHAR(30) NOT NULL DEFAULT 'sightseeing',
+            lng FLOAT NOT NULL,
+            lat FLOAT NOT NULL,
+            ticket_source VARCHAR(20) NOT NULL DEFAULT 'unknown',
+            source VARCHAR(20) NOT NULL DEFAULT 'amap',
+            confidence VARCHAR(20) NOT NULL DEFAULT 'unknown',
+            raw_tags JSON NOT NULL DEFAULT '[]',
+            fetched_at DATETIME NOT NULL,
+            CONSTRAINT uq_place_trip_poi UNIQUE (trip_id, provider_place_id)
+        );
+        """
+    )
+    connection.commit()
+    connection.close()
+
+    engine = create_engine(f"sqlite:///{db_path.as_posix()}", future=True)
+    _migrate_place_unique_constraint(engine)
+
+    connection = sqlite3.connect(db_path)
+    # 迁移后应能插入"同 ID 不同服务商"的两行
+    connection.execute(
+        "INSERT INTO places (trip_id, provider, provider_place_id, name, lng, lat, fetched_at) "
+        "VALUES ('t1','amap','X1','高德地点',120.1,30.2,'2026-01-01')"
+    )
+    connection.execute(
+        "INSERT INTO places (trip_id, provider, provider_place_id, name, lng, lat, fetched_at) "
+        "VALUES ('t1','baidu','X1','百度地点',120.3,30.4,'2026-01-01')"
+    )
+    connection.commit()
+    count = connection.execute("SELECT COUNT(*) FROM places").fetchone()[0]
+    connection.close()
+    assert count == 2, "升级后同 ID 跨服务商必须能共存"
