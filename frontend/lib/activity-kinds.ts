@@ -71,6 +71,10 @@ export const CONFIDENCE_LABELS: Record<string, string> = {
 
 export const SOURCE_LABELS: Record<string, string> = {
   amap: '高德地图',
+  baidu: '百度地图',
+  huawei: '华为地图',
+  // 演示/占位数据：必须在界面上与真实厂商区分开
+  none: '演示数据',
   wikidata: 'Wikidata',
   wikipedia: '维基百科',
   llm: '模型生成',

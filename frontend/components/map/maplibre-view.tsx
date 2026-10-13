@@ -1,7 +1,7 @@
 'use client';
 
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { MapLegend } from '@/components/map/map-legend';
 import { Alert } from '@/components/ui';
@@ -66,8 +66,14 @@ export function MapLibreView({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<MapLibreMap | null>(null);
   const markersRef = useRef<MapLibreMarker[]>([]);
+  // 底图重试句柄：样式端点首次加载失败时，重新 setStyle 即可恢复，
+  // 无需重建整个地图实例（重建会丢失已绘制的覆盖物与视野）。
+  const styleRetryRef = useRef<(() => void) | null>(null);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  // 底图（瓦片/样式）运行期失败提示。与 status='error' 区分开：
+  // 底图挂了但地图实例与覆盖物仍可用，属于"部分降级"而非整体失败。
+  const [basemapNotice, setBasemapNotice] = useState<string | null>(null);
 
   // 只把"有坐标的地点"当作站点；通勤条目不是站点，不参与编号。
   // 用 useMemo 固定引用：否则每次渲染都是新数组，会让绘制 effect 反复执行并导致地图抖动。
@@ -147,29 +153,73 @@ export function MapLibreView({
         });
 
         if (tile) {
-          map.on('load', () => {
+          // 底图加载失败必须让用户看见。
+          // 背景：真正加载底图的是下面的 setStyle / addSource，它们发生在 'load' 回调里，
+          // 因此外层 Promise 链的 .catch 捕获不到运行期的瓦片与样式错误。
+          // 若不监听 'error'，一次瞬时网络失败（实测出现过 ERR_CONNECTION_CLOSED）
+          // 就会留下"空白底图 + 几个标记"的画面，用户完全不知道发生了什么——
+          // 违反"缺失能力必须明确告知"的产品原则。
+          //
+          // 这里对**所有**地图运行期错误都提示底图可能不可用：覆盖物层面（标记、连线）
+          // 不会触发 MapLibre 的 error 事件，因此不会因此产生误报；
+          // 而底图不可用时如实告知，比静默显示一张白板更有用。
+          map.on('error', (event: { error?: { message?: string; status?: number } }) => {
+            if (disposed) return;
+            const status = event?.error?.status;
+            // 记录到控制台便于排查（不含任何敏感信息，只有错误消息与状态码）
+            console.warn('[map] basemap error:', event?.error?.message ?? '(no message)', status ?? '');
+            setBasemapNotice(
+              `底图加载失败${status ? `（HTTP ${status}）` : ''}。` +
+                '地点标记与示意连线仍在正常显示，但看不到街道与地形。' +
+                '底图来源为 OpenFreeMap（无需 Key），可点击「重试」重新加载。',
+            );
+          });
+
+          // 底图恢复后撤掉提示。
+          // 不能用 'idle'：地图报错后没有待处理的瓦片，MapLibre 会立刻触发 idle，
+          // 于是刚设上的提示马上被清掉，用户什么都看不到（实测踩过）。
+          // 这里改为监听真实的数据到达，并只在确实加载到内容时才撤销提示。
+          map.on('sourcedata', (event: { sourceId?: string; isSourceLoaded?: boolean }) => {
+            if (disposed) return;
+            if (event?.isSourceLoaded) {
+              setBasemapNotice((current) => (current ? null : current));
+            }
+          });
+
+          const attachBaseLayer = () => {
             if (disposed) return;
             // 以 raster source 方式加载瓦片：兼容 {z}/{x}/{y} 与 style 两种来源
             const isStyleEndpoint = !tile.urlTemplate.includes('{z}');
             if (isStyleEndpoint) {
               // style 端点（例如 OpenFreeMap 的 liberty）：交给 MapLibre 解析
               map.setStyle(tile.urlTemplate);
+              // style 首次加载失败会触发 error（已被上面的监听器捕获），
+              // 用户点"重试"时重新 setStyle 即可恢复，无需重建整个地图实例。
+              styleRetryRef.current = () => {
+                if (!disposed) map.setStyle(tile.urlTemplate);
+              };
             } else {
-              map.addSource('base', {
-                type: 'raster',
-                tiles: [tile.urlTemplate],
-                tileSize: 256,
-                maxzoom: tile.maxZoom ?? 19,
-                attribution: tile.attribution,
-              });
-              map.addLayer({
-                id: 'base',
-                type: 'raster',
-                source: 'base',
-                paint: { 'raster-opacity': 1 },
-              });
+              if (!map.getSource('base')) {
+                map.addSource('base', {
+                  type: 'raster',
+                  tiles: [tile.urlTemplate],
+                  tileSize: 256,
+                  maxzoom: tile.maxZoom ?? 19,
+                  attribution: tile.attribution,
+                });
+              }
+              if (!map.getLayer('base')) {
+                map.addLayer({
+                  id: 'base',
+                  type: 'raster',
+                  source: 'base',
+                  paint: { 'raster-opacity': 1 },
+                });
+              }
             }
-          });
+          };
+
+          map.on('load', attachBaseLayer);
         }
 
         mapRef.current = map;
@@ -375,10 +425,18 @@ export function MapLibreView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedKey, status]);
 
+  /** 重试加载底图。样式端点重新 setStyle 即可，无需重建地图实例。 */
+  const retryBasemap = useCallback(() => {
+    setBasemapNotice(null);
+    styleRetryRef.current?.();
+  }, []);
+
   if (status === 'error') {
+    // 只有"连地图实例都建不起来"（例如地图库加载失败）才走这里：
+    // 此时确实没有任何可展示的地图内容，用文字说明替代是合理的。
     return (
       <div className={cn('space-y-2', className)}>
-        <Alert tone="danger" title="底图加载失败">
+        <Alert tone="danger" title="地图组件无法初始化">
           <p>{errorMessage ?? '地图组件无法初始化。'}</p>
           <p className="mt-1">
             时间轴与地点卡片不受影响，仍可正常查看行程；已知坐标的地点信息也不会丢失。
@@ -401,6 +459,22 @@ export function MapLibreView({
               />
               正在加载底图…
             </span>
+          </div>
+        ) : null}
+        {basemapNotice ? (
+          // 底图失败用**非阻塞**提示：地图与标记继续可用，联动也不受影响。
+          // 早期的实现直接 return 一段文字，会把整个地图（含标记）也替换掉，
+          // 既与提示文案自相矛盾，也切断了地图与时间轴的联动。
+          <div className="absolute inset-x-0 top-0 flex items-start gap-2 bg-amber-50/95 p-2 text-[11px] leading-relaxed text-amber-900">
+            <span aria-hidden>⚠</span>
+            <span className="flex-1">{basemapNotice}</span>
+            <button
+              type="button"
+              onClick={retryBasemap}
+              className="shrink-0 rounded border border-amber-300 bg-white px-2 py-0.5 font-medium text-amber-900 hover:bg-amber-100"
+            >
+              重试
+            </button>
           </div>
         ) : null}
         {!tile ? (

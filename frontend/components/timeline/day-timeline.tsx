@@ -148,8 +148,32 @@ export function DayTimeline({
 
       <p className="px-1 text-[11px] leading-relaxed text-sand-400">
         时间轴上的序号与地图上标记的序号一一对应；虚线表示该段未取到实际路线，耗时未计入行程。
-        地点数据来源：{SOURCE_LABELS.amap}。
+        {describePlaceSource(day)}。
       </p>
     </div>
   );
+}
+
+/**
+ * 描述当天地点的实际数据来源。
+ *
+ * 不能写死"高德地图"：演示行程（无任何地图 Key 时由 seed_demo.py 生成）的地点
+ * 并非任何服务商的检索结果。写死厂商名会让用户误以为这些是真实 POI 数据，
+ * 违反 AGENTS.md §3.5。因此按当天地点实际的 provider 生成说明。
+ */
+function describePlaceSource(day: DayPlan): string {
+  const providers = new Set<string>();
+  for (const activity of day.activities) {
+    if (activity.place) providers.add(activity.place.provider);
+  }
+
+  if (providers.size === 0) return '当天暂无可定位的地点';
+
+  // 演示/占位数据要给出完整的说明，而不是简单一个标签
+  if (providers.has('none')) {
+    return '当天地点为演示数据，不是地图服务商的检索结果';
+  }
+
+  const labels = [...providers].map((provider) => SOURCE_LABELS[provider] ?? provider);
+  return `地点数据来源：${labels.join('、')}`;
 }
