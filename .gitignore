@@ -117,3 +117,8 @@ temp/
 scratch/
 *.local
 .dsh_write_probe
+
+# 提交消息临时文件
+commit-message.txt
+.commit-msg*
+*_commit_msg.txt
