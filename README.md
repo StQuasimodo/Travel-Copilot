@@ -375,6 +375,10 @@ npm install --registry=https://registry.npmmirror.com
 cd backend && python seed_demo.py --days 3
 ```
 
+它会打印一个行程地址（形如 `http://localhost:3000/trips/<id>`）供你直接打开。
+演示行程中的地点全部标为 `provider=none`、`confidence=unknown`、分类为「演示数据」，
+路线不带任何耗时，界面上也会显示"本行程的地点为演示数据，不是任何地图服务商的检索结果"。
+
 ### 想看当前环境到底能做什么
 
 ```bash
