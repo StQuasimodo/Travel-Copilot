@@ -122,3 +122,4 @@ scratch/
 commit-message.txt
 .commit-msg*
 *_commit_msg.txt
+*commit-msg*.txt

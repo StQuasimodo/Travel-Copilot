@@ -169,46 +169,56 @@ def _missing_column_expression(name: str) -> str | None:
     return None
 
 
-def _repair_broken_place_foreign_key(engine: Engine) -> None:
-    """修复指向已删除的 places_legacy 的外键。
+def _broken_foreign_key_tables(engine: Engine) -> dict[str, str]:
+    """找出外键指向**不存在表**的所有表，返回 {表名: 被引用的缺失表}。
 
-    背景：SQLite 在 ALTER TABLE ... RENAME 时会顺带改写引用它的外键定义。
-    早期版本的迁移脚本没有先关闭外键约束，导致引用 places 的表（activities、
-    place_sources 等）在 places 重建后仍指向 places_legacy；该表随后被删除，
-    于是任何写入这些表的操作都会报 "no such table: main.places_legacy"。
-
-    做法是**通用**的：扫描所有表的外键，凡是指向 places_legacy 的就重建该表，
-    把外键修回 places。仅在确实检测到损坏时执行，且数据会被完整拷贝。
+    为什么要通用判断而不是只看某个固定表名：SQLite 在 ALTER TABLE ... RENAME 时
+    会把引用一并改写成新名字。一旦临时表随后被删除，引用它的表就指向了不存在的表，
+    后续任何写入都会报 "no such table"。这类损坏的表名取决于当时用的临时表名，
+    因此必须按"目标表是否存在"来判断，而不是硬编码名字。
     """
-    broken_tables: list[str] = []
+    result: dict[str, str] = {}
     with engine.connect() as connection:
-        tables = [
+        tables = {
             row[0]
             for row in connection.exec_driver_sql(
                 "SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"
             ).fetchall()
-        ]
+        }
         for table in tables:
             foreign_keys = connection.exec_driver_sql(
                 f'PRAGMA foreign_key_list("{table}")'
             ).fetchall()
-            if any(row[2] == _LEGACY_PLACES_TABLE for row in foreign_keys):
-                broken_tables.append(table)
+            for row in foreign_keys:
+                referenced = row[2]
+                if referenced not in tables:
+                    result[table] = referenced
+                    break
+    return result
 
-    if not broken_tables:
+
+def _repair_broken_place_foreign_key(engine: Engine) -> None:
+    """修复指向已删除表的外键（由 SQLite 的 RENAME 改写导致）。
+
+    背景：SQLite 在 ALTER TABLE ... RENAME 时会顺带改写引用它的外键定义。
+    早期版本的迁移脚本用 RENAME 重建 places 表，导致 activities / place_sources
+    等引用表的外键指向了临时表名；临时表删除后，这些表就永久损坏。
+
+    修复方式：扫描所有表，凡外键指向不存在的表，就按当前模型重建该表（保留数据）。
+    新版的 _rebuild_table 已改为完全不使用 RENAME，因此不会再产生此类损坏。
+    """
+    broken = _broken_foreign_key_tables(engine)
+    if not broken:
         return
 
-    logger.warning(
-        "db.repair_broken_fk",
-        extra={"tables": broken_tables, "referenced": _LEGACY_PLACES_TABLE},
-    )
+    logger.warning("db.repair_broken_fk", extra={"tables": sorted(broken)})
 
     from app.db.models import Base
 
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
         connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
         try:
-            for table in broken_tables:
+            for table in sorted(broken):
                 model_table = Base.metadata.tables.get(table)
                 if model_table is None:
                     logger.error("db.repair_missing_model", extra={"table": table})
@@ -267,51 +277,69 @@ def _migrate_place_unique_constraint(engine: Engine) -> None:
 def _rebuild_table(connection, table: str, model_table) -> None:  # noqa: ANN001
     """按模型定义重建一张表并保留数据。
 
-    用显式 BEGIN/COMMIT 包住，失败则整体回滚；先删该表的索引，
-    因为 ALTER TABLE RENAME 不会重命名索引，旧索引名会与新表冲突。
+    步骤（顺序至关重要）：
+        1. 以同样的列定义建一张**临时表**
+        2. 把数据从原表拷进临时表（按列名匹配，缺失的非空列按语义取值）
+        3. 删除原表，再把临时表改名为原表名
+
+    **为什么不能反过来（先把原表 RENAME 成临时名）**：SQLite 在
+    `ALTER TABLE 被引用表 RENAME` 时，会把引用它的外键定义一并改写成新表名。
+    改成临时名后，临时表一旦删除，引用方（activities / place_sources）就永久指向
+    不存在的表，之后任何写入都报 "no such table: main.xxx_repaired"。
+    本项目已因此损坏过两次数据库，因此这里改为对**没有任何表引用的临时表**做改名 ——
+    原表名全程不变，引用方外键自然指向重建后的新表。
     """
     temporary = f"{table}_repaired"
     connection.exec_driver_sql("BEGIN")
     try:
         connection.exec_driver_sql(f'DROP TABLE IF EXISTS "{temporary}"')
+        # 旧索引名会与新表的索引冲突，先删（自动索引不能也不需删）
         for index_row in connection.exec_driver_sql(
             "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name=?", (table,)
         ).fetchall():
             name = index_row[0]
-            # sqlite_autoindex_* 由 UNIQUE/PRIMARY KEY 自动生成，不能也不需手动删除
             if name and not name.startswith("sqlite_autoindex"):
                 connection.exec_driver_sql(f'DROP INDEX IF EXISTS "{name}"')
 
-        connection.exec_driver_sql(f'ALTER TABLE "{table}" RENAME TO "{temporary}"')
-        model_table.create(bind=connection)
+        # 用模型定义复制出一张临时表（to_metadata 只改表名，列与约束保持完全一致）
+        temp_table = model_table.to_metadata(model_table.metadata, name=temporary)
+        try:
+            temp_table.create(bind=connection, checkfirst=False)
 
-        existing = {
-            row[1]
-            for row in connection.exec_driver_sql(f'PRAGMA table_info("{temporary}")').fetchall()
-        }
-        # 逐列构造：旧表已有的直接拷贝；模型新增的列要给出取值，否则 NOT NULL 会挡下整次迁移
-        # （模型 default 是 Python 端默认值，原生 INSERT ... SELECT 不会触发）。
-        copied: list[str] = []
-        expressions: list[str] = []
-        for column in model_table.columns:
-            name = column.name
-            if name in existing:
-                copied.append(name)
-                expressions.append(f'"{name}"')
-                continue
-            if column.nullable:
-                continue  # 可空列缺失时留空即可
-            missing_value = _missing_column_expression(name)
-            if missing_value is not None:
-                copied.append(name)
-                expressions.append(f"{missing_value} AS \"{name}\"")
+            existing = {
+                row[1]
+                for row in connection.exec_driver_sql(
+                    f'PRAGMA table_info("{table}")'
+                ).fetchall()
+            }
+            # 逐列构造：原表已有的直接拷贝；模型新增的非空列必须给出取值，
+            # 否则插入 NULL 会违反 NOT NULL 并让整次迁移失败
+            # （模型的 default 只是 Python 端默认值，原生 INSERT ... SELECT 不会触发）。
+            copied: list[str] = []
+            expressions: list[str] = []
+            for column in model_table.columns:
+                name = column.name
+                if name in existing:
+                    copied.append(name)
+                    expressions.append(f'"{name}"')
+                    continue
+                if column.nullable:
+                    continue  # 可空列缺失时留空即可
+                missing_value = _missing_column_expression(name)
+                if missing_value is not None:
+                    copied.append(name)
+                    expressions.append(f'{missing_value} AS "{name}"')
 
-        column_list = ", ".join(f'"{name}"' for name in copied)
-        select_list = ", ".join(expressions)
-        connection.exec_driver_sql(
-            f'INSERT INTO "{table}" ({column_list}) SELECT {select_list} FROM "{temporary}"'
-        )
-        connection.exec_driver_sql(f'DROP TABLE "{temporary}"')
+            column_list = ", ".join(f'"{name}"' for name in copied)
+            select_list = ", ".join(expressions)
+            connection.exec_driver_sql(
+                f'INSERT INTO "{temporary}" ({column_list}) SELECT {select_list} FROM "{table}"'
+            )
+            connection.exec_driver_sql(f'DROP TABLE "{table}"')
+            connection.exec_driver_sql(f'ALTER TABLE "{temporary}" RENAME TO "{table}"')
+        finally:
+            # metadata 是进程级共享对象，用完必须移除临时表定义
+            model_table.metadata.remove(temp_table)
     except Exception:
         connection.exec_driver_sql("ROLLBACK")
         raise
