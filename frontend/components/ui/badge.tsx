@@ -12,13 +12,13 @@ type BadgeTone =
   | 'muted';
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: 'bg-sand-100 text-sand-700 border-sand-200',
-  info: 'bg-ocean-50 text-ocean-700 border-ocean-200',
+  neutral: 'bg-ink-100 text-ink-700 border-ink-200',
+  info: 'bg-moss-50 text-moss-700 border-moss-200',
   success: 'bg-success-50 text-success-700 border-success-500/30',
   warning: 'bg-warning-50 text-warning-700 border-warning-500/30',
   danger: 'bg-danger-50 text-danger-700 border-danger-500/30',
-  accent: 'bg-sunset-50 text-sunset-700 border-sunset-200',
-  muted: 'bg-transparent text-sand-500 border-sand-200',
+  accent: 'bg-clay-50 text-clay-700 border-clay-200',
+  muted: 'bg-transparent text-ink-500 border-ink-200',
 };
 
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {

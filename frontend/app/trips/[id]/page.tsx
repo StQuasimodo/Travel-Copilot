@@ -65,7 +65,7 @@ const PLAN_TRIGGER_TITLES: Record<PlanTrigger, string> = {
  * Button 渲染的是 <button>，把 <Link> 塞进去会产生 button 嵌套 a 的无效结构。
  */
 const SECONDARY_LINK_CLASSES =
-  'inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-sand-300 bg-white px-3 text-[13px] font-medium text-sand-800 transition-colors hover:bg-sand-100';
+  'inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-ink-300 bg-white px-3 text-[13px] font-medium text-ink-800 transition-colors hover:bg-ink-100';
 
 function findActivity(detail: TripDetail, activityKey: string): Activity | undefined {
   for (const day of detail.itinerary.days) {
@@ -314,22 +314,22 @@ export default function TripWorkspacePage() {
             <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl font-semibold tracking-tight text-sand-900 sm:text-2xl">
+                  <h1 className="text-xl font-semibold tracking-tight text-ink-900 sm:text-2xl">
                     {detail.summary.destination}
                   </h1>
                   <Badge tone={detail.plan_version > 0 ? 'info' : 'muted'}>
                     {detail.plan_version > 0 ? `方案 v${detail.plan_version}` : '尚未生成方案'}
                   </Badge>
                 </div>
-                <p className="text-[13px] leading-relaxed text-sand-500">
+                <p className="text-[13px] leading-relaxed text-ink-500">
                   {formatDateRange(detail.summary.start_date, detail.summary.end_date)}
-                  <span className="mx-1.5 text-sand-300">·</span>
+                  <span className="mx-1.5 text-ink-300">·</span>
                   {detail.summary.duration_days} 天
-                  <span className="mx-1.5 text-sand-300">·</span>
+                  <span className="mx-1.5 text-ink-300">·</span>
                   {detail.summary.traveler_count} 人
                   {detail.generated_at ? (
                     <>
-                      <span className="mx-1.5 text-sand-300">·</span>
+                      <span className="mx-1.5 text-ink-300">·</span>
                       生成于 {formatDateTime(detail.generated_at)}
                     </>
                   ) : null}
@@ -359,7 +359,7 @@ export default function TripWorkspacePage() {
                 title={`能力降级：${item.feature}`}
               >
                 <p>{item.reason}</p>
-                {item.hint ? <p className="text-sand-500">{item.hint}</p> : null}
+                {item.hint ? <p className="text-ink-500">{item.hint}</p> : null}
               </Alert>
             ))}
 
@@ -435,9 +435,9 @@ export default function TripWorkspacePage() {
                 {/* 地图列：移动端先出现，桌面端固定在右列 */}
                 <div className="order-1 space-y-2 lg:order-2 lg:sticky lg:top-20 lg:self-start">
                   <div className="flex items-baseline justify-between gap-2">
-                    <h2 className="text-base font-semibold text-sand-900">当日地图</h2>
+                    <h2 className="text-base font-semibold text-ink-900">当日地图</h2>
                     {selectedDay ? (
-                      <span className="text-[12px] text-sand-500">
+                      <span className="text-[12px] text-ink-500">
                         {formatDateLabel(selectedDay.date)}
                       </span>
                     ) : null}
@@ -450,7 +450,7 @@ export default function TripWorkspacePage() {
                   />
                   {/* 图例由地图组件内部渲染（它会根据是否有真实路线动态调整说明），
                       这里只补充与数据无关的通用说明，避免出现两份重复的图例。 */}
-                  <ul className="space-y-1 text-[12px] leading-relaxed text-sand-500">
+                  <ul className="space-y-1 text-[12px] leading-relaxed text-ink-500">
                     <li>· 标记上的编号与时间轴中的顺序一致，点击标记或卡片会在另一侧同步高亮。</li>
                     <li>· 只画当天有坐标的地点，交通与休息等没有独立地点的安排不会出现在地图上。</li>
                     <li>· 底图与地点数据来源相互独立：换底图不会改变行程内容。</li>
@@ -461,8 +461,8 @@ export default function TripWorkspacePage() {
                 <div className="order-2 space-y-5 lg:order-1">
                   <div className="space-y-2">
                     <div className="flex items-baseline justify-between gap-2">
-                      <h2 className="text-base font-semibold text-sand-900">每日安排</h2>
-                      <span className="text-[12px] text-sand-500">共 {days.length} 天</span>
+                      <h2 className="text-base font-semibold text-ink-900">每日安排</h2>
+                      <span className="text-[12px] text-ink-500">共 {days.length} 天</span>
                     </div>
                     <div className="scrollbar-slim -mx-1 flex gap-2 overflow-x-auto px-1 py-1">
                       {days.map((day, index) => {
@@ -476,22 +476,22 @@ export default function TripWorkspacePage() {
                             className={cn(
                               'flex min-w-[8.5rem] shrink-0 flex-col gap-0.5 rounded-xl border px-3 py-2 text-left transition-colors',
                               active
-                                ? 'border-ocean-600 bg-ocean-50 ring-1 ring-ocean-600'
-                                : 'border-sand-300 bg-white hover:border-sand-400 hover:bg-sand-100',
+                                ? 'border-moss-600 bg-moss-50 ring-1 ring-moss-600'
+                                : 'border-ink-300 bg-white hover:border-ink-400 hover:bg-ink-100',
                             )}
                           >
                             <span
                               className={cn(
                                 'text-[13px] font-semibold',
-                                active ? 'text-ocean-800' : 'text-sand-800',
+                                active ? 'text-moss-800' : 'text-ink-800',
                               )}
                             >
                               第 {index + 1} 天
                             </span>
-                            <span className="text-[12px] text-sand-500">
+                            <span className="text-[12px] text-ink-500">
                               {formatDateLabel(day.date)}
                             </span>
-                            <span className="text-[11px] text-sand-500">
+                            <span className="text-[11px] text-ink-500">
                               {day.summary.activity_count} 个活动 ·{' '}
                               {formatDuration(day.summary.total_activity_minutes)}
                             </span>
@@ -532,7 +532,7 @@ export default function TripWorkspacePage() {
               </section>
             )}
 
-            <p className="pt-1 text-[12px] leading-relaxed text-sand-500">
+            <p className="pt-1 text-[12px] leading-relaxed text-ink-500">
               {describeDataSource(detail)}
             </p>
           </>

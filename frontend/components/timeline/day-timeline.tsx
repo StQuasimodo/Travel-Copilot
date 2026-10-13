@@ -81,8 +81,8 @@ export function DayTimeline({
   return (
     <div className="space-y-3">
       <Card padding="sm" variant="subtle">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-sand-600">
-          <span className="inline-flex items-center gap-1 font-medium text-sand-800">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-ink-600">
+          <span className="inline-flex items-center gap-1 font-medium text-ink-800">
             <CalendarDays className="size-3.5" />
             {formatDateLabel(day.date)}
           </span>
@@ -114,7 +114,7 @@ export function DayTimeline({
           <Badge tone="neutral">{day.summary.activity_count} 个活动</Badge>
         </div>
         {day.summary.estimated_cost !== null ? (
-          <p className="mt-1.5 text-[11px] leading-relaxed text-sand-500">
+          <p className="mt-1.5 text-[11px] leading-relaxed text-ink-500">
             费用仅累加来源已知的项目（高德 POI 字段或规则估算）；来源未知的项目未计入，
             实际支出可能更高。
           </p>
@@ -122,8 +122,8 @@ export function DayTimeline({
       </Card>
 
       {day.theme ? (
-        <p className="px-1 text-[13px] text-sand-600">
-          <span className="font-medium text-sand-700">当天主题：</span>
+        <p className="px-1 text-[13px] text-ink-600">
+          <span className="font-medium text-ink-700">当天主题：</span>
           {day.theme}
         </p>
       ) : null}
@@ -146,7 +146,7 @@ export function DayTimeline({
         ))}
       </div>
 
-      <p className="px-1 text-[11px] leading-relaxed text-sand-400">
+      <p className="px-1 text-[11px] leading-relaxed text-ink-400">
         时间轴上的序号与地图上标记的序号一一对应；虚线表示该段未取到实际路线，耗时未计入行程。
         {describePlaceSource(day)}。
       </p>

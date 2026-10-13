@@ -78,9 +78,9 @@ export function ActivityCard({
       <div className="relative pl-12">
         <span
           aria-hidden
-          className="absolute left-[1.1rem] top-1/2 size-2.5 -translate-y-1/2 rounded-full border-2 border-white bg-sand-400"
+          className="absolute left-[1.1rem] top-1/2 size-2.5 -translate-y-1/2 rounded-full border-2 border-white bg-ink-400"
         />
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-[12px] text-sand-500">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-[12px] text-ink-500">
           <Route className="size-3.5 shrink-0" />
           <span>{activity.title}</span>
           <span aria-hidden>·</span>
@@ -110,7 +110,7 @@ export function ActivityCard({
         aria-hidden
         className={cn(
           'absolute left-[0.85rem] top-4 flex size-7 items-center justify-center rounded-full border-2 border-white text-[11px] font-semibold text-white shadow-sm transition-transform',
-          selected && 'scale-110 ring-2 ring-ocean-600 ring-offset-1',
+          selected && 'scale-110 ring-2 ring-moss-600 ring-offset-1',
         )}
         style={{ backgroundColor: ACTIVITY_KIND_HEX[activity.kind] }}
       >
@@ -121,8 +121,8 @@ export function ActivityCard({
         className={cn(
           'border-l-4 bg-white transition-colors',
           kindStyle.border,
-          'rounded-r-[var(--radius-card)] border border-l-4 border-sand-200 shadow-[0_1px_2px_rgba(26,25,23,0.04)]',
-          selected && 'ring-2 ring-ocean-600/40',
+          'rounded-r-[var(--radius-card)] border border-l-4 border-ink-200 shadow-[0_1px_2px_rgba(26,25,23,0.04)]',
+          selected && 'ring-2 ring-moss-600/40',
         )}
       >
         <div className="flex items-start gap-3 p-3.5">
@@ -133,7 +133,7 @@ export function ActivityCard({
             aria-label={`选中 ${activity.title}`}
           >
             <div className="flex flex-wrap items-center gap-2">
-              <span className="tabular text-[13px] font-semibold text-sand-900">
+              <span className="tabular text-[13px] font-semibold text-ink-900">
                 {formatClockRange(activity.start_time, activity.end_time)}
               </span>
               <Badge tone="neutral" className={cn('border-transparent', kindStyle.bg, kindStyle.text)}>
@@ -146,9 +146,9 @@ export function ActivityCard({
               ) : null}
             </div>
 
-            <h4 className="mt-1.5 truncate text-sm font-medium text-sand-900">{activity.title}</h4>
+            <h4 className="mt-1.5 truncate text-sm font-medium text-ink-900">{activity.title}</h4>
 
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-sand-500">
+            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-500">
               <span className="inline-flex items-center gap-1">
                 <Clock className="size-3" />
                 {formatDuration(activity.duration_minutes)}
@@ -162,13 +162,13 @@ export function ActivityCard({
               {!isCostUnknown(activity.cost) ? (
                 <span className="tabular">{describeCost(activity.cost)}</span>
               ) : (
-                <span className="text-sand-400">费用未知</span>
+                <span className="text-ink-400">费用未知</span>
               )}
             </div>
 
             {/* 从上一站过来的交通摘要，让"交通耗时已计入"这件事可见 */}
             {leg ? (
-              <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-sand-100 px-2 py-1 text-[11px] text-sand-600">
+              <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-ink-100 px-2 py-1 text-[11px] text-ink-600">
                 <Route className="size-3" />
                 <span>
                   从上一站{TRANSIT_MODE_LABELS[leg.mode]}
@@ -177,7 +177,7 @@ export function ActivityCard({
                     : '：耗时未知'}
                 </span>
                 {leg.verified && leg.distance_meters ? (
-                  <span className="tabular text-sand-500">· {formatDistance(leg.distance_meters)}</span>
+                  <span className="tabular text-ink-500">· {formatDistance(leg.distance_meters)}</span>
                 ) : null}
                 {!leg.verified ? (
                   <span className="text-warning-700">· 未取到实际路线，未计入时间</span>
@@ -199,12 +199,12 @@ export function ActivityCard({
         </div>
 
         {expanded ? (
-          <div className="space-y-3 border-t border-sand-200 bg-sand-50/60 p-3.5">
+          <div className="space-y-3 border-t border-ink-200 bg-parchment/60 p-3.5">
             {activity.reason ? (
               <div>
-                <p className="text-[11px] font-medium text-sand-500">推荐理由</p>
-                <p className="mt-0.5 text-[13px] leading-relaxed text-sand-700">{activity.reason}</p>
-                <p className="mt-1 text-[11px] text-sand-400">
+                <p className="text-[11px] font-medium text-ink-500">推荐理由</p>
+                <p className="mt-0.5 text-[13px] leading-relaxed text-ink-700">{activity.reason}</p>
+                <p className="mt-1 text-[11px] text-ink-400">
                   来源：{SOURCE_LABELS[activity.reason_source] ?? activity.reason_source}
                 </p>
               </div>
@@ -235,11 +235,11 @@ export function ActivityCard({
 
             {activity.tips.length > 0 ? (
               <div>
-                <p className="text-[11px] font-medium text-sand-500">注意事项</p>
+                <p className="text-[11px] font-medium text-ink-500">注意事项</p>
                 <ul className="mt-1 space-y-1">
                   {activity.tips.map((tip) => (
-                    <li key={tip} className="flex gap-2 text-[13px] leading-relaxed text-sand-700">
-                      <span aria-hidden className="mt-1.5 size-1 shrink-0 rounded-full bg-sand-400" />
+                    <li key={tip} className="flex gap-2 text-[13px] leading-relaxed text-ink-700">
+                      <span aria-hidden className="mt-1.5 size-1 shrink-0 rounded-full bg-ink-400" />
                       {tip}
                     </li>
                   ))}
@@ -249,7 +249,7 @@ export function ActivityCard({
 
             {activity.evidence.length > 0 ? (
               <div>
-                <p className="text-[11px] font-medium text-sand-500">游客经验</p>
+                <p className="text-[11px] font-medium text-ink-500">游客经验</p>
                 <ul className="mt-1 space-y-1.5">
                   {activity.evidence.map((item, index) => (
                     <li key={`${item.source_label}-${index}`} className="rounded-lg bg-white p-2 text-[12px]">
@@ -258,11 +258,11 @@ export function ActivityCard({
                           {item.is_sample_data ? '示例数据' : item.source_label}
                         </Badge>
                         {item.evidence_count > 0 ? (
-                          <span className="text-sand-500">证据 {item.evidence_count} 条</span>
+                          <span className="text-ink-500">证据 {item.evidence_count} 条</span>
                         ) : null}
                         {item.contradictory ? <Badge tone="warning">存在矛盾反馈</Badge> : null}
                       </div>
-                      <p className="mt-1 leading-relaxed text-sand-700">{item.summary}</p>
+                      <p className="mt-1 leading-relaxed text-ink-700">{item.summary}</p>
                     </li>
                   ))}
                 </ul>
@@ -275,7 +275,7 @@ export function ActivityCard({
                   href={amapNavigationUrl(activity.place.location.lng, activity.place.location.lat, activity.place.name)}
                   target="_blank"
                   rel="noreferrer noopener"
-                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-sand-300 bg-white px-3 text-[13px] font-medium text-sand-700 transition-colors hover:bg-sand-100"
+                  className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-ink-300 bg-white px-3 text-[13px] font-medium text-ink-700 transition-colors hover:bg-ink-100"
                 >
                   <ExternalLink className="size-3.5" />
                   在高德地图打开
@@ -319,7 +319,7 @@ export function ActivityCard({
               </Button>
             </div>
 
-            <p className="text-[11px] leading-relaxed text-sand-400">
+            <p className="text-[11px] leading-relaxed text-ink-400">
               任何修改都会重新计算时间轴并重跑约束校验，不会只改显示文本。
             </p>
           </div>
@@ -332,8 +332,8 @@ export function ActivityCard({
 function DetailRow({ label, value, mono }: { label: string; value: string; mono?: boolean }) {
   return (
     <div className="flex gap-2">
-      <span className="shrink-0 text-sand-500">{label}</span>
-      <span className={cn('min-w-0 break-words text-sand-700', mono && 'font-mono text-[11px]')}>
+      <span className="shrink-0 text-ink-500">{label}</span>
+      <span className={cn('min-w-0 break-words text-ink-700', mono && 'font-mono text-[11px]')}>
         {value}
       </span>
     </div>
@@ -344,7 +344,7 @@ function DetailRow({ label, value, mono }: { label: string; value: string; mono?
 export function WalkingHint({ meters, limit }: { meters: number | null; limit?: number }) {
   if (meters === null) {
     return (
-      <span className="inline-flex items-center gap-1 text-[12px] text-sand-500">
+      <span className="inline-flex items-center gap-1 text-[12px] text-ink-500">
         <Footprints className="size-3" />
         步行量未知（路段未全部验证）
       </span>
@@ -355,7 +355,7 @@ export function WalkingHint({ meters, limit }: { meters: number | null; limit?: 
     <span
       className={cn(
         'inline-flex items-center gap-1 text-[12px]',
-        over ? 'text-warning-700' : 'text-sand-600',
+        over ? 'text-warning-700' : 'text-ink-600',
       )}
     >
       <Footprints className="size-3" />

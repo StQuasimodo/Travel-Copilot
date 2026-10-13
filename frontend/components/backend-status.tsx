@@ -49,8 +49,8 @@ export function BackendStatus() {
       <Alert tone="danger" title="无法连接后端服务">
         <p>{error}</p>
         <p className="mt-1">
-          请确认 FastAPI 已启动：在 <code className="rounded bg-sand-100 px-1">backend</code> 目录执行
-          <code className="ml-1 rounded bg-sand-100 px-1">
+          请确认 FastAPI 已启动：在 <code className="rounded bg-ink-100 px-1">backend</code> 目录执行
+          <code className="ml-1 rounded bg-ink-100 px-1">
             uv run uvicorn app.main:app --reload --port 8000
           </code>
         </p>
@@ -63,7 +63,7 @@ export function BackendStatus() {
   return (
     <Card padding="lg" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-sand-900">服务状态</h2>
+        <h2 className="text-sm font-semibold text-ink-900">服务状态</h2>
         <span
           className={
             ready_for_planning
@@ -83,17 +83,17 @@ export function BackendStatus() {
       </ul>
 
       {hints.length > 0 ? (
-        <div className="rounded-xl border border-sand-200 bg-sand-50 p-3">
-          <p className="text-[12px] font-medium text-sand-700">待配置项</p>
+        <div className="rounded-xl border border-ink-200 bg-parchment p-3">
+          <p className="text-[12px] font-medium text-ink-700">待配置项</p>
           <ul className="mt-1.5 space-y-1">
             {hints.map((hint) => (
-              <li key={hint} className="flex gap-2 text-[12px] leading-relaxed text-sand-600">
-                <span aria-hidden className="mt-1.5 size-1 shrink-0 rounded-full bg-sand-400" />
+              <li key={hint} className="flex gap-2 text-[12px] leading-relaxed text-ink-600">
+                <span aria-hidden className="mt-1.5 size-1 shrink-0 rounded-full bg-ink-400" />
                 {hint}
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[11px] leading-relaxed text-sand-500">
+          <p className="mt-2 text-[11px] leading-relaxed text-ink-500">
             在项目根目录的 <code className="rounded bg-white px-1">.env</code> 中填写后重启后端。
             可参考 <code className="rounded bg-white px-1">.env.example</code>。
           </p>
@@ -112,12 +112,12 @@ function StatusRow({ label, ready, soft }: { label: string; ready: boolean; soft
           ready
             ? 'size-2 shrink-0 rounded-full bg-success-500'
             : soft
-              ? 'size-2 shrink-0 rounded-full bg-sand-400'
+              ? 'size-2 shrink-0 rounded-full bg-ink-400'
               : 'size-2 shrink-0 rounded-full bg-warning-500'
         }
       />
-      <span className="text-sand-700">{label}</span>
-      <span className={ready ? 'text-success-700' : 'text-sand-500'}>
+      <span className="text-ink-700">{label}</span>
+      <span className={ready ? 'text-success-700' : 'text-ink-500'}>
         {ready ? '已配置' : '未配置'}
       </span>
     </li>

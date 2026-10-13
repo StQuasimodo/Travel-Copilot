@@ -19,7 +19,7 @@ import type { Pace, TripSummary } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 const PRIMARY_LINK_CLASSES =
-  'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-ocean-600 px-4 text-sm font-medium text-white transition-colors hover:bg-ocean-700';
+  'inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-moss-600 px-4 text-sm font-medium text-white transition-colors hover:bg-moss-700';
 
 /** 后端返回的 pace 是字符串，取值未知时直接显示原值，不猜测含义。 */
 function paceText(pace: string): string {
@@ -87,8 +87,8 @@ export default function TripsPage() {
       <main className="mx-auto max-w-5xl space-y-5 px-4 py-8 sm:px-6">
         <header className="flex flex-wrap items-end justify-between gap-3">
           <div>
-            <h1 className="text-xl font-semibold text-sand-900">我的行程</h1>
-            <p className="mt-1 text-[13px] text-sand-500">
+            <h1 className="text-xl font-semibold text-ink-900">我的行程</h1>
+            <p className="mt-1 text-[13px] text-ink-500">
               行程保存在本机后端的数据库里，删除后无法恢复。
             </p>
           </div>
@@ -180,7 +180,7 @@ function TripCard({
   const overBudget = budget !== null && estimate !== null && estimate > budget;
 
   return (
-    <Card className="relative transition-colors hover:border-ocean-300">
+    <Card className="relative transition-colors hover:border-moss-300">
       {/* 整卡可点：铺满卡片的链接，删除按钮用 z-10 抬到它上面 */}
       <Link
         href={`/trips/${trip.id}`}
@@ -190,8 +190,8 @@ function TripCard({
 
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold text-sand-900">{trip.destination}</h2>
-          <p className="mt-0.5 text-[13px] text-sand-500">
+          <h2 className="truncate text-base font-semibold text-ink-900">{trip.destination}</h2>
+          <p className="mt-0.5 text-[13px] text-ink-500">
             {formatDateRange(trip.start_date, trip.end_date)}
           </p>
         </div>
@@ -213,7 +213,7 @@ function TripCard({
         />
       </dl>
 
-      <p className="mt-2 text-[12px] text-sand-500">
+      <p className="mt-2 text-[12px] text-ink-500">
         预算：{budget === null ? '未设置' : formatMoney(budget, trip.currency)}
         {overBudget ? <span className="ml-1 text-warning-700">预计费用已超出预算</span> : null}
       </p>
@@ -232,7 +232,7 @@ function TripCard({
       <div className="relative z-10 mt-4 flex flex-wrap items-center justify-end gap-2">
         {confirming ? (
           <>
-            <span className="text-[12px] text-sand-600">删除后无法恢复，确认删除？</span>
+            <span className="text-[12px] text-ink-600">删除后无法恢复，确认删除？</span>
             <Button variant="ghost" size="sm" disabled={deleting} onClick={onCancelDelete}>
               取消
             </Button>
@@ -261,11 +261,11 @@ function MetaItem({
 }) {
   return (
     <div className="min-w-0">
-      <dt className="text-[12px] text-sand-500">{label}</dt>
+      <dt className="text-[12px] text-ink-500">{label}</dt>
       <dd
         className={cn(
           'mt-0.5 truncate text-sm font-medium',
-          tone === 'warning' ? 'text-warning-700' : 'text-sand-800',
+          tone === 'warning' ? 'text-warning-700' : 'text-ink-800',
         )}
       >
         {value}

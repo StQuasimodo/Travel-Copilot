@@ -67,7 +67,7 @@ export function MapView({
   if (!config) {
     return (
       <div
-        className={cn('w-full animate-pulse rounded-xl bg-sand-200/70', className)}
+        className={cn('w-full animate-pulse rounded-xl bg-ink-200/70', className)}
         style={{ height }}
       />
     );

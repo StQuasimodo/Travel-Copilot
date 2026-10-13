@@ -9,9 +9,9 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const VARIANT_CLASSES = {
-  default: 'bg-white border border-sand-200 shadow-[0_1px_2px_rgba(26,25,23,0.04)]',
-  subtle: 'bg-sand-100 border border-sand-200',
-  outlined: 'bg-white border border-sand-300',
+  default: 'bg-white border border-ink-200 shadow-[0_1px_2px_rgba(26,25,23,0.04)]',
+  subtle: 'bg-ink-100 border border-ink-200',
+  outlined: 'bg-white border border-ink-300',
 };
 
 const PADDING_CLASSES = {
@@ -52,9 +52,9 @@ export function Section({ title, description, action, children, className }: Sec
     <section className={cn('space-y-3', className)}>
       <header className="flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-sand-900">{title}</h2>
+          <h2 className="text-base font-semibold text-ink-900">{title}</h2>
           {description ? (
-            <p className="mt-0.5 text-[13px] leading-relaxed text-sand-500">{description}</p>
+            <p className="mt-0.5 text-[13px] leading-relaxed text-ink-500">{description}</p>
           ) : null}
         </div>
         {action ? <div className="shrink-0">{action}</div> : null}

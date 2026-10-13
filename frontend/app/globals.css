@@ -1,69 +1,104 @@
 @import 'tailwindcss';
 
 /*
- * 设计 token。所有颜色、圆角、阴影只从这里取，组件里不写魔法值（见 AGENTS.md §4）。
- * 视觉方向：简洁现代、有旅行氛围 —— 以中性色承载信息，用有限的强调色指引重点。
+ * 设计 token —— 「高级旅行杂志 × AI 工作台」。
+ *
+ * 所有颜色、圆角、阴影、字体只从这里取，组件里不写魔法值（见 AGENTS.md §4）。
+ *
+ * 视觉意图：
+ * - 底色用暖米（parchment），像纸张而不是屏幕，承载杂志式的阅读感。
+ * - 主色用深墨绿（moss），沉稳、有印刷品的重量感，用于主要操作与标题。
+ * - 强调色用陶土橙（clay），只用在真正需要被注意的地方（当前选中、关键差额）。
+ * - 中性色用暖灰（ink），避免界面发冷。
+ * 高级感来自排版、留白与克制，而不是阴影和渐变。
  */
 @theme {
-  /* 主色：偏冷的海蓝，用于主要操作与地图路线 */
-  --color-ocean-50: #eff8ff;
-  --color-ocean-100: #d9edff;
-  --color-ocean-200: #bce0ff;
-  --color-ocean-300: #8ecdff;
-  --color-ocean-400: #59b0ff;
-  --color-ocean-500: #2f8ff5;
-  --color-ocean-600: #1a72e0;
-  --color-ocean-700: #165bb8;
-  --color-ocean-800: #184c94;
-  --color-ocean-900: #194274;
+  /* ── 主品牌色：深墨绿 ───────────────────────────────── */
+  --color-moss-50: #f2f5f3;
+  --color-moss-100: #e3e9e5;
+  --color-moss-200: #c8d3cc;
+  --color-moss-300: #a3b3aa;
+  --color-moss-400: #7a8d83;
+  --color-moss-500: #5b6f65;
+  --color-moss-600: #47584f;
+  --color-moss-700: #38463f;
+  --color-moss-800: #2b3831;
+  --color-moss-900: #1f2a24;
 
-  /* 强调色：日落橙，用于用餐、提醒与次级重点 */
-  --color-sunset-50: #fff7ed;
-  --color-sunset-100: #ffedd5;
-  --color-sunset-200: #fed7aa;
-  --color-sunset-300: #fdba74;
-  --color-sunset-400: #fb923c;
-  --color-sunset-500: #f97316;
-  --color-sunset-600: #ea6a0b;
-  --color-sunset-700: #c2500b;
+  /* ── 强调色：陶土橙 ─────────────────────────────────── */
+  --color-clay-50: #fdf5f0;
+  --color-clay-100: #fae8dd;
+  --color-clay-200: #f4cfb8;
+  --color-clay-300: #eaae8c;
+  --color-clay-400: #dd8b62;
+  --color-clay-500: #c96f45;
+  --color-clay-600: #ac5733;
+  --color-clay-700: #8a4429;
+  --color-clay-800: #6d3621;
+  --color-clay-900: #572b1b;
 
-  /* 中性色：略偏暖的灰，避免界面发冷 */
-  --color-sand-50: #faf9f7;
-  --color-sand-100: #f4f2ee;
-  --color-sand-200: #e8e5df;
-  --color-sand-300: #d6d2c9;
-  --color-sand-400: #a8a29a;
-  --color-sand-500: #78736c;
-  --color-sand-600: #57534d;
-  --color-sand-700: #3f3c37;
-  --color-sand-800: #292724;
-  --color-sand-900: #1a1917;
+  /* ── 柔和辅助色：橄榄绿 ─────────────────────────────── */
+  --color-olive-50: #f5f6f1;
+  --color-olive-100: #e9ebdf;
+  --color-olive-200: #d5d8c4;
+  --color-olive-300: #b8bd9f;
+  --color-olive-400: #9aa07d;
+  --color-olive-500: #7c8266;
+  --color-olive-600: #62684f;
+  --color-olive-700: #4c513e;
+  --color-olive-800: #3d4132;
+  --color-olive-900: #2f3226;
 
-  /* 语义色 */
-  --color-success-50: #ecfdf5;
-  --color-success-500: #10b981;
-  --color-success-700: #047857;
-  --color-warning-50: #fffbeb;
-  --color-warning-500: #f59e0b;
-  --color-warning-700: #b45309;
-  --color-danger-50: #fef2f2;
-  --color-danger-500: #ef4444;
-  --color-danger-700: #b91c1c;
+  /* ── 中性色：暖灰（纸张与文字）──────────────────────── */
+  --color-ink-50: #faf8f4;
+  --color-ink-100: #f2efe8;
+  --color-ink-200: #e5e1d7;
+  --color-ink-300: #d0cabd;
+  --color-ink-400: #a9a294;
+  --color-ink-500: #7c766a;
+  --color-ink-600: #5e594f;
+  --color-ink-700: #46423a;
+  --color-ink-800: #2f2c27;
+  --color-ink-900: #262b24;
 
-  /* 活动类型配色，时间轴与地图共用，保证两处一致 */
-  --color-kind-sightseeing: #1a72e0;
-  --color-kind-meal: #f97316;
-  --color-kind-transit: #a8a29a;
-  --color-kind-rest: #10b981;
-  --color-kind-shopping: #8b5cf6;
-  --color-kind-entertainment: #ec4899;
-  --color-kind-lodging: #57534d;
+  /* ── 纸张底色 ───────────────────────────────────────── */
+  --color-parchment: #f5f1e8;
+  --color-parchment-dark: #ece6d9;
 
-  --radius-card: 0.875rem;
+  /* ── 语义色 ─────────────────────────────────────────── */
+  --color-success-50: #eff6f1;
+  --color-success-500: #4f8a68;
+  --color-success-700: #35604a;
+  --color-warning-50: #fdf6e9;
+  --color-warning-500: #c08b3a;
+  --color-warning-700: #8a6122;
+  --color-danger-50: #fbeeea;
+  --color-danger-500: #b5533c;
+  --color-danger-700: #8a3b28;
 
+  /* ── 活动类型配色：时间轴与地图共用，保证两处一致 ───── */
+  --color-kind-sightseeing: #38463f;
+  --color-kind-meal: #c96f45;
+  --color-kind-transit: #a9a294;
+  --color-kind-rest: #4f8a68;
+  --color-kind-shopping: #6b6f8a;
+  --color-kind-entertainment: #8a5a6b;
+  --color-kind-lodging: #5e594f;
+
+  /* ── 形状与层次 ─────────────────────────────────────── */
+  /* 杂志感来自克制的圆角：不要一切都做成圆润的卡片 */
+  --radius-card: 0.5rem;
+  --radius-pill: 999px;
+
+  /* ── 字体 ───────────────────────────────────────────── */
+  /* 中文正文用系统无衬线；目的地大标题可搭配衬线，体现刊物气质。
+     全部使用系统字体栈，避免外部字体加载失败导致页面异常。 */
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
     'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
+  --font-serif:
+    ui-serif, Georgia, 'Songti SC', 'Source Han Serif SC', 'Noto Serif CJK SC', 'SimSun',
+    'Times New Roman', serif;
 }
 
 @layer base {
@@ -72,28 +107,42 @@
   }
 
   body {
-    background-color: var(--color-sand-50);
-    color: var(--color-sand-800);
+    background-color: var(--color-parchment);
+    color: var(--color-ink-900);
     font-family: var(--font-sans);
     /* 桌面端优先，同时保证手机浏览器不出现横向滚动 */
     overflow-x: hidden;
+    /* 中文正文行距略松，接近刊物的阅读节奏 */
+    line-height: 1.7;
   }
 
   /* 键盘可达性：所有可聚焦元素保留清晰焦点环 */
   :focus-visible {
-    outline: 2px solid var(--color-ocean-600);
+    outline: 2px solid var(--color-moss-700);
     outline-offset: 2px;
     border-radius: 0.25rem;
   }
 
-  /* 数字对齐，时间轴更整齐 */
+  /* 数字对齐，时间轴与预算表更整齐 */
   .tabular {
     font-variant-numeric: tabular-nums;
+  }
+
+  /* 尊重系统的减少动效偏好（AGENTS.md 与可访问性要求） */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
 @layer utilities {
-  /* 地图容器必须有明确高度，否则高德 JS API 无法初始化 */
+  /* 地图容器必须有明确高度，否则 MapLibre / 高德 JS API 无法初始化 */
   .map-canvas {
     width: 100%;
     height: 100%;
@@ -107,13 +156,27 @@
     left: 1.375rem;
     top: 0.5rem;
     bottom: 0.5rem;
-    width: 2px;
+    width: 1px;
     background: linear-gradient(
       to bottom,
-      var(--color-sand-200),
-      var(--color-sand-200) 92%,
+      var(--color-ink-300),
+      var(--color-ink-300) 92%,
       transparent
     );
+  }
+
+  /* 杂志式小标签：全大写字母 + 字距，作为编辑层级 */
+  .editorial-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--color-ink-500);
+  }
+
+  /* 细分隔线，替代重阴影 */
+  .hairline {
+    border-color: var(--color-ink-200);
   }
 
   .scrollbar-slim::-webkit-scrollbar {
@@ -121,10 +184,15 @@
     height: 8px;
   }
   .scrollbar-slim::-webkit-scrollbar-thumb {
-    background: var(--color-sand-300);
+    background: var(--color-ink-300);
     border-radius: 999px;
   }
   .scrollbar-slim::-webkit-scrollbar-track {
     background: transparent;
+  }
+
+  /* 顶部渐隐，用于长列表滚动时提示还有内容 */
+  .fade-bottom {
+    mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
   }
 }

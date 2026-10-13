@@ -13,9 +13,9 @@ import { BackendStatus } from '@/components/backend-status';
 import { Card, DescriptionList, Section } from '@/components/ui';
 
 const PRIMARY_LINK_CLASSES =
-  'inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-ocean-600 px-5 text-sm font-medium text-white transition-colors hover:bg-ocean-700';
+  'inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-moss-600 px-5 text-sm font-medium text-white transition-colors hover:bg-moss-700';
 const SECONDARY_LINK_CLASSES =
-  'inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-sand-300 bg-white px-5 text-sm font-medium text-sand-800 transition-colors hover:bg-sand-100';
+  'inline-flex h-11 items-center justify-center gap-2 rounded-xl border border-ink-300 bg-white px-5 text-sm font-medium text-ink-800 transition-colors hover:bg-ink-100';
 
 /** 「和普通 AI 攻略的不同」：每条都对应代码里的一段实现，不写宣传语。 */
 const DIFFERENCES: { title: string; body: string }[] = [
@@ -57,16 +57,16 @@ export default function HomePage() {
 
       <main className="mx-auto max-w-5xl space-y-14 px-4 py-10 sm:px-6 sm:py-14">
         <section className="space-y-5">
-          <h1 className="text-3xl font-semibold tracking-tight text-sand-900 sm:text-4xl">
+          <h1 className="text-3xl font-semibold tracking-tight text-ink-900 sm:text-4xl">
             Travel Copilot
           </h1>
-          <p className="max-w-2xl text-[15px] leading-relaxed text-sand-700">
+          <p className="max-w-2xl text-[15px] leading-relaxed text-ink-700">
             根据你的旅行需求，结合
-            <strong className="font-semibold text-sand-900">真实地图数据</strong>与
-            <strong className="font-semibold text-sand-900">实际交通时间</strong>
+            <strong className="font-semibold text-ink-900">真实地图数据</strong>与
+            <strong className="font-semibold text-ink-900">实际交通时间</strong>
             ，生成可执行、可修改的旅行计划 —— 以地图、时间轴和地点卡片呈现，而不是一大段攻略文本。
           </p>
-          <p className="max-w-2xl text-[13px] leading-relaxed text-sand-500">
+          <p className="max-w-2xl text-[13px] leading-relaxed text-ink-500">
             它不是会写攻略的聊天机器人，而是能算得出交通时间、看得出行程冲突的行程编辑器。
           </p>
           <div className="flex flex-col gap-3 sm:flex-row">
@@ -91,12 +91,12 @@ export default function HomePage() {
               <li key={item.title}>
                 <Card className="h-full space-y-2">
                   <div className="flex items-start gap-2">
-                    <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-ocean-50 text-[11px] font-semibold text-ocean-700">
+                    <span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-moss-50 text-[11px] font-semibold text-moss-700">
                       {index + 1}
                     </span>
-                    <h3 className="text-sm font-semibold text-sand-900">{item.title}</h3>
+                    <h3 className="text-sm font-semibold text-ink-900">{item.title}</h3>
                   </div>
-                  <p className="text-[13px] leading-relaxed text-sand-600">{item.body}</p>
+                  <p className="text-[13px] leading-relaxed text-ink-600">{item.body}</p>
                 </Card>
               </li>
             ))}
@@ -113,8 +113,8 @@ export default function HomePage() {
         </Section>
       </main>
 
-      <footer className="border-t border-sand-200 bg-white">
-        <div className="mx-auto max-w-5xl px-4 py-6 text-[12px] leading-relaxed text-sand-500 sm:px-6">
+      <footer className="border-t border-ink-200 bg-white">
+        <div className="mx-auto max-w-5xl px-4 py-6 text-[12px] leading-relaxed text-ink-500 sm:px-6">
           <p>地点、坐标与路线耗时来自高德开放平台；行程文本由 DeepSeek 模型在候选地点范围内做选择与解释；排程、加总与冲突判断由后端确定性代码完成。</p>
           <p className="mt-1">
             缺失的配置会在上方「服务状态」中明确指出，不会静默返回伪造结果。

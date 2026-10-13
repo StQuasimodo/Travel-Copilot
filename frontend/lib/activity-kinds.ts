@@ -54,13 +54,13 @@ export const ACTIVITY_KIND_CLASSES: Record<
   ActivityKind,
   { border: string; bg: string; text: string }
 > = {
-  sightseeing: { border: 'border-l-ocean-600', bg: 'bg-ocean-50', text: 'text-ocean-700' },
-  meal: { border: 'border-l-sunset-500', bg: 'bg-sunset-50', text: 'text-sunset-700' },
-  transit: { border: 'border-l-sand-400', bg: 'bg-sand-100', text: 'text-sand-600' },
+  sightseeing: { border: 'border-l-moss-600', bg: 'bg-moss-50', text: 'text-moss-700' },
+  meal: { border: 'border-l-clay-500', bg: 'bg-clay-50', text: 'text-clay-700' },
+  transit: { border: 'border-l-ink-400', bg: 'bg-ink-100', text: 'text-ink-600' },
   rest: { border: 'border-l-success-500', bg: 'bg-success-50', text: 'text-success-700' },
   shopping: { border: 'border-l-[#8b5cf6]', bg: 'bg-[#f5f3ff]', text: 'text-[#6d28d9]' },
   entertainment: { border: 'border-l-[#ec4899]', bg: 'bg-[#fdf2f8]', text: 'text-[#be185d]' },
-  lodging: { border: 'border-l-sand-600', bg: 'bg-sand-100', text: 'text-sand-700' },
+  lodging: { border: 'border-l-ink-600', bg: 'bg-ink-100', text: 'text-ink-700' },
 };
 
 export const CONFIDENCE_LABELS: Record<string, string> = {

@@ -16,10 +16,10 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary:
-    'bg-ocean-600 text-white hover:bg-ocean-700 active:bg-ocean-800 disabled:bg-ocean-300 shadow-sm',
+    'bg-moss-600 text-white hover:bg-moss-700 active:bg-moss-800 disabled:bg-moss-300 shadow-sm',
   secondary:
-    'bg-white text-sand-800 border border-sand-300 hover:bg-sand-100 active:bg-sand-200 disabled:text-sand-400',
-  ghost: 'bg-transparent text-sand-600 hover:bg-sand-100 hover:text-sand-800',
+    'bg-white text-ink-800 border border-ink-300 hover:bg-ink-100 active:bg-ink-200 disabled:text-ink-400',
+  ghost: 'bg-transparent text-ink-600 hover:bg-ink-100 hover:text-ink-800',
   danger: 'bg-danger-500 text-white hover:bg-danger-700 disabled:bg-danger-500/40',
 };
 

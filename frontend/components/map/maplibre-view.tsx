@@ -353,12 +353,14 @@ export function MapLibreView({
             element.textContent = String(place.index);
             const selected = place.key === selectedKey;
             element.style.cssText = [
-              'width:' + (selected ? 30 : 26) + 'px',
-              'height:' + (selected ? 30 : 26) + 'px',
+              // 32px 起步：手机上低于这个尺寸的触控目标很难点准。
+              // 选中态再放大一档，与未选中形成明确的视觉区分。
+              'width:' + (selected ? 36 : 32) + 'px',
+              'height:' + (selected ? 36 : 32) + 'px',
               'border-radius:999px',
               'border:2px solid #fff',
               'color:#fff',
-              'font-size:12px',
+              'font-size:13px',
               'font-weight:600',
               'cursor:pointer',
               'box-shadow:0 2px 6px rgba(26,25,23,.28)',
@@ -448,14 +450,14 @@ export function MapLibreView({
 
   return (
     <div className={cn('space-y-2', className)}>
-      <div className="relative overflow-hidden rounded-xl border border-sand-200">
+      <div className="relative overflow-hidden rounded-xl border border-ink-200">
         <div ref={containerRef} className="map-canvas" style={{ height }} role="application" aria-label="当日行程地图" />
         {status === 'loading' ? (
           <div className="absolute inset-0 flex items-center justify-center bg-white/80">
-            <span className="flex items-center gap-2 text-[13px] text-sand-600">
+            <span className="flex items-center gap-2 text-[13px] text-ink-600">
               <span
                 aria-hidden
-                className="size-4 animate-spin rounded-full border-2 border-ocean-600 border-t-transparent"
+                className="size-4 animate-spin rounded-full border-2 border-moss-600 border-t-transparent"
               />
               正在加载底图…
             </span>
@@ -478,7 +480,7 @@ export function MapLibreView({
           </div>
         ) : null}
         {!tile ? (
-          <div className="absolute inset-x-0 bottom-0 bg-white/90 p-2 text-[11px] text-sand-600">
+          <div className="absolute inset-x-0 bottom-0 bg-white/90 p-2 text-[11px] text-ink-600">
             未配置底图瓦片服务，仅显示地点与连线。
           </div>
         ) : null}
@@ -490,7 +492,7 @@ export function MapLibreView({
         hasSchematicLines={schematicPath.length >= 2}
       />
       {places.length > 1 ? (
-        <p className="px-1 text-[11px] leading-relaxed text-sand-400">
+        <p className="px-1 text-[11px] leading-relaxed text-ink-400">
           标记数字与时间轴序号一致。地点类型：
           {[...new Set(places.map((place) => ACTIVITY_KIND_LABELS[place.kind]))].join('、')}
         </p>

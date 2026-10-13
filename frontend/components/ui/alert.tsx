@@ -10,9 +10,9 @@ const TONE_STYLES: Record<
   { container: string; icon: ReactNode; title: string }
 > = {
   info: {
-    container: 'bg-ocean-50 border-ocean-200',
-    icon: <Info className="size-4 text-ocean-600" />,
-    title: 'text-ocean-800',
+    container: 'bg-moss-50 border-moss-200',
+    icon: <Info className="size-4 text-moss-600" />,
+    title: 'text-moss-800',
   },
   success: {
     container: 'bg-success-50 border-success-500/30',
@@ -31,9 +31,9 @@ const TONE_STYLES: Record<
   },
   // 缺少配置属于"尚未准备就绪"而不是错误，因此用中性偏蓝的样式 + 配置图标
   config: {
-    container: 'bg-white border-ocean-300 border-dashed',
-    icon: <Settings2 className="size-4 text-ocean-600" />,
-    title: 'text-sand-900',
+    container: 'bg-white border-moss-300 border-dashed',
+    icon: <Settings2 className="size-4 text-moss-600" />,
+    title: 'text-ink-900',
   },
 };
 
@@ -54,7 +54,7 @@ export function Alert({ tone = 'info', title, children, action, className }: Ale
         <div className="min-w-0 flex-1 space-y-1">
           <p className={cn('text-sm font-semibold', style.title)}>{title}</p>
           {children ? (
-            <div className="space-y-1 text-[13px] leading-relaxed text-sand-600">{children}</div>
+            <div className="space-y-1 text-[13px] leading-relaxed text-ink-600">{children}</div>
           ) : null}
           {action ? <div className="pt-2">{action}</div> : null}
         </div>

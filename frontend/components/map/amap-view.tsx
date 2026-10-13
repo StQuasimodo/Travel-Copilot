@@ -298,7 +298,7 @@ export function AmapView({
   }
 
   if (!config) {
-    return <div className={cn('w-full animate-pulse rounded-xl bg-sand-200/70', className)} style={{ height }} />;
+    return <div className={cn('w-full animate-pulse rounded-xl bg-ink-200/70', className)} style={{ height }} />;
   }
 
   // 未配置浏览器端 Key：明确说明，绝不用图片冒充地图
@@ -313,7 +313,7 @@ export function AmapView({
         <ol className="mt-2 list-decimal space-y-1 pl-4 text-[13px]">
           <li>
             前往高德开放平台控制台，创建类型为
-            <strong className="mx-1 text-sand-800">「Web端(JS API)」</strong>的 Key
+            <strong className="mx-1 text-ink-800">「Web端(JS API)」</strong>的 Key
           </li>
           <li>在 Key 上配置域名白名单：<code className="rounded bg-white px-1">localhost</code> 与你的生产域名</li>
           <li>
@@ -323,7 +323,7 @@ export function AmapView({
           </li>
           <li>重启后端与前端</li>
         </ol>
-        <p className="mt-2 text-[12px] text-sand-500">
+        <p className="mt-2 text-[12px] text-ink-500">
           时间轴与地点卡片仍然可用 —— 它们的数据来自后端真实检索，不依赖地图渲染。
         </p>
       </Alert>
@@ -331,7 +331,7 @@ export function AmapView({
   }
 
   return (
-    <div className={cn('relative overflow-hidden rounded-xl border border-sand-200', className)}>
+    <div className={cn('relative overflow-hidden rounded-xl border border-ink-200', className)}>
       <div
         ref={containerRef}
         className="map-canvas"
@@ -348,10 +348,10 @@ export function AmapView({
       ) : null}
       {!ready && !mapError ? (
         <div className="absolute inset-0 flex items-center justify-center bg-white/80">
-          <span className="flex items-center gap-2 text-[13px] text-sand-600">
+          <span className="flex items-center gap-2 text-[13px] text-ink-600">
             <span
               aria-hidden
-              className="size-4 animate-spin rounded-full border-2 border-ocean-600 border-t-transparent"
+              className="size-4 animate-spin rounded-full border-2 border-moss-600 border-t-transparent"
             />
             正在加载地图…
           </span>

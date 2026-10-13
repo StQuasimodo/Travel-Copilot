@@ -158,20 +158,34 @@ async function goto(cdp, url) {
 
 const LAYOUT_PROBE = `(() => {
   const doc = document.documentElement;
+
+  // 位于"可横向滚动的祖先"内的元素属于设计意图（例如日期切换器），
+  // 它们超出视口是正常的，不算缺陷 —— 这些脚本早期版本会把这类元素的
+  // 子节点全部误报成"元素溢出"，制造噪音。
+  const insideHorizontalScroller = (el) => {
+    let node = el.parentElement;
+    while (node && node !== document.body) {
+      const style = getComputedStyle(node);
+      if (['auto', 'scroll'].includes(style.overflowX)) return true;
+      node = node.parentElement;
+    }
+    return false;
+  };
+
   const overflowing = [];
   for (const el of document.querySelectorAll('*')) {
     const rect = el.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) continue;
     const style = getComputedStyle(el);
     if (style.position === 'fixed' || style.visibility === 'hidden' || style.display === 'none') continue;
-    if (rect.right > doc.clientWidth + 2 || rect.left < -2) {
-      overflowing.push({
-        tag: el.tagName.toLowerCase(),
-        cls: (el.className || '').toString().slice(0, 70),
-        left: Math.round(rect.left),
-        right: Math.round(rect.right),
-      });
-    }
+    if (rect.right <= doc.clientWidth + 2 && rect.left >= -2) continue;
+    if (insideHorizontalScroller(el)) continue;
+    overflowing.push({
+      tag: el.tagName.toLowerCase(),
+      cls: (el.className || '').toString().slice(0, 70),
+      left: Math.round(rect.left),
+      right: Math.round(rect.right),
+    });
   }
   return {
     horizontalScroll: doc.scrollWidth > doc.clientWidth + 2,
