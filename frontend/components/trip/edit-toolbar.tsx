@@ -17,6 +17,8 @@ interface EditToolbarProps {
   preferences: TripPreferences;
   busy: boolean;
   onPlan: (payload: PlanRequestPayload) => void;
+  /** 由页面控制显隐（例如手机端地图模式下收起，把视野让给地图） */
+  className?: string;
 }
 
 const PACE_VALUES: Pace[] = ['relaxed', 'moderate', 'packed'];
@@ -34,7 +36,7 @@ const MAX_INSTRUCTION_LENGTH = 500;
  *
  * 两种方式都调用同一套后端规划流程，因此都会重新计算时间轴并重跑约束校验。
  */
-export function EditToolbar({ preferences, busy, onPlan }: EditToolbarProps) {
+export function EditToolbar({ preferences, busy, onPlan, className }: EditToolbarProps) {
   const [open, setOpen] = useState(false);
   const [instruction, setInstruction] = useState('');
   const [pace, setPace] = useState<Pace>(preferences.pace);
@@ -81,7 +83,7 @@ export function EditToolbar({ preferences, busy, onPlan }: EditToolbarProps) {
   };
 
   return (
-    <Card padding="md" className="space-y-3">
+    <Card padding="md" className={cn('space-y-3', className)}>
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
           type="button"

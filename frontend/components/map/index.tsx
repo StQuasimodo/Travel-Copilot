@@ -32,13 +32,44 @@ export interface MapRendererProps {
   height?: number;
 }
 
+/**
+ * 紧凑形态的无 Key 提示：默认只显示一行结论，原因按需展开。
+ *
+ * 用于手机端地图模式 —— 那里地图是主视图，完整说明会占掉近三分之一屏；
+ * 但"为什么没有真实地点与路线"是必须能被查到的信息，所以折叠而不是删除。
+ */
+function BasemapNoticeCollapsed({ hint }: { hint: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <div className="rounded-md border border-warning-500/30 bg-warning-50 px-3 py-2">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-[12px] font-medium text-warning-700">当前为无 Key 地图模式</p>
+        <button
+          type="button"
+          onClick={() => setOpen((value) => !value)}
+          aria-expanded={open}
+          className="min-h-8 shrink-0 text-[11px] font-medium text-warning-700 underline-offset-2 hover:underline"
+        >
+          {open ? '收起原因' : '为什么'}
+        </button>
+      </div>
+      {open ? (
+        <p className="mt-1.5 text-[12px] leading-relaxed text-ink-600">{hint}</p>
+      ) : (
+        <p className="mt-0.5 text-[11px] text-ink-500">底图与已有坐标正常显示，检索与路线需要 Key。</p>
+      )}
+    </div>
+  );
+}
+
 export function MapView({
   activities,
   selectedKey,
   onSelectActivity,
   className,
   height = 420,
-}: MapRendererProps) {
+  variant = 'full',
+}: MapRendererProps & { variant?: 'full' | 'compact' }) {
   const [config, setConfig] = useState<ActiveMapConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -100,11 +131,21 @@ export function MapView({
 
   return (
     <div className={cn('space-y-2', className)}>
-      {/* 降级说明必须显式可见：用户要知道"底图能用，但检索与路线需要 Key" */}
+      {/*
+       * 降级说明必须显式可见：用户要知道"底图能用，但检索与路线需要 Key"。
+       *
+       * variant='compact' 用于手机端地图模式：那里地图是主视图，
+       * 完整说明会占掉近三分之一屏。但信息不能删 —— 它解释了为什么没有
+       * 真实地点与路线。因此折叠为一行结论，原因可展开查看。
+       */}
       {config.degraded && config.hint ? (
-        <Alert tone="config" title="当前为无 Key 地图模式">
-          <p>{config.hint}</p>
-        </Alert>
+        variant === 'compact' ? (
+          <BasemapNoticeCollapsed hint={config.hint} />
+        ) : (
+          <Alert tone="config" title="当前为无 Key 地图模式">
+            <p>{config.hint}</p>
+          </Alert>
+        )
       ) : null}
       {!config.degraded && config.hint ? (
         <Alert tone="info" title="地图提示">

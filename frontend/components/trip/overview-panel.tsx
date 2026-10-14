@@ -32,9 +32,11 @@ interface OverviewPanelProps {
   detail: TripDetail;
   /** 点击某一天时把工作台的日期切换过去 */
   onSelectDay?: (index: number) => void;
+  /** 由页面控制显隐（例如手机端地图模式下收起，把视野让给地图） */
+  className?: string;
 }
 
-export function OverviewPanel({ detail, onSelectDay }: OverviewPanelProps) {
+export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelProps) {
   /*
    * 默认收起：概览里的汇总信息在进入工作台时只需要扫一眼，
    * 而它原本会占掉约一整屏高度，把真正要操作的时间轴与地图推到很下面。
@@ -68,6 +70,7 @@ export function OverviewPanel({ detail, onSelectDay }: OverviewPanelProps) {
 
   return (
     <Section
+      className={className}
       title="旅行概览"
       description={
         expanded
