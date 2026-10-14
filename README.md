@@ -412,6 +412,7 @@ curl "http://127.0.0.1:8000/api/map/traffic?lng=116.40&lat=39.91"  # 路况（�
 | 文档 | 内容 |
 |---|---|
 | [`AGENTS.md`](AGENTS.md) | 开发规范、安全边界、工作流程（**改代码前必读**） |
+| [`docs/FRONTEND.md`](docs/FRONTEND.md) | 前端结构、设计令牌、工作台布局与数据诚实性约定 |
 | [`docs/MAP_PROVIDERS.md`](docs/MAP_PROVIDERS.md) | 地图架构、Provider 替换方法、无 Key/有 Key 能力对照、条款风险 |
 | [`SECURITY.md`](SECURITY.md) | 凭证处理约定、部署注意事项、漏洞报告方式 |
 | [`CHANGELOG.md`](CHANGELOG.md) | 版本变更与开发过程中修掉的真实缺陷 |
