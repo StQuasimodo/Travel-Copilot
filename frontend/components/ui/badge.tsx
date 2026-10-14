@@ -2,7 +2,12 @@ import type { HTMLAttributes, ReactNode } from 'react';
 
 import { cn } from '@/lib/utils';
 
-type BadgeTone =
+/**
+ * 导出以便消费方为自己的辅助函数标注返回类型。
+ * 不导出时，调用方只能用字符串字面量猜测，跨文件比对会失败
+ * （trip-card 就因此报 TS2322）。
+ */
+export type BadgeTone =
   | 'neutral'
   | 'info'
   | 'success'

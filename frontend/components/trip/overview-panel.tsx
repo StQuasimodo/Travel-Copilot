@@ -1,3 +1,5 @@
+'use client';
+
 /**
  * 旅行概览面板：目的地、日期、人数、预算 vs 预计费用、偏好摘要与每日安排概览。
  *
@@ -5,7 +7,8 @@
  * 绝不用 0 或推测值填充；费用只汇总来源明确的字段，并明确写出这一口径。
  */
 
-import { CalendarRange, ChevronRight, MapPin, Users, Wallet } from 'lucide-react';
+import { CalendarRange, ChevronDown, ChevronRight, ChevronUp, MapPin, Users, Wallet } from 'lucide-react';
+import { useState } from 'react';
 
 import { Badge, Card, DescriptionList, Section, Stat } from '@/components/ui';
 import {
@@ -32,6 +35,14 @@ interface OverviewPanelProps {
 }
 
 export function OverviewPanel({ detail, onSelectDay }: OverviewPanelProps) {
+  /*
+   * 默认收起：概览里的汇总信息在进入工作台时只需要扫一眼，
+   * 而它原本会占掉约一整屏高度，把真正要操作的时间轴与地图推到很下面。
+   * 用 state 而不是 <details>：需要在折叠时也保留标题行与说明，
+   * 且要与 Section 的 action 插槽配合。
+   */
+  const [expanded, setExpanded] = useState(false);
+
   const { summary, request, preferences, itinerary } = detail;
   const currency = summary.currency || request.currency || 'CNY';
 
@@ -58,9 +69,37 @@ export function OverviewPanel({ detail, onSelectDay }: OverviewPanelProps) {
   return (
     <Section
       title="旅行概览"
-      description="全部数值来自后端行程快照的确定性汇总；无法核实的字段显示为未知。"
+      description={
+        expanded
+          ? '全部数值来自后端行程快照的确定性汇总；无法核实的字段显示为未知。'
+          : '概览已收起。展开可查看预算、偏好与每日安排汇总。'
+      }
+      action={
+        <button
+          type="button"
+          onClick={() => setExpanded((value) => !value)}
+          aria-expanded={expanded}
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-ink-300 bg-white px-3 text-[12px] font-medium text-ink-700 transition-colors hover:bg-ink-100"
+        >
+          {expanded ? (
+            <>
+              <ChevronUp className="size-3.5" aria-hidden />
+              收起
+            </>
+          ) : (
+            <>
+              <ChevronDown className="size-3.5" aria-hidden />
+              展开
+            </>
+          )}
+        </button>
+      }
     >
-      <div className="space-y-3">
+      {/*
+       * 默认收起：这些汇总信息在进入工作台时只需要"扫一眼"，
+       * 而它原本会占掉约一整屏，把真正要操作的时间轴与地图推到很下面。
+       */}
+      <div className={cn('space-y-3', expanded ? '' : 'hidden')}>
         {/* 手机上用两列：这四个指标都很短，单列会让它们各占一整屏宽，
             把真正要看的时间轴与地图推到很下面（实测四个卡片约占 1000px 高度）。
             日期区间比其他三个长得多，在窄屏单格内会折成三行并撑高整行，

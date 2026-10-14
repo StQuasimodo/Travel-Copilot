@@ -487,9 +487,14 @@ async function main() {
     }
 
     const pages = [
-      { name: 'landing', url: `${BASE}/`, expectations: ['Travel Copilot', '服务状态', '新建行程'] },
-      { name: 'trip-list', url: `${BASE}/trips`, expectations: ['我的行程'] },
-      { name: 'trip-form', url: `${BASE}/trips/new`, expectations: ['目的地'] },
+      {
+        name: 'discover',
+        url: `${BASE}/`,
+        expectations: ['Travel Copilot', '地图负责验证', '开始规划一次旅行', '真实游客经验'],
+      },
+      { name: 'library', url: `${BASE}/trips`, expectations: ['行程', '收藏'] },
+      { name: 'planner', url: `${BASE}/trips/new`, expectations: ['目的地'] },
+      { name: 'experiences', url: `${BASE}/experiences`, expectations: ['经验'] },
     ];
     if (tripId) {
       pages.push({

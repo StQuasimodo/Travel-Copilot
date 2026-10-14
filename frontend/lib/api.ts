@@ -241,3 +241,23 @@ export const searchPlaces = (query: string, city?: string) =>
   request<PlaceSearchResponse>(
     `/places/search?q=${encodeURIComponent(query)}${city ? `&city=${encodeURIComponent(city)}` : ''}`,
   );
+
+// ── 服务端组件用的安全获取 ────────────────────────────────────
+
+/**
+ * 在服务端组件里获取数据，失败时返回 fallback 而不是抛错。
+ *
+ * 为什么需要它：发现首页与行程库会在首屏就读取后端数据。如果后端没启动，
+ * 让整页抛错会变成一屏错误页，用户连"怎么启动后端"都看不到。
+ * 这里改为降级 —— 页面照常渲染，把不可用状态交给对应的空状态组件表达。
+ */
+export async function safeFetch<T>(
+  loader: () => Promise<T>,
+  fallback: T,
+): Promise<{ data: T; failed: boolean }> {
+  try {
+    return { data: await loader(), failed: false };
+  } catch {
+    return { data: fallback, failed: true };
+  }
+}

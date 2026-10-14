@@ -23,6 +23,7 @@ import { DayTimeline } from '@/components/timeline/day-timeline';
 import { EditToolbar } from '@/components/trip/edit-toolbar';
 import { IssuesPanel } from '@/components/trip/issues-panel';
 import { OverviewPanel } from '@/components/trip/overview-panel';
+import { WorkbenchSidebar } from '@/components/trip/workbench-sidebar';
 import { Alert, Badge, Button, EmptyState, LoadingState } from '@/components/ui';
 import {
   ApiError,
@@ -410,6 +411,8 @@ export default function TripWorkspacePage() {
               onPlan={handlePlanRequest}
             />
 
+            {/* 概览面板：在宽屏（xl）下其中的行程摘要会由左侧栏承载，
+                但预算与偏好仅在这里出现，因此保留不隐藏，只是放在主内容区上方。 */}
             <OverviewPanel detail={detail} onSelectDay={handleSelectDay} />
 
             {isEmpty ? (
@@ -430,9 +433,18 @@ export default function TripWorkspacePage() {
                 }
               />
             ) : (
-              // 显式 grid-cols-1：只有 minmax(0,1fr) 才能保证 360px 下不出现横向滚动
-              <section className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] xl:grid-cols-[minmax(0,1fr)_minmax(0,28rem)]">
-                {/* 地图列：移动端先出现，桌面端固定在右列 */}
+              // 三栏工作台：左栏导航（xl 起，由 WorkbenchSidebar 承担）、
+              // 中间时间轴、右栏地图。
+              // 显式 grid-cols-1：只有 minmax(0,1fr) 才能保证 360px 下不出现横向滚动。
+              <section className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] xl:grid-cols-[13rem_minmax(0,1fr)_minmax(0,22rem)] xl:gap-6">
+                <WorkbenchSidebar
+                  detail={detail}
+                  activeDayIndex={safeDayIndex}
+                  onSelectDay={handleSelectDay}
+                  className="hidden xl:sticky xl:top-20 xl:block xl:self-start"
+                />
+
+                {/* 地图列：移动端先出现（先建立地理概念），桌面端固定在右列 */}
                 <div className="order-1 space-y-2 lg:order-2 lg:sticky lg:top-20 lg:self-start">
                   <div className="flex items-baseline justify-between gap-2">
                     <h2 className="text-base font-semibold text-ink-900">当日地图</h2>
@@ -457,14 +469,15 @@ export default function TripWorkspacePage() {
                   </ul>
                 </div>
 
-                {/* 左列：日期选择 + 时间轴 + 校验结果 */}
+                {/* 中间列：日期切换 + 时间轴 + 校验结果 */}
                 <div className="order-2 space-y-5 lg:order-1">
                   <div className="space-y-2">
                     <div className="flex items-baseline justify-between gap-2">
                       <h2 className="text-base font-semibold text-ink-900">每日安排</h2>
                       <span className="text-[12px] text-ink-500">共 {days.length} 天</span>
                     </div>
-                    <div className="scrollbar-slim -mx-1 flex gap-2 overflow-x-auto px-1 py-1">
+                    {/* 宽屏下左侧栏已经有按天导航，这里隐藏避免两处重复 */}
+                    <div className="scrollbar-slim -mx-1 flex gap-2 overflow-x-auto px-1 py-1 xl:hidden">
                       {days.map((day, index) => {
                         const active = index === safeDayIndex;
                         return (

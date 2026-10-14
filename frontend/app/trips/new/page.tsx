@@ -665,6 +665,30 @@ export default function NewTripPage() {
     );
   }, []);
 
+  useEffect(() => {
+    /*
+     * 支持从发现首页的主题入口带入兴趣（/trips/new?interest=food）。
+     *
+     * 这里刻意不用 useSearchParams：它会让整个页面进入客户端渲染分支（CSR bailout），
+     * 而这个页面本来是可以静态预渲染的。直接从 location 读取对首屏没有影响，
+     * 也避免引入 Suspense 边界。
+     *
+     * 取值要按 FORM_LIMITS.maxInterests 截断，并过滤掉后端不认识的值 ——
+     * 手改 URL 传一个非法兴趣不应该让表单进入不一致状态。
+     */
+    const raw = new URLSearchParams(window.location.search).get('interest');
+    if (!raw) return;
+    const known = raw
+      .split(',')
+      .map((item) => item.trim())
+      .filter((item): item is Interest => item.length > 0 && item in INTEREST_LABELS)
+      .slice(0, FORM_LIMITS.maxInterests);
+    if (known.length === 0) return;
+    setForm((previous) =>
+      previous.interests.length > 0 ? previous : { ...previous, interests: known },
+    );
+  }, []);
+
   function editForm(
     updater: (previous: TripFormState) => TripFormState,
     ...clearedFields: (keyof TripFormState)[]
