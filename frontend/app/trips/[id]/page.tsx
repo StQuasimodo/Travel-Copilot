@@ -22,12 +22,14 @@ import { MapView } from '@/components/map';
 import { DayTimeline } from '@/components/timeline/day-timeline';
 import { EditToolbar } from '@/components/trip/edit-toolbar';
 import { IssuesPanel } from '@/components/trip/issues-panel';
+import { MealPlanPanel } from '@/components/trip/meal-plan-panel';
 import { OverviewPanel } from '@/components/trip/overview-panel';
 import { WorkbenchSidebar } from '@/components/trip/workbench-sidebar';
 import { Alert, Badge, Button, EmptyState, LoadingState } from '@/components/ui';
 import {
   ApiError,
   deleteActivity,
+  getActiveMapConfig,
   getTrip,
   lockActivity,
   moveActivity,
@@ -35,6 +37,7 @@ import {
 } from '@/lib/api';
 import { formatDateLabel, formatDateRange, formatDateTime, formatDuration } from '@/lib/format';
 import type {
+  ActiveMapConfig,
   Activity,
   PlanRequestPayload,
   PlanTrigger,
@@ -114,6 +117,8 @@ export default function TripWorkspacePage() {
   const [planning, setPlanning] = useState(false);
   // 用于「重新加载」按钮：递增即可重跑下面的加载 effect
   const [reloadToken, setReloadToken] = useState(0);
+  /** 当前地图能力，用于判断饮食面板的"替换餐厅"是否真的可用 */
+  const [mapConfig, setMapConfig] = useState<ActiveMapConfig | null>(null);
   /**
    * 同一帧内的连点只能靠 ref 拦住：React 的 state 更新是异步的，
    * 只按 planning / busyKey 判断会漏掉快速双击，导致一次点击触发两次规划。
@@ -140,6 +145,20 @@ export default function TripWorkspacePage() {
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
+      });
+
+    /*
+     * 同时读取地图能力：饮食面板要靠它判断"能不能真的检索附近的餐厅"。
+     * 这不是可选信息 —— 没有这个判断就无法区分"能换餐厅"和"换了也拿不到数据"，
+     * 后者若仍显示可点的按钮，就成了点了没反应的假按钮。
+     * 失败不阻塞行程渲染，只是把替换能力按不可用处理。
+     */
+    getActiveMapConfig()
+      .then((config) => {
+        if (!cancelled) setMapConfig(config);
+      })
+      .catch(() => {
+        if (!cancelled) setMapConfig(null);
       });
 
     return () => {
@@ -284,6 +303,37 @@ export default function TripWorkspacePage() {
   const hasAnyActivity = days.some((day) => day.activities.length > 0);
   const isEmpty = detail !== null && (detail.plan_version === 0 || !hasAnyActivity);
   const mutationBlocked = planning || busyKey !== null;
+
+  /*
+   * 判断"替换餐厅"是否真的可用。
+   *
+   * 替换餐厅需要按坐标检索附近的真实餐厅，因此依赖地图服务商的
+   * place_search / nearby_search 能力。判断依据取后端返回的 **enabled**
+   * （当前配置下真正可用的能力）而不是 supported（设计上支持的能力）——
+   * 一把 Key 不等于开通了所有服务。
+   *
+   * 不可用时给出具体原因，由面板显示在按钮位置，而不是渲染一个点了没反应的按钮。
+   */
+  const mealReplaceBlockedReason = ((): string | null => {
+    if (detail === null) return null;
+    const isDemoData = days.some((day) =>
+      day.activities.some(
+        (activity) => activity.kind === 'meal' && activity.place?.provider === 'none',
+      ),
+    );
+    const enabled = mapConfig?.capabilities.enabled ?? [];
+    const canSearchNearby =
+      enabled.includes('nearby_search') || enabled.includes('place_search');
+
+    if (!canSearchNearby) {
+      const providerName = mapConfig?.display_name ?? '地图服务商';
+      return `当前未启用地点检索能力（${providerName}），因此无法取得真实的备选餐厅。在地图 Provider 配置好之前，这里不提供替换操作 —— 没有候选数据时给出按钮只会让人以为能换。`;
+    }
+    if (isDemoData) {
+      return '当天的用餐地点是演示数据，不是地图检索结果，因此没有可供比较的备选餐厅。配置地图 API Key 并重新规划后即可替换。';
+    }
+    return null;
+  })();
 
   return (
     <div className="min-h-screen">
@@ -535,6 +585,12 @@ export default function TripWorkspacePage() {
                       />
                     )}
                   </div>
+
+                  <MealPlanPanel
+                    day={selectedDay}
+                    currency={detail.summary.currency || 'CNY'}
+                    replaceBlockedReason={mealReplaceBlockedReason}
+                  />
 
                   <IssuesPanel
                     issues={detail.issues}
