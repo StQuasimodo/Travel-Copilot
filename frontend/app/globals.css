@@ -142,11 +142,47 @@
 }
 
 @layer utilities {
-  /* 地图容器必须有明确高度，否则 MapLibre / 高德 JS API 无法初始化 */
+  /* 地图容器必须有明确高度，否则 MapLibre / 高德 JS API 无法初始化。
+     高度来自组件传入的 CSS 变量 --map-height（不是内联 height，
+     这样 .map-fill 才能覆盖它）。 */
   .map-canvas {
     width: 100%;
-    height: 100%;
+    height: var(--map-height, 420px);
     min-height: 320px;
+  }
+
+  /*
+   * 让地图填满父容器（仅宽屏使用）。
+   *
+   * 这里的每一层都**不用百分比高度**，原因是实测踩到两类失效：
+   *   1) 百分比要求父链每层高度确定，任何一层是 auto 就回退到内容高度；
+   *      而地图内容的高度就是画布高度 —— 形成反馈，尺寸会放大到
+   *      8000–10000px，标记被推到视口外，且**没有任何报错**。
+   *   2) 把画布改成绝对定位会让它脱离文档流，中间那层 overflow-hidden
+   *      随即塌成 2px，画布也跟着变 0 高，地图完全不显示。
+   *
+   * 因此改为：每一层都从绝对定位的容器取确定高度，
+   * 画布自己也绝对定位铺满最内层容器（该容器有显式高度，不会塌）。
+   */
+  @media (min-width: 1024px) {
+    .map-fill {
+      position: relative;
+      height: 100%;
+      min-height: 0;
+      overflow: hidden;
+    }
+    /* MapView 的根 div 与它内部的圆角容器都要有确定高度 */
+    .map-fill > *,
+    .map-fill > * > * {
+      height: 100%;
+      min-height: 0;
+    }
+    .map-fill .map-canvas {
+      position: absolute;
+      inset: 0;
+      height: auto;
+      min-height: 0;
+    }
   }
 
   /* 时间轴竖线 */
@@ -177,6 +213,60 @@
   /* 细分隔线，替代重阴影 */
   .hairline {
     border-color: var(--color-ink-200);
+  }
+
+  /*
+   * 毛玻璃面板。用于悬浮在**地图之上**的行程面板与轻量工具条。
+   *
+   * 为什么需要降级分支：backdrop-filter 在部分环境不被支持，或在地图这类
+   * 持续重绘的画布上开销过高（会掉帧）。@supports 判断后回退到更高不透明度，
+   * 保证文字在任何情况下都可读 —— 可读性优先于效果。
+   *
+   * 只用在地图之上的少数浮层。不要在普通内容卡片上使用：
+   * 那会把整个界面变成一堆玻璃片，既廉价又伤可读性。
+   */
+  .glass-panel {
+    background-color: rgb(255 253 249 / 0.9);
+    border: 1px solid var(--color-ink-200);
+    box-shadow: 0 8px 28px -12px rgb(38 43 36 / 0.22);
+  }
+
+  @supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
+    .glass-panel {
+      background-color: rgb(255 253 249 / 0.84);
+      -webkit-backdrop-filter: blur(16px) saturate(140%);
+      backdrop-filter: blur(16px) saturate(140%);
+    }
+  }
+
+  /* 更不透明的浮层：用于内容密集处（地点详情、经验正文、餐饮信息）。
+     玻璃感服务于层次，不能拿正文可读性去换。 */
+  .glass-panel-solid {
+    background-color: rgb(255 253 249 / 0.98);
+    border: 1px solid var(--color-ink-200);
+    box-shadow: 0 10px 32px -14px rgb(38 43 36 / 0.26);
+  }
+
+  @supports (backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px)) {
+    .glass-panel-solid {
+      background-color: rgb(255 253 249 / 0.96);
+      -webkit-backdrop-filter: blur(20px) saturate(140%);
+      backdrop-filter: blur(20px) saturate(140%);
+    }
+  }
+
+  /* 顶部工具条：只在地图之上使用，因此一并给玻璃底 */
+  .glass-bar {
+    background-color: rgb(245 241 232 / 0.92);
+    border-bottom: 1px solid var(--color-ink-200);
+  }
+
+  @supports (backdrop-filter: blur(14px)) or (-webkit-backdrop-filter: blur(14px)) {
+    .glass-bar {
+      background-color: rgb(245 241 232 / 0.8);
+      -webkit-backdrop-filter: blur(14px) saturate(130%);
+      backdrop-filter: blur(14px) saturate(130%);
+    }
   }
 
   .scrollbar-slim::-webkit-scrollbar {

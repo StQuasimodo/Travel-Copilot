@@ -131,6 +131,8 @@ export function MapLibreView({
     const container = containerRef.current;
     if (!container || mapRef.current) return;
     let disposed = false;
+    /** 容器尺寸观察器：布局变化后需要通知地图重算画布（见下方说明） */
+    let resizeObserver: ResizeObserver | null = null;
 
     // MapLibre 触碰 window，必须动态导入以保证 SSR 安全
     import('maplibre-gl')
@@ -223,6 +225,27 @@ export function MapLibreView({
         }
 
         mapRef.current = map;
+
+        /*
+         * 容器尺寸变化后必须通知地图重算画布尺寸。
+         *
+         * 为什么必须有：MapLibre 初始化时按容器当时的尺寸设定画布，
+         * 之后容器变大（例如工作台从右栏小地图改成全屏地图，
+         * 高度从 460px 变成 656px）它并不知道。结果是画布保持旧尺寸、
+         * 地图区域一片空白，而且**没有任何报错** —— 实测踩到过。
+         *
+         * 用 ResizeObserver 而不是 window.resize：这里的变化来自布局
+         * （断点切换、面板收起），窗口尺寸本身可能完全没变。
+         */
+        if (typeof ResizeObserver !== 'undefined' && containerRef.current) {
+          const observed = containerRef.current;
+          resizeObserver = new ResizeObserver(() => {
+            if (disposed) return;
+            map.resize();
+          });
+          resizeObserver.observe(observed);
+        }
+
         setStatus('ready');
       })
       .catch((error: unknown) => {
@@ -237,6 +260,8 @@ export function MapLibreView({
 
     return () => {
       disposed = true;
+      resizeObserver?.disconnect();
+      resizeObserver = null;
     };
   }, [defaultCenter, sourceCoordSystem, tile]);
 
@@ -451,7 +476,19 @@ export function MapLibreView({
   return (
     <div className={cn('space-y-2', className)}>
       <div className="relative overflow-hidden rounded-xl border border-ink-200">
-        <div ref={containerRef} className="map-canvas" style={{ height }} role="application" aria-label="当日行程地图" />
+        {/*
+          高度通过 CSS 变量传递，而不是内联 height：
+          内联样式的优先级高于类规则，一旦页面要"让地图铺满容器"
+          （.map-fill 覆盖高度）就会被内联值压住。
+          用变量后，两条路径互不冲突 —— 默认取变量值，需要铺满时由外部类覆盖。
+        */}
+        <div
+          ref={containerRef}
+          className="map-canvas"
+          style={{ '--map-height': `${height}px` } as React.CSSProperties}
+          role="application"
+          aria-label="当日行程地图"
+        />
         {status === 'loading' ? (
           <div className="absolute inset-0 flex items-center justify-center bg-white/80">
             <span className="flex items-center gap-2 text-[13px] text-ink-600">

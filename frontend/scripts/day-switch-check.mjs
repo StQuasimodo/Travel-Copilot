@@ -51,16 +51,20 @@ const SNAPSHOT = `(() => {
   });
   const cards = Array.from(document.querySelectorAll('[id^="activity-"]'))
     .map((c) => c.id.replace('activity-', ''));
-  // 当前选中日期：读取"当日地图"标题右侧的日期。
-  // 不能直接全文匹配日期 —— 页面里还有行程区间、每日概览等多处日期，
-  // 首个匹配永远是行程起始日，会把"没切换"误报成"切换了"（或反之）。
-  let mapDayText = null;
-  const headings = Array.from(document.querySelectorAll('h2, h3, div, span'));
-  const mapHeading = headings.find((el) => (el.textContent || '').trim() === '当日地图');
-  if (mapHeading && mapHeading.parentElement) {
-    const match = (mapHeading.parentElement.innerText || '').match(/\\d+ 月 \\d+ 日 周[一二三四五六日]/);
-    mapDayText = match ? match[0] : null;
-  }
+  /*
+   * 当前选中日期：读取日期切换器中被选中按钮上的日期。
+   *
+   * 不能按「当日地图」标题定位了 —— 布局改成全屏地图 + 左侧悬浮面板后，
+   * 日期标签移到面板头部的切换按钮上，地图本身不再有标题栏。
+   * 用 aria-pressed 找选中项，比按样式类名猜可靠。
+   */
+  const selectedButton = document.querySelector('button[aria-pressed="true"]');
+  const mapDayText = (() => {
+    if (!selectedButton) return null;
+    const text = selectedButton.innerText || '';
+    const match = text.match(/\\d+-\\d+/);
+    return match ? match[0] : text.replace(/\\n/g, ' ').trim().slice(0, 20);
+  })();
   // 时间轴上第一张卡片的标题，用于确认内容确实换了
   const firstCard = document.querySelector('[id^="activity-"]');
   const firstCardTitle = firstCard
@@ -220,7 +224,7 @@ try {
       `不同日期的地图标记布局不同（${distinctMarkerLayouts} 种）`,
       distinctMarkerLayouts === snapshots.length,
     ],
-    [`地图日期随切换变化（${distinctMapDays} 种）`, distinctMapDays === snapshots.length],
+    [`切换器选中日期随切换变化（${distinctMapDays} 种）`, distinctMapDays === snapshots.length],
     [`时间轴首张卡片随切换变化（${distinctFirstCards} 种）`, distinctFirstCards === snapshots.length],
     ['无非恢复性控制台错误', meaningfulErrors.length === 0],
   ];

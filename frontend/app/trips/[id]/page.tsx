@@ -15,7 +15,7 @@
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ChevronDown, MapPinned, RefreshCw, Sparkles } from 'lucide-react';
+import { MapPinned, RefreshCw, Sparkles } from 'lucide-react';
 
 import { AppHeader } from '@/components/app-header';
 import { MapView } from '@/components/map';
@@ -24,9 +24,9 @@ import { EditToolbar } from '@/components/trip/edit-toolbar';
 import { DayExperiencePanel } from '@/components/trip/day-experience-panel';
 import { IssuesPanel } from '@/components/trip/issues-panel';
 import { MealPlanPanel } from '@/components/trip/meal-plan-panel';
+import { MobileTripDrawer } from '@/components/trip/mobile-trip-drawer';
 import { MobileWorkspaceTabs, type WorkspaceMode } from '@/components/trip/mobile-workspace-tabs';
 import { OverviewPanel } from '@/components/trip/overview-panel';
-import { WorkbenchSidebar } from '@/components/trip/workbench-sidebar';
 import { Alert, Badge, Button, EmptyState, LoadingState } from '@/components/ui';
 import {
   ApiError,
@@ -37,7 +37,7 @@ import {
   moveActivity,
   planTrip,
 } from '@/lib/api';
-import { formatDateLabel, formatDateRange, formatDateTime, formatDuration } from '@/lib/format';
+import { formatDateRange, formatDateTime } from '@/lib/format';
 import type {
   ActiveMapConfig,
   Activity,
@@ -126,8 +126,6 @@ export default function TripWorkspacePage() {
    * 默认"行程"：打开工作台时最常做的是看当天怎么安排。
    */
   const [mobileMode, setMobileMode] = useState<WorkspaceMode>('itinerary');
-  /** 地图模式下底部行程面板是否展开：默认收起，让地图先占满视野 */
-  const [mapSheetOpen, setMapSheetOpen] = useState(false);
   /**
    * 同一帧内的连点只能靠 ref 拦住：React 的 state 更新是异步的，
    * 只按 planning / busyKey 判断会漏掉快速双击，导致一次点击触发两次规划。
@@ -362,7 +360,19 @@ export default function TripWorkspacePage() {
   return (
     <div className="min-h-screen">
       <AppHeader />
-      <main className="mx-auto w-full max-w-[1400px] space-y-5 px-4 py-5 sm:px-6 sm:py-6">
+      {/*
+       * 宽屏下把垂直内边距收掉：地图要铺满 header 以下的整个视口，
+       * main 的 py 会让"铺满"差掉那几十像素，面板也会因此超出视口底部。
+       * 窄屏保持原有间距（那时地图是文档流里的一块内容，不是背景）。
+       */}
+      <main
+        className={cn(
+          'mx-auto w-full max-w-[1400px] space-y-5 px-4 py-5 sm:px-6 sm:py-6',
+          detail &&
+            !isEmpty &&
+            'lg:flex lg:h-[calc(100dvh-3.5rem)] lg:flex-col lg:space-y-0 lg:overflow-hidden lg:py-0',
+        )}
+      >
         {loading ? (
           <LoadingState
             title="正在读取行程…"
@@ -528,217 +538,214 @@ export default function TripWorkspacePage() {
                 }
               />
             ) : (
-              // 三栏工作台：左栏导航（xl 起，由 WorkbenchSidebar 承担）、
-              // 中间时间轴、右栏地图。
-              // 显式 grid-cols-1：只有 minmax(0,1fr) 才能保证 360px 下不出现横向滚动。
-              <section className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] xl:grid-cols-[13rem_minmax(0,1fr)_minmax(0,22rem)] xl:gap-6">
-                <WorkbenchSidebar
-                  detail={detail}
-                  activeDayIndex={safeDayIndex}
-                  onSelectDay={handleSelectDay}
-                  className="hidden xl:sticky xl:top-20 xl:block xl:self-start"
-                />
-
-                {/* 地图列：手机端由"地图"模式决定是否显示；桌面端固定在右列。
-                    在地图模式下把高度放大，因为此时地图是主视图而不是配图。 */}
+              /*
+               * 工作台布局：**全屏地图 + 左侧悬浮行程面板**。
+               *
+               * 为什么改成这样：地图在旅行规划里是判断"这样安排走不走得通"的
+               * 主要依据，而不是配图。把它限制在右栏 22–24rem 里，等于让用户
+               * 在一个小窗口里看路线合理性 —— 这正是最常见的返工原因。
+               * 因此桌面端把地图铺满工作区，行程面板以毛玻璃浮层压在左侧；
+               * 面板内独立滚动，长行程不会把整页撑长。
+               *
+               * 手机端不套用这套结构：浮层会遮掉大半地图，改为地图主视口 +
+               * 底部行程抽屉（由 MobileWorkspaceTabs 切换）。
+               *
+               * relative + lg:absolute 的组合：窄屏保持原来的单列文档流，
+               * 宽屏才把地图抽出来做背景。
+               */
+              <section
+                className={cn(
+                  'relative grid grid-cols-1 gap-5 lg:block lg:gap-0',
+                  // 填满 main 给的工作区高度。main 的高度是明确的像素表达式，
+                  // 因此这里的 100% 是可靠的（不像地图画布那样依赖不确定的父链）。
+                  'lg:h-full lg:min-h-0',
+                )}
+              >
+                {/*
+                 * 地图层：桌面端铺满整个工作区。
+                 *
+                 * 高度用像素表达式（视口减 header）而不是 h-full：
+                 * 百分比高度要求父链每一层都有确定高度，任何一层是 auto 就会回退到
+                 * 内容高度 —— 而地图内容的高度就是画布高度，于是尺寸反复翻倍。
+                 * 实测出现过画布被撑到 10806px、标记被推到视口外却没有报错的情况。
+                 * 像素表达式不依赖父链，是这里唯一稳的做法。
+                 */}
                 <div
                   className={cn(
-                    'order-1 space-y-2 lg:order-2 lg:sticky lg:top-20 lg:self-start',
-                    hideMapOnMobile && 'hidden md:block',
+                    'order-1 lg:absolute lg:inset-0 lg:z-0',
+                    hideMapOnMobile && 'hidden lg:block',
                   )}
                 >
-                  <div className="flex items-baseline justify-between gap-2">
-                    {/* 地图模式下地图就是页面本身，标题反而占用宝贵高度，
-                        因此在手机端对读屏保留、视觉上隐藏 */}
-                    <h2
-                      className={cn(
-                        'text-base font-semibold text-ink-900',
-                        mobileMode === 'map' && 'sr-only md:not-sr-only',
-                      )}
-                    >
-                      当日地图
-                    </h2>
-                    {selectedDay ? (
-                      <span className="text-[12px] text-ink-500">
-                        {formatDateLabel(selectedDay.date)}
-                      </span>
-                    ) : null}
-                  </div>
-                  <MapView
+                  <MapCanvasLayer
                     activities={selectedDayActivities}
                     selectedKey={selectedKey}
                     onSelectActivity={handleSelectActivity}
-                    height={mobileMode === 'map' ? 560 : 460}
-                    // 地图模式下提示折叠为一行：地图是主视图，完整说明交给行程模式
-                    variant={mobileMode === 'map' ? 'compact' : 'full'}
+                    compactNotice={mobileMode === 'map'}
                   />
-                  {/* 图例由地图组件内部渲染（它会根据是否有真实路线动态调整说明），
-                      这里只补充与数据无关的通用说明，避免出现两份重复的图例。
-                      地图模式下同样隐藏：这些说明与图例重复，且会把地图挤出视野。 */}
-                  <ul
-                    className={cn(
-                      'space-y-1 text-[12px] leading-relaxed text-ink-500',
-                      mobileMode === 'map' && 'hidden md:block',
-                    )}
-                  >
-                    <li>· 标记上的编号与时间轴中的顺序一致，点击标记或卡片会在另一侧同步高亮。</li>
-                    <li>· 只画当天有坐标的地点，交通与休息等没有独立地点的安排不会出现在地图上。</li>
-                    <li>· 底图与地点数据来源相互独立：换底图不会改变行程内容。</li>
-                  </ul>
-
-                  {/*
-                   * 地图模式下的底部行程面板：地图是主视图，但仍需要能对照行程，
-                   * 因此给一个可展开的紧凑列表，而不是整条时间轴 ——
-                   * 时间轴带编辑操作，放进来会与"行程"模式的职责重复，
-                   * 也会让这个面板变成第二个需要维护的编辑入口。
-                   * 点某一站会通过 selectedKey 让地图高亮对应标记（联动仍然成立）。
-                   */}
-                  {mobileMode === 'map' ? (
-                    <div className="md:hidden">
-                      <button
-                        type="button"
-                        onClick={() => setMapSheetOpen((open) => !open)}
-                        aria-expanded={mapSheetOpen}
-                        className="flex min-h-10 w-full items-center justify-between rounded-md border border-ink-300 bg-white px-3 text-[12px] font-medium text-ink-800"
-                      >
-                        <span>
-                          {mapSheetOpen ? '收起行程' : `展开今日行程（${selectedDayActivities.filter((a) => a.place !== null).length} 站）`}
-                        </span>
-                        <ChevronDown
-                          className={cn('size-4 transition-transform', mapSheetOpen && 'rotate-180')}
-                          aria-hidden
-                        />
-                      </button>
-                      {mapSheetOpen ? (
-                        <ol className="mt-2 space-y-1 rounded-md border border-ink-200 bg-white p-2">
-                          {selectedDayActivities
-                            .filter((activity) => activity.place !== null)
-                            .map((activity, index) => (
-                              <li key={activity.key}>
-                                <button
-                                  type="button"
-                                  onClick={() => handleSelectActivity(activity.key)}
-                                  className={cn(
-                                    'flex w-full items-baseline gap-2 rounded px-2 py-1.5 text-left text-[12px] transition-colors',
-                                    selectedKey === activity.key
-                                      ? 'bg-moss-50 text-moss-800'
-                                      : 'text-ink-700 hover:bg-ink-100',
-                                  )}
-                                >
-                                  <span className="tabular w-4 shrink-0 text-ink-400">
-                                    {index + 1}
-                                  </span>
-                                  <span className="tabular shrink-0 text-ink-500">
-                                    {activity.start_time}
-                                  </span>
-                                  <span className="min-w-0 truncate">{activity.title}</span>
-                                </button>
-                              </li>
-                            ))}
-                        </ol>
-                      ) : null}
-                    </div>
-                  ) : null}
                 </div>
 
-                {/* 中间列：日期切换 + 时间轴 + 校验结果 */}
-                <div className={cn('order-2 space-y-5 lg:order-1')}>
-                  <div className="space-y-2">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <h2 className="text-base font-semibold text-ink-900">每日安排</h2>
-                      <span className="text-[12px] text-ink-500">共 {days.length} 天</span>
-                    </div>
-                    {/* 宽屏下左侧栏已经有按天导航，这里隐藏避免两处重复 */}
-                    <div className="scrollbar-slim -mx-1 flex gap-2 overflow-x-auto px-1 py-1 xl:hidden">
-                      {days.map((day, index) => {
-                        const active = index === safeDayIndex;
-                        return (
-                          <button
-                            key={day.day_index}
-                            type="button"
-                            aria-pressed={active}
-                            onClick={() => handleSelectDay(index)}
-                            className={cn(
-                              'flex min-w-[8.5rem] shrink-0 flex-col gap-0.5 rounded-xl border px-3 py-2 text-left transition-colors',
-                              active
-                                ? 'border-moss-600 bg-moss-50 ring-1 ring-moss-600'
-                                : 'border-ink-300 bg-white hover:border-ink-400 hover:bg-ink-100',
-                            )}
-                          >
-                            <span
+                {/* 行程面板：桌面端悬浮在地图左侧。
+                    左侧留 1.25rem 间距，顶部对齐，自身高度受视口限制并内部滚动。 */}
+                <div
+                  className={cn(
+                    'order-2 space-y-5 lg:absolute lg:bottom-5 lg:left-5 lg:top-5 lg:z-10 lg:w-[24rem] lg:space-y-0 xl:w-[26rem]',
+                  )}
+                >                  <div className="glass-panel scrollbar-slim flex flex-col overflow-hidden rounded-md lg:h-full lg:overflow-y-auto">
+                    {/* 面板头部：始终可见，承担"我在编辑哪一天"与日期切换 */}
+                    <div className="glass-bar sticky top-0 z-10 space-y-3 p-4">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="editorial-label">正在规划</p>
+                          <h2 className="mt-1 truncate font-serif text-xl leading-snug text-ink-900">
+                            {detail.summary.destination}
+                          </h2>
+                          <p className="tabular mt-1 text-[12px] text-ink-500">
+                            {formatDateRange(detail.summary.start_date, detail.summary.end_date)}
+                            <span className="mx-1 text-ink-300">·</span>
+                            {detail.summary.duration_days} 天
+                            <span className="mx-1 text-ink-300">·</span>
+                            {detail.summary.traveler_count} 人
+                          </p>
+                        </div>
+                        {detail.plan_version > 0 ? (
+                          <Badge tone="neutral">v{detail.plan_version}</Badge>
+                        ) : null}
+                      </div>
+
+                      {/* 日期切换：面板内的主要导航 */}
+                      <div className="scrollbar-slim -mx-1 flex gap-1.5 overflow-x-auto px-1">
+                        {days.map((day, index) => {
+                          const active = index === safeDayIndex;
+                          return (
+                            <button
+                              key={day.day_index}
+                              type="button"
+                              aria-pressed={active}
+                              onClick={() => handleSelectDay(index)}
                               className={cn(
-                                'text-[13px] font-semibold',
-                                active ? 'text-moss-800' : 'text-ink-800',
+                                'flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[12px] transition-colors',
+                                active
+                                  ? 'border-moss-700 bg-moss-800 text-white'
+                                  : 'border-ink-300 bg-white/70 text-ink-700 hover:bg-ink-100',
                               )}
                             >
-                              第 {index + 1} 天
-                            </span>
-                            <span className="text-[12px] text-ink-500">
-                              {formatDateLabel(day.date)}
-                            </span>
-                            <span className="text-[11px] text-ink-500">
-                              {day.summary.activity_count} 个活动 ·{' '}
-                              {formatDuration(day.summary.total_activity_minutes)}
-                            </span>
-                          </button>
-                        );
-                      })}
+                              <span className="font-medium">第 {index + 1} 天</span>
+                              <span className={cn('tabular', active ? 'text-white/75' : 'text-ink-500')}>
+                                {day.date.slice(5)}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    {/* 面板主体：时间轴 + 餐饮 + 校验。桌面端在这里独立滚动 */}
+                    <div className="space-y-5 p-4 pt-3">
+                      <div
+                        className={cn(
+                          planning && 'pointer-events-none opacity-60',
+                          !showTimeline && 'hidden lg:block',
+                        )}
+                        aria-busy={planning || undefined}
+                      >
+                        {selectedDay && selectedDay.activities.length > 0 ? (
+                          <DayTimeline
+                            day={selectedDay}
+                            selectedKey={selectedKey}
+                            onSelectActivity={handleSelectActivity}
+                            onDeleteActivity={handleDeleteActivity}
+                            onMoveActivity={handleMoveActivity}
+                            onToggleLock={handleToggleLock}
+                            busyKey={busyKey}
+                          />
+                        ) : (
+                          <EmptyState
+                            title="这一天还没有安排"
+                            description="这一天的活动已被删空。可以在上方工具栏里调整偏好后重新规划，或直接重新生成整份行程。"
+                          />
+                        )}
+                      </div>
+
+                      {/* 经验模式：当天的游客经验 */}
+                      {selectedDay ? (
+                        <DayExperiencePanel
+                          day={selectedDay}
+                          className={cn(!showExperience && 'hidden lg:block')}
+                        />
+                      ) : null}
+
+                      <MealPlanPanel
+                        day={selectedDay}
+                        currency={detail.summary.currency || 'CNY'}
+                        replaceBlockedReason={mealReplaceBlockedReason}
+                        className={cn(!showTimeline && 'hidden lg:block')}
+                      />
+
+                      <IssuesPanel
+                        issues={detail.issues}
+                        selectedDayIndex={safeDayIndex}
+                        onSelectDay={handleSelectDay}
+                      />
                     </div>
                   </div>
-
-                  <div
-                    className={cn(
-                      planning && 'pointer-events-none opacity-60',
-                      !showTimeline && 'hidden md:block',
-                    )}
-                    aria-busy={planning || undefined}
-                  >
-                    {selectedDay && selectedDay.activities.length > 0 ? (
-                      <DayTimeline
-                        day={selectedDay}
-                        selectedKey={selectedKey}
-                        onSelectActivity={handleSelectActivity}
-                        onDeleteActivity={handleDeleteActivity}
-                        onMoveActivity={handleMoveActivity}
-                        onToggleLock={handleToggleLock}
-                        busyKey={busyKey}
-                      />
-                    ) : (
-                      <EmptyState
-                        title="这一天还没有安排"
-                        description="这一天的活动已被删空。可以在上方工具栏里调整偏好后重新规划，或直接重新生成整份行程。"
-                      />
-                    )}
-                  </div>
-
-                  {/* 经验模式：当天的游客经验。手机端只在经验模式显示，
-                      平板与桌面始终显示（宽度足够，不需要切换）。 */}
-                  {selectedDay ? (
-                    <DayExperiencePanel
-                      day={selectedDay}
-                      className={cn(!showExperience && 'hidden md:block')}
-                    />
-                  ) : null}
-
-                  <MealPlanPanel
-                    day={selectedDay}
-                    currency={detail.summary.currency || 'CNY'}
-                    replaceBlockedReason={mealReplaceBlockedReason}
-                    className={cn(!showTimeline && 'hidden md:block')}
-                  />
-
-                  <IssuesPanel
-                    issues={detail.issues}
-                    selectedDayIndex={safeDayIndex}
-                    onSelectDay={handleSelectDay}
-                  />
                 </div>
               </section>
             )}
 
-            <p className="pt-1 text-[12px] leading-relaxed text-ink-500">
+            <p className="pt-1 text-[12px] leading-relaxed text-ink-500 lg:sr-only">
               {describeDataSource(detail)}
             </p>
+
+            {/*
+             * 手机端底部行程抽屉（仅地图模式）。
+             *
+             * 手机上不沿用桌面端的左侧浮层：那会遮掉大半地图，失去"地图还在"的感觉。
+             * 抽屉默认只露一条摘要（第几天 / 几个地点 / 多久），展开后才占下半屏，
+             * 地图始终在上半部分可见。点某个地点仍走 selectedKey，联动不丢。
+             */}
+            {mobileMode === 'map' && selectedDay ? (
+              <MobileTripDrawer
+                title={`第 ${safeDayIndex + 1} 天 · ${selectedDayActivities.filter((a) => a.place !== null).length} 个地点`}
+                subtitle={`${selectedDay.activities.length} 个活动 · 点条目可在地图上高亮`}
+              >
+                <ol className="space-y-1">
+                  {selectedDayActivities
+                    .filter((activity) => activity.place !== null)
+                    .map((activity, index) => (
+                      <li key={activity.key}>
+                        <button
+                          type="button"
+                          onClick={() => handleSelectActivity(activity.key)}
+                          className={cn(
+                            'flex w-full items-baseline gap-2 rounded-md px-2 py-2 text-left text-[13px] transition-colors',
+                            selectedKey === activity.key
+                              ? 'bg-moss-800 text-white'
+                              : 'text-ink-700 hover:bg-ink-100',
+                          )}
+                        >
+                          <span
+                            className={cn(
+                              'tabular w-4 shrink-0',
+                              selectedKey === activity.key ? 'text-white/70' : 'text-ink-400',
+                            )}
+                          >
+                            {index + 1}
+                          </span>
+                          <span
+                            className={cn(
+                              'tabular shrink-0',
+                              selectedKey === activity.key ? 'text-white/80' : 'text-ink-500',
+                            )}
+                          >
+                            {activity.start_time}
+                          </span>
+                          <span className="min-w-0 flex-1 truncate">{activity.title}</span>
+                        </button>
+                      </li>
+                    ))}
+                </ol>
+              </MobileTripDrawer>
+            ) : null}
           </>
         ) : null}
       </main>
@@ -746,6 +753,48 @@ export default function TripWorkspacePage() {
   );
 }
 
+/**
+ * 地图画布层。
+ *
+ * 独立成组件的原因：桌面端它要铺满整个工作区（绝对定位 + 100% 高度），
+ * 而 MapView 的 height 是像素值。这里用一层容器把"铺满"和"地图内部尺寸"
+ * 两件事分开，避免把布局意图塞进地图组件本身。
+ */
+function MapCanvasLayer({
+  activities,
+  selectedKey,
+  onSelectActivity,
+  compactNotice,
+}: {
+  activities: Activity[];
+  selectedKey: string | null;
+  onSelectActivity: (activityKey: string) => void;
+  compactNotice: boolean;
+}) {
+  return (
+    // map-fill 让画布跟着容器高度走（覆盖 MapView 的像素高度）。
+    // 窄屏下容器高度是 auto，map-canvas 仍有确定高度，地图可正常初始化。
+    <div className="map-fill lg:h-full">
+      <MapView
+        activities={activities}
+        selectedKey={selectedKey}
+        onSelectActivity={onSelectActivity}
+        className="map-fill lg:h-full"
+        height={mobileMapHeight(compactNotice)}
+        // 地图模式下提示折叠为一行：地图是主视图，完整说明交给行程模式
+        variant={compactNotice ? 'compact' : 'full'}
+      />
+    </div>
+  );
+}
+
+/**
+ * 地图高度：桌面端由容器决定（CSS 覆盖），这里只给窄屏一个明确值。
+ * 窄屏下地图是页面里的一块内容，必须有确定高度，否则 MapLibre 无法初始化。
+ */
+function mobileMapHeight(compactNotice: boolean): number {
+  return compactNotice ? 560 : 460;
+}
 /**
  * 生成数据来源脚注。
  *
