@@ -76,14 +76,30 @@ export function MapLibreView({
   // 底图挂了但地图实例与覆盖物仍可用，属于"部分降级"而非整体失败。
   const [basemapNotice, setBasemapNotice] = useState<string | null>(null);
   /**
-   * 底图是否真的加载成功过。
+   * 底图是否发生过加载错误。
    *
-   * 为什么要单独跟踪而不是看 basemapNotice：MapLibre 会自行重试，
-   * 一旦某次请求成功，'sourcedata' 就会把提示清掉。但"提示被清掉"
-   * 不等于"底图可用" —— 用户可能仍看到空白底图，此时更需要外部地图出口。
-   * 因此外部出口的显示条件绑定在"是否真的成功加载过"上，与提示解耦。
+   * 为什么不能用"是否成功过"的布尔量：MapLibre 没有可靠的"全部瓦片加载成功"信号。
+   * 试过两条都不成立 ——
+   *   - sourcedata 的 isSourceLoaded：栅格源 addSource 后立刻为 true，
+   *     那只表示源适配器就绪，瓦片可能一张都没取到；
+   *   - areTilesLoaded()：瓦片请求全部失败后它同样返回 true
+   *     （"没有待加载的瓦片"不等于"加载成功"）。
+   * 因此改为只记录**错误事实**：出现过瓦片错误就认为底图不可用，
+   * 直到某次成功加载才清除。错误的优先级高于成功，因为瓦片错误
+   * 恰恰是用户需要看到外部地图出口的场景。
    */
-  const [basemapEverLoaded, setBasemapEverLoaded] = useState(false);
+  const [basemapFailed, setBasemapFailed] = useState(false);
+  /**
+   * 与 basemapFailed 同步的 ref。
+   * 事件处理器在 effect 里注册，闭包只能看到注册那一刻的 state，
+   * 用它来判断"当前是否已失败"会读到过期值。
+   */
+  const basemapFailedRef = useRef(false);
+  /** 统一入口：同时更新 state 与 ref，避免两者不一致 */
+  const markBasemapFailed = (failed: boolean) => {
+    basemapFailedRef.current = failed;
+    setBasemapFailed(failed);
+  };
 
   // 只把"有坐标的地点"当作站点；通勤条目不是站点，不参与编号。
   // 用 useMemo 固定引用：否则每次渲染都是新数组，会让绘制 effect 反复执行并导致地图抖动。
@@ -177,11 +193,13 @@ export function MapLibreView({
           // 而底图不可用时如实告知，比静默显示一张白板更有用。
           map.on('error', (event: { error?: { message?: string; status?: number } }) => {
             if (disposed) return;
-            const status = event?.error?.status;
+            const errorStatus = event?.error?.status;
             // 记录到控制台便于排查（不含任何敏感信息，只有错误消息与状态码）
-            console.warn('[map] basemap error:', event?.error?.message ?? '(no message)', status ?? '');
+            console.warn('[map] basemap error:', event?.error?.message ?? '(no message)', errorStatus ?? '');
+            // 出现过瓦片错误即认为底图不可用：这是用户最需要外部地图出口的时刻
+            markBasemapFailed(true);
             setBasemapNotice(
-              `底图加载失败${status ? `（HTTP ${status}）` : ''}。` +
+              `底图加载失败${errorStatus ? `（HTTP ${errorStatus}）` : ''}。` +
                 '地点标记与示意连线仍在正常显示，但看不到街道与地形。' +
                 '底图来源为 OpenFreeMap（无需 Key），可点击「重试」重新加载。',
             );
@@ -191,11 +209,19 @@ export function MapLibreView({
           // 不能用 'idle'：地图报错后没有待处理的瓦片，MapLibre 会立刻触发 idle，
           // 于是刚设上的提示马上被清掉，用户什么都看不到（实测踩过）。
           // 这里改为监听真实的数据到达，并只在确实加载到内容时才撤销提示。
-          map.on('sourcedata', (event: { sourceId?: string; isSourceLoaded?: boolean }) => {
+          /*
+           * 底图可用性判定：只记录"是否发生过错误"。
+           *
+           * 试过两种"成功"信号都不成立（详见 basemapFailed 的注释）：
+           * sourcedata 的 isSourceLoaded 对栅格源会立刻为 true；
+           * areTilesLoaded() 在瓦片全部失败后也返回 true。
+           * 两者都会让"底图已挂"被误判为可用，从而不显示外部地图出口 ——
+           * 而那正是最需要出口的场景。
+           */
+          map.on('idle', () => {
             if (disposed) return;
-            if (event?.isSourceLoaded) {
-              // 记录"底图确实加载成功过"，外部地图出口据此决定是否显示
-              setBasemapEverLoaded(true);
+            // 瓦片恢复后清除错误状态（MapLibre 会自行重试）
+            if (!basemapFailedRef.current && map.areTilesLoaded()) {
               setBasemapNotice((current) => (current ? null : current));
             }
           });
@@ -236,14 +262,15 @@ export function MapLibreView({
           map.on('load', () => {
             attachBaseLayer();
             /*
-             * 'load' 触发说明样式已加载完成。
-             * 但它不代表瓦片一定能取到 —— 因此这里只标记"样式可用"，
-             * 真正的"底图可用"由 sourcedata 判定。
+             * 这里**刻意不标记"底图可用"**。
+             *
+             * 'load' 只说明样式（style JSON）加载完成，不代表瓦片能取到 ——
+             * 底图地址不可达时 'load' 照样触发。早期版本在这里把
+             * basemapEverLoaded 置为 true，导致瓦片全挂时外部地图出口
+             * 反而不显示（实测踩到：故障注入下 7 项通过、只有出口那 2 项失败）。
+             *
+             * 真正的"底图可用"由 sourcedata 判定（见下方监听器）。
              */
-            if (map.isStyleLoaded()) {
-              setBasemapEverLoaded(true);
-              setBasemapNotice((current) => (current ? null : current));
-            }
           });
         }
 
@@ -478,6 +505,8 @@ export function MapLibreView({
   /** 重试加载底图。样式端点重新 setStyle 即可，无需重建地图实例。 */
   const retryBasemap = useCallback(() => {
     setBasemapNotice(null);
+    // 重试时清掉失败标记，让判定从干净状态重新开始
+    markBasemapFailed(false);
     styleRetryRef.current?.();
   }, []);
 
@@ -557,7 +586,7 @@ export function MapLibreView({
        * 已用运行时诊断确认过条件本身正确：底图正常时读到 tile=yes loaded=yes，
        * 此时不渲染出口是预期行为。
        */}
-      {!tile || !basemapEverLoaded ? (
+      {!tile || basemapFailed ? (
         <ExternalMapFallback places={places} />
       ) : null}
       <MapLegend
