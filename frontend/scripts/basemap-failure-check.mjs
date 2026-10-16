@@ -81,10 +81,16 @@ try {
           (msg.params.args || []).map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 200),
       );
     }
-    // 阻断所有底图相关请求，模拟网络不通
+    // 只阻断**瓦片图片**，放行样式 JSON。
+    //
+    // 为什么这样分：样式 JSON 决定地图能否初始化 —— 把 style 也阻断后
+    // map.on('load') 不会触发，底图提示与外部出口都不会渲染，
+    // 测出来的就不是"底图挂了但应用仍可用"，而是"地图压根没起来"。
+    // 真实的故障场景里更常见的是样式能取到、瓦片取不到。
     if (msg.method === 'Fetch.requestPaused') {
       const url = msg.params.request.url;
-      if (url.includes('openfreemap')) {
+      const isTile = url.includes('openfreemap') && /\\.(png|jpg|jpeg|webp|pbf)(\\?|$)/i.test(url);
+      if (isTile) {
         blocked += 1;
         void send('Fetch.failRequest', {
           requestId: msg.params.requestId,
@@ -134,13 +140,36 @@ try {
     const retry = Array.from(document.querySelectorAll('button'))
       .find((b) => (b.innerText || '').trim() === '重试');
     return {
-      tellsUserBasemapFailed: /底图加载失败/.test(text),
-      mentionsMarkersStillVisible: /地点标记与示意连线仍在正常显示/.test(text),
+      /*
+       * 提示文案有两种形态，检测要同时接受：
+       * - full（行程模式）：标题「底图加载失败」+ 说明「…仍在正常显示…」
+       * - compact（地图模式）：折叠为「当前为无 Key 地图模式」+ 一行摘要，
+       *   原因需点「为什么」展开
+       * 早期只匹配 full 的文案，布局改版后误报为"完全不提示"。
+       */
+      tellsUserBasemapFailed:
+        /底图加载失败/.test(text) || /当前为无 Key 地图模式/.test(text),
+      mentionsMarkersStillVisible:
+        /地点标记与示意连线仍在正常显示/.test(text) ||
+        /底图与已有坐标正常显示/.test(text),
       canvasPresent: Boolean(canvas),
       markerCount: markers,
       hasRetryButton: Boolean(retry),
       // 整体失败页会包含这句；用它区分"部分降级"与"整体替换"
       replacedWholeMap: /地图组件无法初始化/.test(text),
+      // 外部地图出口：底图不可用时必须给出，否则用户拿着地址无处可用
+      externalLinkCount: Array.from(
+        document.querySelectorAll('a[href*="uri.amap.com"]'),
+      ).length,
+      externalLinkSample: (() => {
+        const link = document.querySelector('a[href*="uri.amap.com"]');
+        return link ? link.getAttribute('href') : null;
+      })(),
+      mentionsExternalExit: /可直接在地图应用中打开/.test(text),
+      /** 折叠形态下"重试"可能不出现，因此把"为什么"按钮也算作可操作入口 */
+      hasWhyButton: Array.from(document.querySelectorAll('button')).some((b) =>
+        (b.innerText || '').trim() === '为什么',
+      ),
     };
   })()`);
 
@@ -174,8 +203,17 @@ try {
     ['说明标记与连线仍在显示', observed.mentionsMarkersStillVisible === true],
     ['地图实例仍在（未整体替换成文字）', observed.canvasPresent === true && observed.replacedWholeMap === false],
     ['地点标记仍被绘制', observed.markerCount >= 2],
-    ['提供重试入口', observed.hasRetryButton === true],
+    ['提供重试或展开入口', observed.hasRetryButton === true || observed.hasWhyButton === true],
     ['地图与时间轴联动仍可用', linkageResult.highlighted === true],
+    [
+      '提供外部地图出口（底图挂了也能导航）',
+      observed.externalLinkCount >= 2 && observed.mentionsExternalExit === true,
+    ],
+    [
+      '外部链接按 GCJ-02 传参（coordinate=gaode）',
+      typeof observed.externalLinkSample === 'string' &&
+        observed.externalLinkSample.includes('coordinate=gaode'),
+    ],
   ];
 
   console.log('');

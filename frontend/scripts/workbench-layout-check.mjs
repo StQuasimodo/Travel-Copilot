@@ -112,6 +112,16 @@ const PROBE = `(() => {
       tabBar.getBoundingClientRect().height > 0,
   );
 
+  // 手机端底部行程抽屉（地图模式下应出现）
+  const drawer = Array.from(document.querySelectorAll('button')).find((el) =>
+    (el.textContent || '').includes('个地点'),
+  );
+  const drawerVisible = Boolean(
+    drawer &&
+      getComputedStyle(drawer).display !== 'none' &&
+      drawer.getBoundingClientRect().height > 0,
+  );
+
   // 面板内部是否可独立滚动（长行程不应把整页撑长）
   const panelScrollable = Boolean(panel) && panel.scrollHeight > panel.clientHeight + 4;
 
@@ -127,7 +137,9 @@ const PROBE = `(() => {
     panelOnLeft,
     panelOverlapsMap,
     tabBarVisible,
+    drawerVisible,
     canvasSize: canvasRect ? canvasRect.width + '×' + canvasRect.height : '无',
+    canvasWidth: canvasRect ? canvasRect.width : 0,
     workspaceSize: workspaceRect ? workspaceRect.width + '×' + workspaceRect.height : '无',
   };
 })()`;
@@ -200,6 +212,27 @@ try {
     await send('Page.navigate', { url: `${BASE}/trips/${tripId}` });
     await sleep(11000);
 
+    /*
+     * 手机端先切到"地图"模式再测量。
+     *
+     * 默认的"行程"模式下地图是**故意隐藏**的（窄屏放不下时间轴与地图，
+     * 硬塞会让两者都不可读）。在默认模式下量地图尺寸只会得到 0×0，
+     * 那是设计意图而不是缺陷 —— 早期版本就是这么误判的。
+     * 这里切到地图模式，量到的才是"手机地图模式是否真的成立"。
+     */
+    if (viewport.mobile) {
+      const switched = await evaluate(`(() => {
+        const tab = Array.from(document.querySelectorAll('[role="tab"]')).find(
+          (el) => (el.textContent || '').trim().startsWith('地图'),
+        );
+        if (!tab) return false;
+        tab.click();
+        return true;
+      })()`);
+      if (!switched) throw new Error('手机端未找到「地图」模式切换按钮');
+      await sleep(3000);
+    }
+
     const probe = await evaluate(PROBE);
     results.push({ viewport, probe });
 
@@ -242,7 +275,13 @@ try {
       checks.push([`${label} 面板底部不超出视口`, probe.panelWithinViewport === true]);
     } else {
       checks.push([`${label} 保留底部标签栏`, probe.tabBarVisible === true]);
-      checks.push([`${label} 地图与内容上下堆叠（不叠压）`, probe.mapFillsWorkspace === false]);
+      // 手机地图模式下地图应当有真实尺寸（不是 0×0）
+      checks.push([
+        `${label} 地图模式下地图已渲染（${probe.canvasSize}）`,
+        probe.canvasSize !== '无' && !probe.canvasSize.startsWith('0×'),
+      ]);
+      checks.push([`${label} 地图宽度接近视口宽度`, probe.canvasWidth >= 320]);
+      checks.push([`${label} 存在底部行程抽屉`, probe.drawerVisible === true]);
     }
   }
   checks.push(['无控制台错误', consoleErrors.length === 0]);

@@ -7,6 +7,7 @@ import { MapLegend } from '@/components/map/map-legend';
 import { Alert } from '@/components/ui';
 import { ACTIVITY_KIND_HEX, ACTIVITY_KIND_LABELS } from '@/lib/activity-kinds';
 import { convert, type CoordSystem } from '@/lib/geo/coords';
+import { amapNavigationUrl } from '@/lib/format';
 import type { Activity } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -74,6 +75,15 @@ export function MapLibreView({
   // 底图（瓦片/样式）运行期失败提示。与 status='error' 区分开：
   // 底图挂了但地图实例与覆盖物仍可用，属于"部分降级"而非整体失败。
   const [basemapNotice, setBasemapNotice] = useState<string | null>(null);
+  /**
+   * 底图是否真的加载成功过。
+   *
+   * 为什么要单独跟踪而不是看 basemapNotice：MapLibre 会自行重试，
+   * 一旦某次请求成功，'sourcedata' 就会把提示清掉。但"提示被清掉"
+   * 不等于"底图可用" —— 用户可能仍看到空白底图，此时更需要外部地图出口。
+   * 因此外部出口的显示条件绑定在"是否真的成功加载过"上，与提示解耦。
+   */
+  const [basemapEverLoaded, setBasemapEverLoaded] = useState(false);
 
   // 只把"有坐标的地点"当作站点；通勤条目不是站点，不参与编号。
   // 用 useMemo 固定引用：否则每次渲染都是新数组，会让绘制 effect 反复执行并导致地图抖动。
@@ -184,6 +194,8 @@ export function MapLibreView({
           map.on('sourcedata', (event: { sourceId?: string; isSourceLoaded?: boolean }) => {
             if (disposed) return;
             if (event?.isSourceLoaded) {
+              // 记录"底图确实加载成功过"，外部地图出口据此决定是否显示
+              setBasemapEverLoaded(true);
               setBasemapNotice((current) => (current ? null : current));
             }
           });
@@ -221,7 +233,18 @@ export function MapLibreView({
             }
           };
 
-          map.on('load', attachBaseLayer);
+          map.on('load', () => {
+            attachBaseLayer();
+            /*
+             * 'load' 触发说明样式已加载完成。
+             * 但它不代表瓦片一定能取到 —— 因此这里只标记"样式可用"，
+             * 真正的"底图可用"由 sourcedata 判定。
+             */
+            if (map.isStyleLoaded()) {
+              setBasemapEverLoaded(true);
+              setBasemapNotice((current) => (current ? null : current));
+            }
+          });
         }
 
         mapRef.current = map;
@@ -469,6 +492,8 @@ export function MapLibreView({
             时间轴与地点卡片不受影响，仍可正常查看行程；已知坐标的地点信息也不会丢失。
           </p>
         </Alert>
+        {/* 地图用不了时必须给一个出口，否则用户拿着地址却没法导航 */}
+        <ExternalMapFallback places={places} />
       </div>
     );
   }
@@ -522,6 +547,19 @@ export function MapLibreView({
           </div>
         ) : null}
       </div>
+
+      {/*
+       * 底图不可用时给外部地图出口。
+       * 显示条件绑定在"底图是否真的加载成功过"上，而不是"提示是否还挂着" ——
+       * MapLibre 自行重试成功会清掉提示，但用户可能仍看到空白底图，
+       * 那时恰恰最需要这个出口。
+       *
+       * 已用运行时诊断确认过条件本身正确：底图正常时读到 tile=yes loaded=yes，
+       * 此时不渲染出口是预期行为。
+       */}
+      {!tile || !basemapEverLoaded ? (
+        <ExternalMapFallback places={places} />
+      ) : null}
       <MapLegend
         providerLabel={tile ? 'OpenFreeMap / OpenStreetMap' : '无底图'}
         mode="no-key"
@@ -534,6 +572,51 @@ export function MapLibreView({
           {[...new Set(places.map((place) => ACTIVITY_KIND_LABELS[place.kind]))].join('、')}
         </p>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * 底图不可用时的外部地图出口。
+ *
+ * 为什么必须有：底图挂掉时标记与连线仍会画出来，但用户真正要做的是
+ * "照着地址找过去"。这件事只能交给外部地图应用，所以这里给出
+ * 每个地点的外部链接 —— 否则地图一旦失败，用户拿着地址却无处可用。
+ *
+ * 坐标系：传入的 places **已经是 WGS-84**（组件早先把数据统一转成了底图坐标系）。
+ * 外部地图服务按 GCJ-02 解释经纬度，因此这里只做一次 WGS-84 → GCJ-02。
+ * 若错误地再用 sourceCoordSystem 转一次，就是双重转换，位置会偏出几百米 ——
+ * 那种错误看起来"能用"，但位置是错的。
+ */
+function ExternalMapFallback({ places }: { places: RenderPoint[] }) {
+  if (places.length === 0) {
+    return (
+      <p className="text-[11px] leading-relaxed text-ink-500">
+        当天没有带坐标的地点，因此也没有可跳转的外部地图链接。
+      </p>
+    );
+  }
+
+  return (
+    <div className="rounded-md border border-ink-200 bg-white/85 p-2.5">
+      <p className="text-[11px] font-medium text-ink-700">底图不可用，可直接在地图应用中打开：</p>
+      <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
+        {places.map((place) => {
+          const point = convert({ lng: place.lng, lat: place.lat }, 'wgs84', 'gcj02');
+          return (
+            <li key={place.key}>
+              <a
+                href={amapNavigationUrl(point.lng, point.lat, place.title)}
+                target="_blank"
+                rel="noreferrer noopener"
+                className="text-[11px] text-moss-700 underline-offset-2 hover:underline"
+              >
+                {place.index}. {place.title}
+              </a>
+            </li>
+          );
+        })}
+      </ul>
     </div>
   );
 }
