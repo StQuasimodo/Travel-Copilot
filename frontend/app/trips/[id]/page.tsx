@@ -368,9 +368,13 @@ export default function TripWorkspacePage() {
       <main
         className={cn(
           'mx-auto w-full max-w-[1400px] space-y-5 px-4 py-5 sm:px-6 sm:py-6',
-          detail &&
-            !isEmpty &&
-            'lg:flex lg:h-[calc(100dvh-3.5rem)] lg:flex-col lg:space-y-0 lg:overflow-hidden lg:py-0',
+          /*
+           * 宽屏下不设高度也不裁剪：地图与行程面板都以视口为基准固定定位，
+           * 工作区 section 在文档流里收缩到 0 高是正常结果。
+           * 若这里保留 h-[calc(...)] 与 overflow-hidden，固定定位的浮层
+           * 反而可能被裁掉（实测过：整张地图被裁到视口外）。
+           */
+          detail && !isEmpty && 'lg:space-y-0 lg:py-0',
         )}
       >
         {loading ? (
@@ -399,9 +403,12 @@ export default function TripWorkspacePage() {
             <header
               className={cn(
                 'flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between',
-                // 地图模式下收起页头摘要：手机上它要占掉近半屏，
-                // 而"地图模式"的意义就是把视野让给地图。
-                // 模式切换器做成了 sticky，随时可切回行程模式看到这些信息。
+                /*
+                 * 宽屏下不参与文档流：地图与行程面板都以视口为基准固定定位，
+                 * 页头摘要留在流里只会把后面的内容往下推，而地图并不需要它 ——
+                 * 目的地、日期、人数都已在面板头部重复呈现。
+                 */
+                'lg:hidden',
                 mobileMode === 'map' && 'hidden md:flex',
               )}
             >
@@ -501,7 +508,8 @@ export default function TripWorkspacePage() {
               preferences={detail.preferences}
               busy={planning}
               onPlan={handlePlanRequest}
-              className={cn(mobileMode === 'map' && 'hidden md:block')}
+              // 宽屏下与页头同理：不参与文档流，避免把固定定位的地图挤出视口
+              className={cn('lg:hidden', mobileMode === 'map' && 'hidden md:block')}
             />
 
             {/* 手机端三模式切换。放在这里是因为它控制的是下方工作台区域，
@@ -512,12 +520,17 @@ export default function TripWorkspacePage() {
               experienceCount={selectedDayEvidenceCount}
             />
 
-            {/* 概览面板：在宽屏（xl）下其中的行程摘要会由左侧栏承载，
-                但预算与偏好仅在这里出现，因此保留不隐藏，只是放在主内容区上方。 */}
+            {/*
+             * 概览面板（窄屏位置）。
+             *
+             * 宽屏下它被移到左侧悬浮面板内部 —— 不能简单隐藏：
+             * 预算与偏好只在这里出现，隐藏等于让宽屏用户失去"预算是否超支"
+             * 这类与行程质量直接相关的信息（实测被 ui-check 抓到"概览"文案消失）。
+             */}
             <OverviewPanel
               detail={detail}
               onSelectDay={handleSelectDay}
-              className={cn(mobileMode === 'map' && 'hidden md:block')}
+              className={cn('lg:hidden', mobileMode === 'map' && 'hidden md:block')}
             />
 
             {isEmpty ? (
@@ -556,23 +569,24 @@ export default function TripWorkspacePage() {
               <section
                 className={cn(
                   'relative grid grid-cols-1 gap-5 lg:block lg:gap-0',
-                  // 填满 main 给的工作区高度。main 的高度是明确的像素表达式，
-                  // 因此这里的 100% 是可靠的（不像地图画布那样依赖不确定的父链）。
-                  'lg:h-full lg:min-h-0',
+                  // 宽屏下 section 只是地图与面板的定位锚点，本身不占高度
+                  'lg:h-0',
                 )}
               >
                 {/*
-                 * 地图层：桌面端铺满整个工作区。
+                 * 地图层：宽屏下相对**视口**固定，铺满 header 以下区域。
                  *
-                 * 高度用像素表达式（视口减 header）而不是 h-full：
-                 * 百分比高度要求父链每一层都有确定高度，任何一层是 auto 就会回退到
-                 * 内容高度 —— 而地图内容的高度就是画布高度，于是尺寸反复翻倍。
-                 * 实测出现过画布被撑到 10806px、标记被推到视口外却没有报错的情况。
-                 * 像素表达式不依赖父链，是这里唯一稳的做法。
+                 * 为什么用 fixed 而不是 absolute：地图前面的页头、工具栏、
+                 * 概览仍占据约 1000px 的文档流高度，把承载地图的 section
+                 * 推到视口下方；absolute 的包含块是那个 section，
+                 * 于是地图跟着跑到视口外（实测 canvas 顶部落在 1010px，
+                 * 而视口高度只有 1000），再被 main 的 overflow-hidden 裁掉 ——
+                 * 表现就是"地图不见了"，且没有任何报错。
+                 * fixed 的包含块是视口，不受前面的兄弟元素影响。
                  */}
                 <div
                   className={cn(
-                    'order-1 lg:absolute lg:inset-0 lg:z-0',
+                    'order-1 lg:fixed lg:inset-x-0 lg:top-14 lg:bottom-0 lg:z-0',
                     hideMapOnMobile && 'hidden lg:block',
                   )}
                 >
@@ -584,11 +598,11 @@ export default function TripWorkspacePage() {
                   />
                 </div>
 
-                {/* 行程面板：桌面端悬浮在地图左侧。
-                    左侧留 1.25rem 间距，顶部对齐，自身高度受视口限制并内部滚动。 */}
+                {/* 行程面板：宽屏下同样相对视口固定，悬浮在地图左侧。
+                    与地图同属 fixed 层，用 z-10 保证压在图上。 */}
                 <div
                   className={cn(
-                    'order-2 space-y-5 lg:absolute lg:bottom-5 lg:left-5 lg:top-5 lg:z-10 lg:w-[24rem] lg:space-y-0 xl:w-[26rem]',
+                    'order-2 space-y-5 lg:fixed lg:bottom-5 lg:left-5 lg:top-19 lg:z-10 lg:w-[24rem] lg:space-y-0 xl:w-[26rem]',
                   )}
                 >                  <div className="glass-panel scrollbar-slim flex flex-col overflow-hidden rounded-md lg:h-full lg:overflow-y-auto">
                     {/* 面板头部：始终可见，承担"我在编辑哪一天"与日期切换 */}
@@ -641,6 +655,15 @@ export default function TripWorkspacePage() {
 
                     {/* 面板主体：时间轴 + 餐饮 + 校验。桌面端在这里独立滚动 */}
                     <div className="space-y-5 p-4 pt-3">
+                      {/*
+                       * 概览（宽屏位置）。
+                       * 预算与偏好只在这里出现，不能因为布局改成悬浮面板就丢掉 ——
+                       * 那等于让宽屏用户看不到"预算是否超支"。默认折叠，展开才占空间。
+                       */}
+                      <div className="hidden lg:block">
+                        <OverviewPanel detail={detail} onSelectDay={handleSelectDay} />
+                      </div>
+
                       <div
                         className={cn(
                           planning && 'pointer-events-none opacity-60',

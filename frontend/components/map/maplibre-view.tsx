@@ -367,7 +367,7 @@ export function MapLibreView({
               type: 'line',
               source: 'route-verified',
               layout: { 'line-cap': 'round', 'line-join': 'round' },
-              paint: { 'line-color': '#1A72E0', 'line-width': 4, 'line-opacity': 0.85 },
+              paint: { 'line-color': '#C96F45', 'line-width': 4, 'line-opacity': 0.85 },
             });
 
             map.addSource('route-unverified', {
@@ -389,7 +389,7 @@ export function MapLibreView({
               source: 'route-unverified',
               layout: { 'line-cap': 'round' },
               paint: {
-                'line-color': '#A8A29A',
+                'line-color': '#A9A294',
                 'line-width': 3,
                 'line-opacity': 0.5,
                 'line-dasharray': [2, 2],
@@ -413,7 +413,7 @@ export function MapLibreView({
               layout: { 'line-cap': 'round' },
               // 点线 + 低透明度：与真实路线在视觉上明确区分
               paint: {
-                'line-color': '#78736C',
+                'line-color': '#7C766A',
                 'line-width': 2,
                 'line-opacity': 0.5,
                 'line-dasharray': [1, 3],
@@ -442,8 +442,8 @@ export function MapLibreView({
               'display:flex',
               'align-items:center',
               'justify-content:center',
-              'background:' + (ACTIVITY_KIND_HEX[place.kind] ?? '#1A72E0'),
-              selected ? 'outline:3px solid rgba(26,114,224,.45)' : '',
+              'background:' + (ACTIVITY_KIND_HEX[place.kind] ?? '#38463F'),
+              selected ? 'outline:3px solid rgba(56,70,63,.65)' : '',
             ].join(';');
 
             if (onSelectActivity) {
@@ -529,7 +529,11 @@ export function MapLibreView({
 
   return (
     <div className={cn('space-y-2', className)}>
-      <div className="relative overflow-hidden rounded-xl border border-ink-200">
+      {/* map-tone：降低底图饱和度并叠一层暖调，让底图退为背景、
+          标记与路线凸显出来。标记是独立的 DOM 层，不受画布 filter 影响，
+          因此不会与底图一起被淡化。容器本身已是 relative，
+          ::after 的绝对定位以它为基准。 */}
+      <div className="map-tone relative overflow-hidden rounded-xl border border-ink-200">
         {/*
           高度通过 CSS 变量传递，而不是内联 height：
           内联样式的优先级高于类规则，一旦页面要"让地图铺满容器"

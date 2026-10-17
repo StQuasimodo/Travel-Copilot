@@ -38,15 +38,23 @@ export const ACTIVITY_KIND_ICONS: Record<ActivityKind, LucideIcon> = {
   entertainment: Sparkles,
 };
 
-/** 8 位十六进制，高德地图 Marker / Polyline 需要该格式。 */
+/**
+ * 活动类型配色的十六进制形式。
+ *
+ * 必须与 app/globals.css 里的 --color-kind-* 保持一致：
+ * 这两处服务不同渲染路径 —— 地图 Marker / Polyline 与卡片色条需要
+ * 内联样式（DOM style 属性），而 Tailwind 类走 CSS 变量。
+ * 改版时只换了 CSS 令牌，这里漏改，导致地图上的标记仍是旧的海蓝与日落橙，
+ * 与界面其余部分脱节。
+ */
 export const ACTIVITY_KIND_HEX: Record<ActivityKind, string> = {
-  sightseeing: '#1A72E0',
-  meal: '#F97316',
-  transit: '#A8A29A',
-  rest: '#10B981',
-  shopping: '#8B5CF6',
-  entertainment: '#EC4899',
-  lodging: '#57534D',
+  sightseeing: '#38463F', // --color-kind-sightseeing（深墨绿）
+  meal: '#C96F45', // --color-kind-meal（陶土橙）
+  transit: '#A9A294', // --color-kind-transit（暖灰）
+  rest: '#4F8A68', // --color-kind-rest
+  shopping: '#6B6F8A', // --color-kind-shopping
+  entertainment: '#8A5A6B', // --color-kind-entertainment
+  lodging: '#5E594F', // --color-kind-lodging
 };
 
 /** Tailwind 类名，用于时间轴卡片的左侧色条与图标底色。 */

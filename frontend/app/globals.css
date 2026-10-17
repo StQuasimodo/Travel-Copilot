@@ -185,6 +185,20 @@
     }
   }
 
+  /*
+   * 底图色调适配（当前停用）。
+   *
+   * 试过给画布加 filter: saturate()/contrast()/brightness() 来降低底图饱和度。
+   * 色调效果达到了，但实测发现**标记位置会错乱**：filter 会让元素成为
+   * 包含块，而 MapLibre 的标记定位依赖 canvas 容器与 transform，
+   * 结果标记被推到视口之外（实测标记 top 落在 2000+，视口高度只有 1000），
+   * 地图上什么都看不到。
+   *
+   * 标记可见性远重于色调统一，因此撤掉。若要做底图调色，
+   * 正确做法是改地图样式的 paint 属性（setPaintProperty）或使用自建样式，
+   * 而不是在画布上加 filter —— 那会侵入第三方库的定位机制。
+   */
+
   /* 时间轴竖线 */
   .timeline-rail::before {
     content: '';
