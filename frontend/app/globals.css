@@ -167,20 +167,44 @@
   @media (min-width: 1024px) {
     .map-fill {
       position: relative;
-      height: 100%;
+      /*
+       * 用视口表达式而不是 100%：百分比要求父链每层高度确定，
+       * 任何一层回退到 auto 就会让整条链退化为内容高度，
+       * 画布只剩 MapLibre 的默认 300px（实测）。
+       * 地图容器本身是 fixed top-14 bottom-0，高度正好是视口减 header。
+       */
+      height: calc(100dvh - 3.5rem);
       min-height: 0;
       overflow: hidden;
     }
-    /* MapView 的根 div 与它内部的圆角容器都要有确定高度 */
-    .map-fill > *,
-    .map-fill > * > * {
+    /*
+     * 只让**地图框**继承满高，不能写成 `.map-fill > *`。
+     *
+     * MapView 的根节点下除了地图框，还有一个"无 Key 提示"框与之并列。
+     * 用通配符会把那个提示框也设成 height:100%（实测 944px），
+     * 于是地图被推到视口下方 1008px 处 —— 表现为"标记消失"，
+     * 实际是整块地图出界了，且没有任何报错。
+     */
+    .map-fill > .map-frame {
       height: 100%;
       min-height: 0;
     }
+    .map-fill > .map-frame > * {
+      height: 100%;
+      min-height: 0;
+    }
+    /*
+     * 画布高度直接写视口表达式，不再依赖父链百分比。
+     *
+     * 实测：只要链上有一层回退到 auto，画布就只剩 MapLibre 的默认 300px，
+     * 地图只占视口顶部一条 —— 而且不报错。
+     * 地图容器是 fixed top-14 bottom-0，所以视口减 header 就是它的可用高度。
+     * 用 position: static（而不是 absolute）让画布留在文档流里，
+     * MapLibre 的标记定位依赖容器的常规流尺寸，absolute 会让它算错。
+     */
     .map-fill .map-canvas {
-      position: absolute;
-      inset: 0;
-      height: auto;
+      position: static;
+      height: calc(100dvh - 3.5rem);
       min-height: 0;
     }
   }

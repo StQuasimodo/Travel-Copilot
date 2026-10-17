@@ -514,7 +514,9 @@ export function MapLibreView({
     // 只有"连地图实例都建不起来"（例如地图库加载失败）才走这里：
     // 此时确实没有任何可展示的地图内容，用文字说明替代是合理的。
     return (
-      <div className={cn('space-y-2', className)}>
+      // map-frame：宽屏下由 .map-fill > .map-frame 规则撑满高度。
+    // 不用通配符选择器的原因见 app/globals.css 中该规则的注释。
+    <div className={cn('map-frame space-y-2', className)}>
         <Alert tone="danger" title="地图组件无法初始化">
           <p>{errorMessage ?? '地图组件无法初始化。'}</p>
           <p className="mt-1">

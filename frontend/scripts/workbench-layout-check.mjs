@@ -85,11 +85,15 @@ const PROBE = `(() => {
   const panelRect = rect(panel);
   const workspaceRect = rect(workspace);
 
-  // 地图是否铺满工作区：两边尺寸差不超过 8px
+  /*
+   * 地图是否铺满：直接比画布高度与视口可用高度。
+   *
+   * 不能再用"画布 >= 工作区"来判断：工作区 section 现在只是定位锚点，
+   * 高度为 0，任何尺寸都能满足该条件 —— 判定会永久为真，
+   * 实测正是这个缺陷漏掉了"画布只有 300px"的问题。
+   */
   const mapFillsWorkspace =
-    Boolean(canvasRect && workspaceRect) &&
-    canvasRect.width >= workspaceRect.width - 8 &&
-    canvasRect.height >= workspaceRect.height - 8;
+    Boolean(canvasRect) && canvasRect.height >= window.innerHeight - 80;
 
   // 面板是否浮在地图左侧：左边缘贴近工作区左边，右边缘明显在地图右边之内
   const panelOnLeft =
