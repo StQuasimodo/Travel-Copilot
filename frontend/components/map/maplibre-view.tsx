@@ -1,5 +1,17 @@
 'use client';
 
+/*
+ * MapLibre 的样式表必须显式导入。
+ *
+ * 它不只管外观：`.maplibregl-marker { position: absolute }`、
+ * canvas 容器的布局、控件定位都由它提供。缺失时地图仍能渲染（画布尺寸
+ * 由内联样式驱动），但标记会退化成 static 元素被排进文档流，
+ * 于是"地图上看不到标记"——而且完全不报错。
+ * 这个缺陷一直存在，改成全屏地图后才暴露出来（实测量到标记 position: static、
+ * 被推到文档下方 1500px 处）。
+ */
+import 'maplibre-gl/dist/maplibre-gl.css';
+
 import type { Map as MapLibreMap, Marker as MapLibreMarker } from 'maplibre-gl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
@@ -433,17 +445,23 @@ export function MapLibreView({
               'width:' + (selected ? 36 : 32) + 'px',
               'height:' + (selected ? 36 : 32) + 'px',
               'border-radius:999px',
-              'border:2px solid #fff',
+              // 白色描边加粗到 3px：标记主体取设计令牌的墨绿与陶土，
+              // 而底图有大片绿色地形与蓝色水面，2px 白边不足以把标记
+              // 从底图里"抠"出来（实测截图里几乎看不见）。
+              'border:3px solid #fff',
               'color:#fff',
-              'font-size:13px',
-              'font-weight:600',
+              'font-size:14px',
+              'font-weight:700',
               'cursor:pointer',
-              'box-shadow:0 2px 6px rgba(26,25,23,.28)',
+              // 双层阴影：内圈深色描边让白色边框有对比，外圈投影让标记浮起来。
+              // 只有单层浅投影时，标记在浅色底图上会明显偏淡。
+              'box-shadow:0 0 0 1.5px rgba(38,43,36,.45), 0 3px 10px rgba(38,43,36,.4)',
               'display:flex',
               'align-items:center',
               'justify-content:center',
               'background:' + (ACTIVITY_KIND_HEX[place.kind] ?? '#38463F'),
-              selected ? 'outline:3px solid rgba(56,70,63,.65)' : '',
+              // 选中态用更宽的对照环，与未选中的细描边区分开
+              selected ? 'outline:3px solid rgba(201,111,69,.85);outline-offset:2px' : '',
             ].join(';');
 
             if (onSelectActivity) {
