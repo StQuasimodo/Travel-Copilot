@@ -71,7 +71,7 @@ const PLAN_TRIGGER_TITLES: Record<PlanTrigger, string> = {
  * Button 渲染的是 <button>，把 <Link> 塞进去会产生 button 嵌套 a 的无效结构。
  */
 const SECONDARY_LINK_CLASSES =
-  'inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-ink-300 bg-white px-3 text-[13px] font-medium text-ink-800 transition-colors hover:bg-ink-100';
+  'inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface px-3 text-[13px] font-medium text-fg transition-colors hover:bg-surface-2';
 
 function findActivity(detail: TripDetail, activityKey: string): Activity | undefined {
   for (const day of detail.itinerary.days) {
@@ -414,22 +414,22 @@ export default function TripWorkspacePage() {
             >
               <div className="min-w-0 space-y-1">
                 <div className="flex flex-wrap items-center gap-2">
-                  <h1 className="text-xl font-semibold tracking-tight text-ink-900 sm:text-2xl">
+                  <h1 className="text-xl font-semibold tracking-tight text-fg sm:text-2xl">
                     {detail.summary.destination}
                   </h1>
                   <Badge tone={detail.plan_version > 0 ? 'info' : 'muted'}>
                     {detail.plan_version > 0 ? `方案 v${detail.plan_version}` : '尚未生成方案'}
                   </Badge>
                 </div>
-                <p className="text-[13px] leading-relaxed text-ink-500">
+                <p className="text-[13px] leading-relaxed text-fg-muted">
                   {formatDateRange(detail.summary.start_date, detail.summary.end_date)}
-                  <span className="mx-1.5 text-ink-300">·</span>
+                  <span className="mx-1.5 text-fg-subtle">·</span>
                   {detail.summary.duration_days} 天
-                  <span className="mx-1.5 text-ink-300">·</span>
+                  <span className="mx-1.5 text-fg-subtle">·</span>
                   {detail.summary.traveler_count} 人
                   {detail.generated_at ? (
                     <>
-                      <span className="mx-1.5 text-ink-300">·</span>
+                      <span className="mx-1.5 text-fg-subtle">·</span>
                       生成于 {formatDateTime(detail.generated_at)}
                     </>
                   ) : null}
@@ -459,7 +459,7 @@ export default function TripWorkspacePage() {
                 title={`能力降级：${item.feature}`}
               >
                 <p>{item.reason}</p>
-                {item.hint ? <p className="text-ink-500">{item.hint}</p> : null}
+                {item.hint ? <p className="text-fg-muted">{item.hint}</p> : null}
               </Alert>
             ))}
 
@@ -610,14 +610,14 @@ export default function TripWorkspacePage() {
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="editorial-label">正在规划</p>
-                          <h2 className="mt-1 truncate font-serif text-xl leading-snug text-ink-900">
+                          <h2 className="mt-1 truncate font-serif text-xl leading-snug text-fg">
                             {detail.summary.destination}
                           </h2>
-                          <p className="tabular mt-1 text-[12px] text-ink-500">
+                          <p className="tabular mt-1 text-[12px] text-fg-muted">
                             {formatDateRange(detail.summary.start_date, detail.summary.end_date)}
-                            <span className="mx-1 text-ink-300">·</span>
+                            <span className="mx-1 text-fg-subtle">·</span>
                             {detail.summary.duration_days} 天
-                            <span className="mx-1 text-ink-300">·</span>
+                            <span className="mx-1 text-fg-subtle">·</span>
                             {detail.summary.traveler_count} 人
                           </p>
                         </div>
@@ -639,12 +639,12 @@ export default function TripWorkspacePage() {
                               className={cn(
                                 'flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border px-2.5 text-[12px] transition-colors',
                                 active
-                                  ? 'border-moss-700 bg-moss-800 text-white'
-                                  : 'border-ink-300 bg-white/70 text-ink-700 hover:bg-ink-100',
+                                  ? 'border-brand bg-brand text-brand-fg'
+                                  : 'border-line bg-surface/70 text-fg hover:bg-surface-2',
                               )}
                             >
                               <span className="font-medium">第 {index + 1} 天</span>
-                              <span className={cn('tabular', active ? 'text-white/75' : 'text-ink-500')}>
+                              <span className={cn('tabular', active ? 'text-brand-fg/75' : 'text-fg-muted')}>
                                 {day.date.slice(5)}
                               </span>
                             </button>
@@ -715,7 +715,7 @@ export default function TripWorkspacePage() {
               </section>
             )}
 
-            <p className="pt-1 text-[12px] leading-relaxed text-ink-500 lg:sr-only">
+            <p className="pt-1 text-[12px] leading-relaxed text-fg-muted lg:sr-only">
               {describeDataSource(detail)}
             </p>
 
@@ -742,14 +742,14 @@ export default function TripWorkspacePage() {
                           className={cn(
                             'flex w-full items-baseline gap-2 rounded-md px-2 py-2 text-left text-[13px] transition-colors',
                             selectedKey === activity.key
-                              ? 'bg-moss-800 text-white'
-                              : 'text-ink-700 hover:bg-ink-100',
+                              ? 'bg-brand text-brand-fg'
+                              : 'text-fg hover:bg-surface-2',
                           )}
                         >
                           <span
                             className={cn(
                               'tabular w-4 shrink-0',
-                              selectedKey === activity.key ? 'text-white/70' : 'text-ink-400',
+                              selectedKey === activity.key ? 'text-brand-fg/70' : 'text-fg-subtle',
                             )}
                           >
                             {index + 1}
@@ -757,7 +757,7 @@ export default function TripWorkspacePage() {
                           <span
                             className={cn(
                               'tabular shrink-0',
-                              selectedKey === activity.key ? 'text-white/80' : 'text-ink-500',
+                              selectedKey === activity.key ? 'text-brand-fg/80' : 'text-fg-muted',
                             )}
                           >
                             {activity.start_time}

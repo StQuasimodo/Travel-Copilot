@@ -17,13 +17,13 @@ export type BadgeTone =
   | 'muted';
 
 const TONE_CLASSES: Record<BadgeTone, string> = {
-  neutral: 'bg-ink-100 text-ink-700 border-ink-200',
-  info: 'bg-moss-50 text-moss-700 border-moss-200',
-  success: 'bg-success-50 text-success-700 border-success-500/30',
-  warning: 'bg-warning-50 text-warning-700 border-warning-500/30',
-  danger: 'bg-danger-50 text-danger-700 border-danger-500/30',
-  accent: 'bg-clay-50 text-clay-700 border-clay-200',
-  muted: 'bg-transparent text-ink-500 border-ink-200',
+  neutral: 'bg-surface-2 text-fg border-line',
+  info: 'bg-brand-soft text-brand border-brand-soft-hover',
+  success: 'bg-success-soft text-success-fg border-success-500/30',
+  warning: 'bg-warning-soft text-warning-fg border-warning-500/30',
+  danger: 'bg-danger-soft text-danger-fg border-danger-500/30',
+  accent: 'bg-accent-soft text-accent border-accent-soft',
+  muted: 'bg-transparent text-fg-muted border-line',
 };
 
 interface BadgeProps extends HTMLAttributes<HTMLSpanElement> {

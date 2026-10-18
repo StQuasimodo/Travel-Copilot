@@ -82,7 +82,7 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
           type="button"
           onClick={() => setExpanded((value) => !value)}
           aria-expanded={expanded}
-          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-ink-300 bg-white px-3 text-[12px] font-medium text-ink-700 transition-colors hover:bg-ink-100"
+          className="inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-[12px] font-medium text-fg transition-colors hover:bg-surface-2"
         >
           {expanded ? (
             <>
@@ -132,8 +132,8 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
         <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
           <Card className="space-y-3">
             <div className="flex items-center gap-2">
-              <Wallet className="size-4 text-ink-500" />
-              <h3 className="text-sm font-semibold text-ink-900">预算与预计费用</h3>
+              <Wallet className="size-4 text-fg-muted" />
+              <h3 className="text-sm font-semibold text-fg">预算与预计费用</h3>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
@@ -167,19 +167,19 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
             {usage !== null ? (
               // 进度条宽度是运行时数值，只能走内联样式
               <div className="space-y-1">
-                <div className="flex items-center justify-between text-[12px] text-ink-500">
+                <div className="flex items-center justify-between text-[12px] text-fg-muted">
                   <span>预计费用占总预算</span>
                   <span
                     className={cn(
                       'tabular font-medium',
-                      overBudget ? 'text-warning-700' : 'text-ink-700',
+                      overBudget ? 'text-warning-fg' : 'text-fg',
                     )}
                   >
                     {usage}%{overBudget ? '（已超预算）' : ''}
                   </span>
                 </div>
                 <div
-                  className="h-2 w-full overflow-hidden rounded-full bg-ink-200"
+                  className="h-2 w-full overflow-hidden rounded-full bg-surface-2"
                   role="progressbar"
                   aria-label="预计费用占总预算的比例"
                   aria-valuenow={usage}
@@ -187,7 +187,7 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
                   aria-valuemax={100}
                 >
                   <div
-                    className={cn('h-full rounded-full', overBudget ? 'bg-warning-500' : 'bg-moss-600')}
+                    className={cn('h-full rounded-full', overBudget ? 'bg-warning-500' : 'bg-brand')}
                     style={{ width: `${Math.min(usage, 100)}%` }}
                   />
                 </div>
@@ -195,12 +195,12 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
             ) : null}
 
             {estimated === null ? (
-              <p className="rounded-lg border border-warning-500/30 bg-warning-50 px-3 py-2 text-[12px] leading-relaxed text-warning-700">
+              <p className="rounded-lg border border-warning-500/30 bg-warning-soft px-3 py-2 text-[12px] leading-relaxed text-warning-fg">
                 费用信息不足，未能估算。没有任何可核实的费用字段时，我们不会用 0
                 或猜测值填充，也不会给出看似精确的总价。
               </p>
             ) : (
-              <p className="text-[12px] leading-relaxed text-ink-500">
+              <p className="text-[12px] leading-relaxed text-fg-muted">
                 预计费用只对来源明确的字段求和（高德 POI 门票、规则估算的交通与餐饮等）；
                 来源未知或缺失的费用不计入，因此实际花费可能更高。
               </p>
@@ -208,7 +208,7 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
           </Card>
 
           <Card className="space-y-3">
-            <h3 className="text-sm font-semibold text-ink-900">节奏与偏好</h3>
+            <h3 className="text-sm font-semibold text-fg">节奏与偏好</h3>
             <DescriptionList
               items={[
                 {
@@ -252,9 +252,9 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
         </div>
 
         <Card className="space-y-2">
-          <h3 className="text-sm font-semibold text-ink-900">每日安排概览</h3>
+          <h3 className="text-sm font-semibold text-fg">每日安排概览</h3>
           {itinerary.days.length === 0 ? (
-            <p className="text-[13px] leading-relaxed text-ink-500">
+            <p className="text-[13px] leading-relaxed text-fg-muted">
               还没有生成每日安排。生成行程后，这里会列出每天的活动数量、活动与通勤时长、步行距离与费用。
             </p>
           ) : (
@@ -268,26 +268,26 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
                   <>
                     <span className="min-w-0 flex-1 space-y-1">
                       <span className="flex flex-wrap items-center gap-2">
-                        <span className="text-[13px] font-semibold text-ink-900">
+                        <span className="text-[13px] font-semibold text-fg">
                           第 {index + 1} 天
                         </span>
-                        <span className="text-[12px] text-ink-500">{formatDateLabel(day.date)}</span>
+                        <span className="text-[12px] text-fg-muted">{formatDateLabel(day.date)}</span>
                         {day.theme ? <Badge tone="accent">{day.theme}</Badge> : null}
                       </span>
-                      <span className="block text-[12px] leading-relaxed text-ink-600">
+                      <span className="block text-[12px] leading-relaxed text-fg-muted">
                         {day.summary.activity_count} 个活动
-                        <span className="mx-1 text-ink-300">·</span>
+                        <span className="mx-1 text-fg-subtle">·</span>
                         活动 {formatDuration(day.summary.total_activity_minutes)}
-                        <span className="mx-1 text-ink-300">·</span>
+                        <span className="mx-1 text-fg-subtle">·</span>
                         交通 {formatDuration(day.summary.total_transit_minutes)}
-                        <span className="mx-1 text-ink-300">·</span>
+                        <span className="mx-1 text-fg-subtle">·</span>
                         步行 {formatDistance(day.summary.estimated_walking_meters)}
-                        <span className="mx-1 text-ink-300">·</span>
+                        <span className="mx-1 text-fg-subtle">·</span>
                         费用 {cost}
                       </span>
                     </span>
                     {onSelectDay ? (
-                      <ChevronRight className="size-4 shrink-0 text-ink-400" aria-hidden />
+                      <ChevronRight className="size-4 shrink-0 text-fg-subtle" aria-hidden />
                     ) : null}
                   </>
                 );
@@ -299,14 +299,14 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
                         type="button"
                         onClick={() => onSelectDay?.(index)}
                         className={cn(
-                          'flex w-full items-center gap-3 rounded-xl border border-ink-200 bg-white p-3 text-left transition-colors',
-                          'hover:border-moss-300 hover:bg-moss-50',
+                          'flex w-full items-center gap-3 rounded-xl border border-line bg-surface p-3 text-left transition-colors',
+                          'hover:border-brand hover:bg-brand-soft',
                         )}
                       >
                         {content}
                       </button>
                     ) : (
-                      <div className="flex w-full items-center gap-3 rounded-xl border border-ink-200 bg-white p-3 text-left">
+                      <div className="flex w-full items-center gap-3 rounded-xl border border-line bg-surface p-3 text-left">
                         {content}
                       </div>
                     )}
@@ -319,8 +319,8 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
 
         {itinerary.overall_advice ? (
           <Card variant="subtle" className="space-y-1">
-            <h3 className="text-sm font-semibold text-ink-900">整体建议</h3>
-            <p className="text-[13px] leading-relaxed text-ink-600">{itinerary.overall_advice}</p>
+            <h3 className="text-sm font-semibold text-fg">整体建议</h3>
+            <p className="text-[13px] leading-relaxed text-fg-muted">{itinerary.overall_advice}</p>
           </Card>
         ) : null}
       </div>

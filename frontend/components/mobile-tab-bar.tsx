@@ -21,7 +21,7 @@ export function MobileTabBar() {
   return (
     <nav
       aria-label="主导航（手机）"
-      className="fixed inset-x-0 bottom-0 z-40 border-t border-ink-200 bg-parchment/95 backdrop-blur-sm md:hidden"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-line bg-page/95 backdrop-blur-sm md:hidden"
     >
       <ul className="mx-auto flex max-w-lg items-stretch">
         {PRIMARY_NAV.map((item) => {
@@ -33,7 +33,7 @@ export function MobileTabBar() {
                 aria-current={active ? 'page' : undefined}
                 className={cn(
                   'relative flex h-14 flex-col items-center justify-center gap-1 transition-colors',
-                  active ? 'text-moss-800' : 'text-ink-500',
+                  active ? 'text-brand' : 'text-fg-muted',
                 )}
               >
                 <item.icon className="size-5" aria-hidden />
@@ -41,7 +41,7 @@ export function MobileTabBar() {
                   {MOBILE_NAV_LABELS[item.href] ?? item.label}
                 </span>
                 {active ? (
-                  <span aria-hidden className="absolute top-0 h-0.5 w-8 rounded-full bg-clay-500" />
+                  <span aria-hidden className="absolute top-0 h-0.5 w-8 rounded-full bg-accent" />
                 ) : null}
               </Link>
             </li>

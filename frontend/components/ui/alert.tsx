@@ -10,30 +10,30 @@ const TONE_STYLES: Record<
   { container: string; icon: ReactNode; title: string }
 > = {
   info: {
-    container: 'bg-moss-50 border-moss-200',
-    icon: <Info className="size-4 text-moss-600" />,
-    title: 'text-moss-800',
+    container: 'bg-brand-soft border-brand-soft-hover',
+    icon: <Info className="size-4 text-brand" />,
+    title: 'text-brand',
   },
   success: {
-    container: 'bg-success-50 border-success-500/30',
-    icon: <CheckCircle2 className="size-4 text-success-700" />,
-    title: 'text-success-700',
+    container: 'bg-success-soft border-success-500/30',
+    icon: <CheckCircle2 className="size-4 text-success-fg" />,
+    title: 'text-success-fg',
   },
   warning: {
-    container: 'bg-warning-50 border-warning-500/30',
-    icon: <AlertTriangle className="size-4 text-warning-700" />,
-    title: 'text-warning-700',
+    container: 'bg-warning-soft border-warning-500/30',
+    icon: <AlertTriangle className="size-4 text-warning-fg" />,
+    title: 'text-warning-fg',
   },
   danger: {
-    container: 'bg-danger-50 border-danger-500/30',
-    icon: <XCircle className="size-4 text-danger-700" />,
-    title: 'text-danger-700',
+    container: 'bg-danger-soft border-danger-500/30',
+    icon: <XCircle className="size-4 text-danger-fg" />,
+    title: 'text-danger-fg',
   },
   // 缺少配置属于"尚未准备就绪"而不是错误，因此用中性偏蓝的样式 + 配置图标
   config: {
-    container: 'bg-white border-moss-300 border-dashed',
-    icon: <Settings2 className="size-4 text-moss-600" />,
-    title: 'text-ink-900',
+    container: 'bg-surface border-brand border-dashed',
+    icon: <Settings2 className="size-4 text-brand" />,
+    title: 'text-fg',
   },
 };
 
@@ -54,7 +54,7 @@ export function Alert({ tone = 'info', title, children, action, className }: Ale
         <div className="min-w-0 flex-1 space-y-1">
           <p className={cn('text-sm font-semibold', style.title)}>{title}</p>
           {children ? (
-            <div className="space-y-1 text-[13px] leading-relaxed text-ink-600">{children}</div>
+            <div className="space-y-1 text-[13px] leading-relaxed text-fg-muted">{children}</div>
           ) : null}
           {action ? <div className="pt-2">{action}</div> : null}
         </div>

@@ -43,7 +43,7 @@ export function TripCard({
       : formatMoney(trip.estimated_total_cost, trip.currency);
 
   return (
-    <Card className="relative flex h-full flex-col transition-colors hover:border-moss-300">
+    <Card className="relative flex h-full flex-col transition-colors hover:border-brand">
       {/* 整卡可点：铺满卡片的链接，删除按钮用 z-10 抬到它上面，否则点击会被链接吞掉 */}
       <Link
         href={`/trips/${trip.id}`}
@@ -52,50 +52,50 @@ export function TripCard({
       />
 
       <header className="flex items-start justify-between gap-3">
-        <h3 className="min-w-0 font-serif text-xl leading-snug text-ink-900">{trip.destination}</h3>
+        <h3 className="min-w-0 font-serif text-xl leading-snug text-fg">{trip.destination}</h3>
         <Badge tone={status.tone}>{status.label}</Badge>
       </header>
 
-      <p className="tabular mt-1.5 flex items-center gap-1.5 text-[13px] text-ink-600">
-        <CalendarDays className="size-3.5 shrink-0 text-ink-400" aria-hidden />
+      <p className="tabular mt-1.5 flex items-center gap-1.5 text-[13px] text-fg-muted">
+        <CalendarDays className="size-3.5 shrink-0 text-fg-subtle" aria-hidden />
         {formatDateRange(trip.start_date, trip.end_date)}
       </p>
 
-      <dl className="mt-3.5 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-ink-200 pt-3 text-[12px] text-ink-500">
+      <dl className="mt-3.5 flex flex-wrap gap-x-5 gap-y-1.5 border-t border-line pt-3 text-[12px] text-fg-muted">
         <div className="flex gap-1.5">
           <dt>天数</dt>
-          <dd className="tabular text-ink-800">
+          <dd className="tabular text-fg">
             {trip.duration_days > 0 ? `${trip.duration_days} 天` : '未设置'}
           </dd>
         </div>
         <div className="flex gap-1.5">
           <dt>人数</dt>
-          <dd className="tabular text-ink-800">
+          <dd className="tabular text-fg">
             {trip.traveler_count > 0 ? `${trip.traveler_count} 人` : '未设置'}
           </dd>
         </div>
         <div className="flex gap-1.5">
           <dt>预算</dt>
-          <dd className="tabular text-ink-800">{budgetText}</dd>
+          <dd className="tabular text-fg">{budgetText}</dd>
         </div>
         <div className="flex gap-1.5">
           <dt>预计费用</dt>
-          <dd className={trip.estimated_total_cost === null ? 'text-ink-500' : 'tabular text-ink-800'}>
+          <dd className={trip.estimated_total_cost === null ? 'text-fg-muted' : 'tabular text-fg'}>
             {costText}
           </dd>
         </div>
         <div className="flex gap-1.5">
           <dt>方案</dt>
           {/* 版本号只有生成过才有意义：草稿阶段的 0 显示成 "v0" 会误导 */}
-          <dd className="text-ink-800">
+          <dd className="text-fg">
             {trip.current_version > 0 ? `v${trip.current_version}` : '待生成'}
           </dd>
         </div>
       </dl>
 
       {confirming ? (
-        <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger-500/30 bg-danger-50 px-3 py-2">
-          <p className="min-w-0 text-[12px] leading-relaxed text-danger-700">
+        <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger-500/30 bg-danger-soft px-3 py-2">
+          <p className="min-w-0 text-[12px] leading-relaxed text-danger-fg">
             删除「{trip.destination}」后无法恢复，确认删除？
           </p>
           <div className="flex shrink-0 gap-2">
@@ -119,7 +119,7 @@ export function TripCard({
             size="sm"
             icon={<Trash2 className="size-3.5" />}
             aria-label={`删除行程 ${trip.destination}`}
-            className="text-ink-500 hover:bg-danger-50 hover:text-danger-700"
+            className="text-fg-muted hover:bg-danger-soft hover:text-danger-fg"
             onClick={onRequestDelete}
           >
             删除

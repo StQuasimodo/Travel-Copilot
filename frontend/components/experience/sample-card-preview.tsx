@@ -47,12 +47,12 @@ export function SampleCardPreview({
         isStyleExample
       />
       <div className="flex flex-wrap items-center gap-2 px-1">
-        <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-ink-500">{caption}</p>
+        <p className="min-w-0 flex-1 text-[12px] leading-relaxed text-fg-muted">{caption}</p>
         <button
           type="button"
           onClick={() => setAsSample((value) => !value)}
           aria-pressed={asSample}
-          className="shrink-0 rounded-md border border-ink-300 bg-white px-2.5 py-1 text-[12px] font-medium text-ink-700 transition-colors hover:bg-ink-100"
+          className="shrink-0 rounded-md border border-line bg-surface px-2.5 py-1 text-[12px] font-medium text-fg transition-colors hover:bg-surface-2"
         >
           {asSample ? '关闭示例标记' : '打开示例标记'}
         </button>

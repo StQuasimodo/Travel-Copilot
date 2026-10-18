@@ -24,10 +24,10 @@ export function MapLegend({
   hasSchematicLines,
 }: MapLegendProps) {
   return (
-    <div className="space-y-1.5 rounded-xl border border-ink-200 bg-parchment px-3 py-2 text-[11px] leading-relaxed text-ink-600">
+    <div className="space-y-1.5 rounded-xl border border-line bg-page px-3 py-2 text-[11px] leading-relaxed text-fg-muted">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="font-medium text-ink-700">底图：{providerLabel}</span>
-        <span className="rounded-full border border-ink-300 bg-white px-1.5 py-0.5 text-[10px] text-ink-500">
+        <span className="font-medium text-fg">底图：{providerLabel}</span>
+        <span className="rounded-full border border-line bg-surface px-1.5 py-0.5 text-[10px] text-fg-muted">
           {mode === 'key' ? '厂商 Key 模式' : '免 Key 模式'}
         </span>
       </p>
@@ -36,7 +36,7 @@ export function MapLegend({
         <li className="flex items-center gap-2">
           <span
             aria-hidden
-            className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-ink-500 text-[9px] font-semibold text-white"
+            className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-surface-3 text-[9px] font-semibold text-brand-fg"
           >
             1
           </span>
@@ -48,14 +48,14 @@ export function MapLegend({
             <li className="flex items-center gap-2">
               <span
                 aria-hidden
-                className="inline-block h-0 w-6 shrink-0 border-t-2 border-solid border-ink-500"
+                className="inline-block h-0 w-6 shrink-0 border-t-2 border-solid border-line-strong"
               />
               实线：已核实的真实路线
             </li>
             <li className="flex items-center gap-2">
               <span
                 aria-hidden
-                className="inline-block h-0 w-6 shrink-0 border-t-2 border-dashed border-ink-400"
+                className="inline-block h-0 w-6 shrink-0 border-t-2 border-dashed border-line-strong"
               />
               虚线：路线未验证，耗时未知
             </li>
@@ -66,7 +66,7 @@ export function MapLegend({
           <li className="flex items-center gap-2">
             <span
               aria-hidden
-              className="inline-block h-0 w-6 shrink-0 border-t-2 border-dotted border-ink-400 opacity-60"
+              className="inline-block h-0 w-6 shrink-0 border-t-2 border-dotted border-line-strong opacity-60"
             />
             示意连线（非真实道路路线）
           </li>
@@ -74,7 +74,7 @@ export function MapLegend({
       </ul>
 
       {mode === 'no-key' ? (
-        <p className="text-[10px] text-ink-500">
+        <p className="text-[10px] text-fg-muted">
           免 Key 模式只负责底图渲染：地点搜索与路径规划需要地图厂商 Key，未配置时这两项功能不可用；
           地图也不会用直线距离冒充真实路线。
         </p>

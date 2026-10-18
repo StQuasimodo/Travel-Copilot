@@ -57,12 +57,12 @@ export function DayExperiencePanel({
     <Card padding="lg" className={cn('space-y-4', className)} id="day-experience">
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex items-center gap-2">
-          <BookMarked className="size-4 text-ink-400" aria-hidden />
-          <h2 className="text-base font-semibold text-ink-900">当天经验</h2>
+          <BookMarked className="size-4 text-fg-subtle" aria-hidden />
+          <h2 className="text-base font-semibold text-fg">当天经验</h2>
           <Badge tone="neutral">{day.date.slice(5)}</Badge>
         </div>
         {totalEvidence > 0 ? (
-          <span className="tabular text-[12px] text-ink-500">{totalEvidence} 条依据</span>
+          <span className="tabular text-[12px] text-fg-muted">{totalEvidence} 条依据</span>
         ) : null}
       </header>
 
@@ -73,28 +73,28 @@ export function DayExperiencePanel({
           {groups.map((group) => {
             const expanded = expandedKey === group.activityKey;
             return (
-              <li key={group.activityKey} className="rounded-md border border-ink-200 bg-ink-50/60 p-3">
+              <li key={group.activityKey} className="rounded-md border border-line bg-surface-2/60 p-3">
                 <div className="flex flex-wrap items-baseline justify-between gap-2">
-                  <p className="text-[13px] font-medium text-ink-900">{group.placeName}</p>
+                  <p className="text-[13px] font-medium text-fg">{group.placeName}</p>
                   <CredibilityBadge items={group.items} />
                 </div>
                 <ul className="mt-2 space-y-2">
                   {(expanded ? group.items : group.items.slice(0, 2)).map((item, index) => (
                     <li key={`${group.activityKey}-${index}`} className="text-[12px] leading-relaxed">
-                      <p className="text-ink-700">{item.summary}</p>
-                      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-ink-500">
+                      <p className="text-fg">{item.summary}</p>
+                      <p className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-fg-muted">
                         <span>来源：{item.source_label}</span>
                         <span>获取于 {formatDay(item.fetched_at)}</span>
                         {item.published_at ? <span>发布于 {formatDay(item.published_at)}</span> : null}
                         {item.is_sample_data ? (
-                          <span className="font-medium text-clay-700">示例数据</span>
+                          <span className="font-medium text-accent">示例数据</span>
                         ) : null}
                         {item.url ? (
                           <a
                             href={item.url}
                             target="_blank"
                             rel="noreferrer noopener"
-                            className="inline-flex items-center gap-1 text-moss-700 hover:text-moss-900"
+                            className="inline-flex items-center gap-1 text-brand hover:text-brand"
                           >
                             原始链接
                             <ExternalLink className="size-3" aria-hidden />
@@ -111,7 +111,7 @@ export function DayExperiencePanel({
                     type="button"
                     onClick={() => setExpandedKey(expanded ? null : group.activityKey)}
                     aria-expanded={expanded}
-                    className="mt-2 text-[11px] font-medium text-moss-700 hover:text-moss-900"
+                    className="mt-2 text-[11px] font-medium text-brand hover:text-brand"
                   >
                     {expanded ? '收起' : `展开其余 ${group.items.length - 2} 条`}
                   </button>
@@ -134,10 +134,10 @@ export function DayExperiencePanel({
 function EmptyExperience({ placeCount }: { placeCount: number }) {
   return (
     <div className="space-y-3">
-      <div className="flex items-start gap-2 rounded-md border border-dashed border-ink-300 p-3">
-        <CircleSlash className="mt-0.5 size-4 shrink-0 text-ink-400" aria-hidden />
-        <div className="space-y-1 text-[12px] leading-relaxed text-ink-600">
-          <p className="font-medium text-ink-900">这一天还没有可用的游客经验</p>
+      <div className="flex items-start gap-2 rounded-md border border-dashed border-line p-3">
+        <CircleSlash className="mt-0.5 size-4 shrink-0 text-fg-subtle" aria-hidden />
+        <div className="space-y-1 text-[12px] leading-relaxed text-fg-muted">
+          <p className="font-medium text-fg">这一天还没有可用的游客经验</p>
           <p>
             后端目前没有接入经验数据源，因此行程里的{placeCount > 0 ? `${placeCount} 个` : ''}
             地点都无法附带来自游客分享的依据。
@@ -152,7 +152,7 @@ function EmptyExperience({ placeCount }: { placeCount: number }) {
       <div className="flex flex-wrap gap-2">
         <Link
           href="/experiences"
-          className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-ink-300 bg-white px-3 text-[12px] font-medium text-ink-800 transition-colors hover:bg-ink-100"
+          className="inline-flex min-h-9 items-center gap-1.5 rounded-md border border-line bg-surface px-3 text-[12px] font-medium text-fg transition-colors hover:bg-surface-2"
         >
           <BookMarked className="size-3.5" aria-hidden />
           去经验库看数据源状态

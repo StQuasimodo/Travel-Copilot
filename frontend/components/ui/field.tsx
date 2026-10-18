@@ -3,14 +3,14 @@ import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTML
 import { cn } from '@/lib/utils';
 
 const CONTROL_BASE =
-  'w-full rounded-xl border bg-white px-3 text-sm text-ink-900 transition-colors placeholder:text-ink-400 disabled:bg-ink-100 disabled:text-ink-500';
+  'w-full rounded-xl border bg-surface px-3 text-sm text-fg transition-colors placeholder:text-fg-subtle disabled:bg-surface-2 disabled:text-fg-muted';
 
 function controlClasses(invalid?: boolean) {
   return cn(
     CONTROL_BASE,
     invalid
       ? 'border-danger-500 focus:border-danger-700'
-      : 'border-ink-300 hover:border-ink-400 focus:border-moss-600',
+      : 'border-line hover:border-line-strong focus:border-brand',
   );
 }
 
@@ -28,15 +28,15 @@ interface FieldProps {
 export function Field({ label, htmlFor, hint, error, required, children, className }: FieldProps) {
   return (
     <div className={cn('space-y-1.5', className)}>
-      <label htmlFor={htmlFor} className="block text-[13px] font-medium text-ink-700">
+      <label htmlFor={htmlFor} className="block text-[13px] font-medium text-fg">
         {label}
         {required ? <span className="ml-0.5 text-danger-500">*</span> : null}
       </label>
       {children}
       {error ? (
-        <p className="text-[12px] text-danger-700">{error}</p>
+        <p className="text-[12px] text-danger-fg">{error}</p>
       ) : hint ? (
-        <p className="text-[12px] leading-relaxed text-ink-500">{hint}</p>
+        <p className="text-[12px] leading-relaxed text-fg-muted">{hint}</p>
       ) : null}
     </div>
   );
@@ -91,12 +91,12 @@ export function OptionCard({ selected, title, description, icon, onClick, disabl
         'flex w-full items-start gap-3 rounded-xl border p-3 text-left transition-colors',
         'disabled:cursor-not-allowed disabled:opacity-60',
         selected
-          ? 'border-moss-600 bg-moss-50 ring-1 ring-moss-600'
-          : 'border-ink-300 bg-white hover:border-ink-400 hover:bg-ink-100',
+          ? 'border-brand bg-brand-soft ring-1 ring-brand'
+          : 'border-line bg-surface hover:border-line-strong hover:bg-surface-2',
       )}
     >
       {icon ? (
-        <span className={cn('mt-0.5 shrink-0', selected ? 'text-moss-700' : 'text-ink-500')}>
+        <span className={cn('mt-0.5 shrink-0', selected ? 'text-brand' : 'text-fg-muted')}>
           {icon}
         </span>
       ) : null}
@@ -104,13 +104,13 @@ export function OptionCard({ selected, title, description, icon, onClick, disabl
         <span
           className={cn(
             'block text-sm font-medium',
-            selected ? 'text-moss-800' : 'text-ink-800',
+            selected ? 'text-brand' : 'text-fg',
           )}
         >
           {title}
         </span>
         {description ? (
-          <span className="mt-0.5 block text-[12px] leading-relaxed text-ink-500">
+          <span className="mt-0.5 block text-[12px] leading-relaxed text-fg-muted">
             {description}
           </span>
         ) : null}
@@ -141,8 +141,8 @@ export function ToggleChip({
         'rounded-full border px-3 py-1.5 text-[13px] font-medium transition-colors',
         'disabled:cursor-not-allowed disabled:opacity-60',
         selected
-          ? 'border-moss-600 bg-moss-600 text-white'
-          : 'border-ink-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-ink-100',
+          ? 'border-brand bg-brand text-brand-fg'
+          : 'border-line bg-surface text-fg hover:border-line-strong hover:bg-surface-2',
       )}
     >
       {label}
@@ -175,7 +175,7 @@ export function Slider({
       step={step}
       value={value}
       onChange={(event) => onChange(Number(event.target.value))}
-      className="h-2 w-full cursor-pointer appearance-none rounded-full bg-ink-200 accent-moss-600"
+      className="h-2 w-full cursor-pointer appearance-none rounded-full bg-surface-2 accent-moss-600"
     />
   );
 }

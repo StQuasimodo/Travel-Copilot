@@ -86,7 +86,7 @@ export function IssuesPanel({ issues, selectedDayIndex = null, onSelectDay }: Is
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={group.tone}>{SEVERITY_LABELS[group.severity]}</Badge>
                 <Badge tone="muted">{grouped.length} 条</Badge>
-                <span className="text-[12px] text-ink-500">{group.meaning}</span>
+                <span className="text-[12px] text-fg-muted">{group.meaning}</span>
               </div>
 
               <ul className="space-y-2">
@@ -98,10 +98,10 @@ export function IssuesPanel({ issues, selectedDayIndex = null, onSelectDay }: Is
                   return (
                     <li
                       key={`${group.severity}-${issue.code}-${index}`}
-                      className="space-y-2 rounded-xl border border-ink-200 bg-white p-3"
+                      className="space-y-2 rounded-xl border border-line bg-surface p-3"
                     >
                       <div className="flex flex-wrap items-start justify-between gap-2">
-                        <p className="min-w-0 flex-1 text-sm leading-relaxed text-ink-800">
+                        <p className="min-w-0 flex-1 text-sm leading-relaxed text-fg">
                           {issue.message}
                         </p>
                         <div className="flex shrink-0 flex-wrap items-center gap-1.5">
@@ -113,7 +113,7 @@ export function IssuesPanel({ issues, selectedDayIndex = null, onSelectDay }: Is
                       </div>
 
                       {issue.suggestion ? (
-                        <p className="text-[12px] leading-relaxed text-ink-600">
+                        <p className="text-[12px] leading-relaxed text-fg-muted">
                           建议：{issue.suggestion}
                         </p>
                       ) : null}
@@ -125,10 +125,10 @@ export function IssuesPanel({ issues, selectedDayIndex = null, onSelectDay }: Is
                             return (
                               <li
                                 key={key}
-                                className="inline-flex items-center gap-1 rounded-full border border-ink-200 bg-ink-100 px-2 py-0.5 text-[11px]"
+                                className="inline-flex items-center gap-1 rounded-full border border-line bg-surface-2 px-2 py-0.5 text-[11px]"
                               >
-                                <span className="text-ink-500">{entry.label}</span>
-                                <span className="tabular font-medium text-ink-700">
+                                <span className="text-fg-muted">{entry.label}</span>
+                                <span className="tabular font-medium text-fg">
                                   {entry.text}
                                 </span>
                               </li>

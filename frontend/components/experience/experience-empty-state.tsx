@@ -18,15 +18,15 @@ interface ExperienceEmptyStateProps {
 }
 
 const PRIMARY_LINK =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-moss-800 px-4 text-[13px] font-medium text-white transition-colors hover:bg-moss-900';
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-brand px-4 text-[13px] font-medium text-brand-fg transition-colors hover:bg-brand';
 const SECONDARY_LINK =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-ink-300 bg-white px-4 text-[13px] font-medium text-ink-800 transition-colors hover:bg-ink-100';
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-line bg-surface px-4 text-[13px] font-medium text-fg transition-colors hover:bg-surface-2';
 
 export function ExperienceEmptyState({ plannedTripCount, className }: ExperienceEmptyStateProps) {
   return (
     <div
       className={cn(
-        'relative overflow-hidden rounded-md border border-dashed border-ink-300 bg-white px-6 py-12 sm:px-10 sm:py-14',
+        'relative overflow-hidden rounded-md border border-dashed border-line bg-surface px-6 py-12 sm:px-10 sm:py-14',
         className,
       )}
     >
@@ -35,23 +35,23 @@ export function ExperienceEmptyState({ plannedTripCount, className }: Experience
           但元素几何上越界仍会被布局检查判为横向溢出。 */}
       <div
         aria-hidden
-        className="pointer-events-none absolute -right-6 -top-6 hidden size-48 rounded-full border border-ink-200 sm:block"
+        className="pointer-events-none absolute -right-6 -top-6 hidden size-48 rounded-full border border-line sm:block"
       >
-        <span className="absolute inset-6 rounded-full border border-ink-200" />
-        <span className="absolute inset-12 rounded-full border border-ink-200" />
-        <span className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-clay-400" />
+        <span className="absolute inset-6 rounded-full border border-line" />
+        <span className="absolute inset-12 rounded-full border border-line" />
+        <span className="absolute left-1/2 top-1/2 size-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-accent" />
       </div>
 
       <div className="relative max-w-2xl">
-        <span className="flex size-10 items-center justify-center rounded-md border border-ink-200 bg-parchment text-ink-500">
+        <span className="flex size-10 items-center justify-center rounded-md border border-line bg-page text-fg-muted">
           <BookMarked className="size-5" aria-hidden />
         </span>
 
-        <h2 className="mt-5 font-serif text-2xl leading-snug text-ink-900 sm:text-[28px]">
+        <h2 className="mt-5 font-serif text-2xl leading-snug text-fg sm:text-[28px]">
           经验库是空的，而且不是加载失败
         </h2>
 
-        <p className="mt-3 text-[14px] leading-relaxed text-ink-600">
+        <p className="mt-3 text-[14px] leading-relaxed text-fg-muted">
           {plannedTripCount > 0 ? (
             <>
               你已经生成过 {plannedTripCount} 份行程，但它们携带的经验证据全部为空数组 ——
@@ -65,7 +65,7 @@ export function ExperienceEmptyState({ plannedTripCount, className }: Experience
           )}
         </p>
 
-        <ul className="mt-6 grid gap-x-8 gap-y-3 border-t border-ink-200 pt-5 sm:grid-cols-3">
+        <ul className="mt-6 grid gap-x-8 gap-y-3 border-t border-line pt-5 sm:grid-cols-3">
           <EntryHint icon={Compass} title="先去规划一份行程">
             地图数据、路线耗时、排程校验都是真实的，可以先拿到一份可执行行程。
           </EntryHint>
@@ -107,11 +107,11 @@ function EntryHint({
 }) {
   return (
     <li className="min-w-0">
-      <p className="flex items-center gap-1.5 text-[13px] font-semibold text-ink-900">
-        <Icon className="size-3.5 text-ink-400" aria-hidden />
+      <p className="flex items-center gap-1.5 text-[13px] font-semibold text-fg">
+        <Icon className="size-3.5 text-fg-subtle" aria-hidden />
         {title}
       </p>
-      <p className="mt-1 text-[12px] leading-relaxed text-ink-500">{children}</p>
+      <p className="mt-1 text-[12px] leading-relaxed text-fg-muted">{children}</p>
     </li>
   );
 }

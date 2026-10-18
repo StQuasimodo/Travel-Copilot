@@ -1,104 +1,206 @@
 @import 'tailwindcss';
 
 /*
- * 设计 token —— 「高级旅行杂志 × AI 工作台」。
+ * 设计令牌 —— V2「清透科技感 × 高级旅行体验 × 精致玻璃质感」。
  *
- * 所有颜色、圆角、阴影、字体只从这里取，组件里不写魔法值（见 AGENTS.md §4）。
+ * 结构分三层：
+ *   1. 语义变量（:root / [data-theme="dark"]）—— 浅色与深色各一套，
+ *      组件只引用语义名，不关心当前是哪套主题；
+ *   2. @theme inline —— 把语义变量映射成 Tailwind 工具类（bg-surface 等）；
+ *   3. 组件层 —— 只用工具类，不写颜色魔法值。
  *
- * 视觉意图：
- * - 底色用暖米（parchment），像纸张而不是屏幕，承载杂志式的阅读感。
- * - 主色用深墨绿（moss），沉稳、有印刷品的重量感，用于主要操作与标题。
- * - 强调色用陶土橙（clay），只用在真正需要被注意的地方（当前选中、关键差额）。
- * - 中性色用暖灰（ink），避免界面发冷。
- * 高级感来自排版、留白与克制，而不是阴影和渐变。
+ * 为什么这样分层：深色模式若靠「逐组件加 dark: 变体」，900 多处颜色会变成
+ * 1800 多处，且必然遗漏。把明暗差异收敛到令牌，组件代码一行都不用改。
  */
-@theme {
-  /* ── 主品牌色：深墨绿 ───────────────────────────────── */
-  --color-moss-50: #f2f5f3;
-  --color-moss-100: #e3e9e5;
-  --color-moss-200: #c8d3cc;
-  --color-moss-300: #a3b3aa;
-  --color-moss-400: #7a8d83;
-  --color-moss-500: #5b6f65;
-  --color-moss-600: #47584f;
-  --color-moss-700: #38463f;
-  --color-moss-800: #2b3831;
-  --color-moss-900: #1f2a24;
 
-  /* ── 强调色：陶土橙 ─────────────────────────────────── */
-  --color-clay-50: #fdf5f0;
-  --color-clay-100: #fae8dd;
-  --color-clay-200: #f4cfb8;
-  --color-clay-300: #eaae8c;
-  --color-clay-400: #dd8b62;
-  --color-clay-500: #c96f45;
-  --color-clay-600: #ac5733;
-  --color-clay-700: #8a4429;
-  --color-clay-800: #6d3621;
-  --color-clay-900: #572b1b;
+/* ── 浅色主题（默认）────────────────────────────────────── */
+:root {
+  color-scheme: light;
 
-  /* ── 柔和辅助色：橄榄绿 ─────────────────────────────── */
-  --color-olive-50: #f5f6f1;
-  --color-olive-100: #e9ebdf;
-  --color-olive-200: #d5d8c4;
-  --color-olive-300: #b8bd9f;
-  --color-olive-400: #9aa07d;
-  --color-olive-500: #7c8266;
-  --color-olive-600: #62684f;
-  --color-olive-700: #4c513e;
-  --color-olive-800: #3d4132;
-  --color-olive-900: #2f3226;
+  /* 页面与表面：层次靠 surface 梯度 + 边框，而不是重阴影 */
+  --page: #f5f8fc;
+  --surface: #ffffff;
+  --surface-2: #eef3f9;
+  --surface-3: #e2eaf4;
+  --surface-inverse: #0f172a;
 
-  /* ── 中性色：暖灰（纸张与文字）──────────────────────── */
-  --color-ink-50: #faf8f4;
-  --color-ink-100: #f2efe8;
-  --color-ink-200: #e5e1d7;
-  --color-ink-300: #d0cabd;
-  --color-ink-400: #a9a294;
-  --color-ink-500: #7c766a;
-  --color-ink-600: #5e594f;
-  --color-ink-700: #46423a;
-  --color-ink-800: #2f2c27;
-  --color-ink-900: #262b24;
+  /* 文字 */
+  --fg: #0f172a;
+  --fg-muted: #64748b;
+  --fg-subtle: #94a3b8;
+  --fg-inverse: #ffffff;
 
-  /* ── 纸张底色 ───────────────────────────────────────── */
-  --color-parchment: #f5f1e8;
-  --color-parchment-dark: #ece6d9;
+  /* 边框与分隔 */
+  --line: #dce5f0;
+  --line-strong: #c3d2e4;
 
-  /* ── 语义色 ─────────────────────────────────────────── */
-  --color-success-50: #eff6f1;
-  --color-success-500: #4f8a68;
-  --color-success-700: #35604a;
-  --color-warning-50: #fdf6e9;
-  --color-warning-500: #c08b3a;
-  --color-warning-700: #8a6122;
-  --color-danger-50: #fbeeea;
-  --color-danger-500: #b5533c;
-  --color-danger-700: #8a3b28;
+  /* 主品牌蓝：用于主要操作、选中态、链接 */
+  --brand: #2563eb;
+  --brand-hover: #1d4ed8;
+  --brand-strong: #1e40af;
+  --brand-soft: #dbeafe;
+  --brand-soft-hover: #bfdbfe;
+  --brand-fg: #ffffff;
 
-  /* ── 活动类型配色：时间轴与地图共用，保证两处一致 ───── */
-  --color-kind-sightseeing: #38463f;
-  --color-kind-meal: #c96f45;
-  --color-kind-transit: #a9a294;
-  --color-kind-rest: #4f8a68;
-  --color-kind-shopping: #6b6f8a;
-  --color-kind-entertainment: #8a5a6b;
-  --color-kind-lodging: #5e594f;
+  /* 辅助青绿：用于"已验证""经验""次要强调" */
+  --accent: #18b6a4;
+  --accent-hover: #0e9488;
+  --accent-soft: #d5f5f1;
+  --accent-fg: #ffffff;
 
-  /* ── 形状与层次 ─────────────────────────────────────── */
-  /* 杂志感来自克制的圆角：不要一切都做成圆润的卡片 */
-  --radius-card: 0.5rem;
+  /* 语义状态 */
+  --success: #10b981;
+  --success-soft: #d1fae5;
+  --success-fg: #047857;
+  --warning: #f59e0b;
+  --warning-soft: #fef3c7;
+  --warning-fg: #b45309;
+  --danger: #ef4444;
+  --danger-soft: #fee2e2;
+  --danger-fg: #b91c1c;
+
+  /* 玻璃与阴影 */
+  --glass-bg: 255 255 255;
+  --glass-alpha: 0.82;
+  --glass-solid-alpha: 0.96;
+  --glass-shadow: 0 8px 32px -12px rgb(15 23 42 / 0.18);
+  --glass-shadow-lg: 0 16px 48px -16px rgb(15 23 42 / 0.22);
+
+  /* 活动类型配色（时间轴与地图共用，保证两处一致） */
+  --kind-sightseeing: #2563eb;
+  --kind-meal: #18b6a4;
+  --kind-transit: #94a3b8;
+  --kind-rest: #8b5cf6;
+  --kind-shopping: #f59e0b;
+  --kind-entertainment: #ec4899;
+  --kind-lodging: #64748b;
+
+  /* 动效（统一时长与缓动，避免每个组件各写一套） */
+  --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-in-out-soft: cubic-bezier(0.4, 0, 0.2, 1);
+  --dur-fast: 140ms;
+  --dur-base: 220ms;
+  --dur-slow: 320ms;
+  --dur-panel: 380ms;
+}
+
+/* ── 深色主题 ──────────────────────────────────────────── */
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  --page: #0b1120;
+  --surface: #111827;
+  --surface-2: #151f30;
+  --surface-3: #1d2a3d;
+  --surface-inverse: #f1f5f9;
+
+  --fg: #f1f5f9;
+  --fg-muted: #94a3b8;
+  --fg-subtle: #64748b;
+  --fg-inverse: #0b1120;
+
+  --line: #263449;
+  --line-strong: #334155;
+
+  /* 深色下品牌蓝提亮，否则在深底上对比不足 */
+  --brand: #7aa7ff;
+  --brand-hover: #9cbdff;
+  --brand-strong: #abc9ff;
+  --brand-soft: #1d3358;
+  --brand-soft-hover: #25436e;
+  --brand-fg: #0b1120;
+
+  --accent: #42d9c3;
+  --accent-hover: #6ce4d3;
+  --accent-soft: #12362f;
+  --accent-fg: #0b1120;
+
+  --success: #34d399;
+  --success-soft: #0d3227;
+  --success-fg: #6ee7b7;
+  --warning: #fbbf24;
+  --warning-soft: #3a2a08;
+  --warning-fg: #fcd34d;
+  --danger: #f87171;
+  --danger-soft: #3b1518;
+  --danger-fg: #fca5a5;
+
+  --glass-bg: 17 24 39;
+  --glass-alpha: 0.72;
+  --glass-solid-alpha: 0.92;
+  --glass-shadow: 0 8px 32px -10px rgb(0 0 0 / 0.55);
+  --glass-shadow-lg: 0 20px 56px -16px rgb(0 0 0 / 0.65);
+
+  --kind-sightseeing: #7aa7ff;
+  --kind-meal: #42d9c3;
+  --kind-transit: #64748b;
+  --kind-rest: #a78bfa;
+  --kind-shopping: #fbbf24;
+  --kind-entertainment: #f472b6;
+  --kind-lodging: #94a3b8;
+}
+
+/*
+ * @theme inline：让 Tailwind 生成的工具类直接引用上面的变量，
+ * 而不是在构建时把颜色值拷贝进来。这样切换 data-theme 时工具类会自动跟随。
+ */
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-surface-inverse: var(--surface-inverse);
+
+  --color-fg: var(--fg);
+  --color-fg-muted: var(--fg-muted);
+  --color-fg-subtle: var(--fg-subtle);
+  --color-fg-inverse: var(--fg-inverse);
+
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-brand-strong: var(--brand-strong);
+  --color-brand-soft: var(--brand-soft);
+  --color-brand-soft-hover: var(--brand-soft-hover);
+  --color-brand-fg: var(--brand-fg);
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-fg: var(--accent-fg);
+
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-success-fg: var(--success-fg);
+  --color-warning: var(--warning);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-fg: var(--warning-fg);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-fg: var(--danger-fg);
+
+  --color-kind-sightseeing: var(--kind-sightseeing);
+  --color-kind-meal: var(--kind-meal);
+  --color-kind-transit: var(--kind-transit);
+  --color-kind-rest: var(--kind-rest);
+  --color-kind-shopping: var(--kind-shopping);
+  --color-kind-entertainment: var(--kind-entertainment);
+  --color-kind-lodging: var(--kind-lodging);
+
+  --radius-card: 0.75rem;
+  --radius-panel: 1rem;
   --radius-pill: 999px;
 
-  /* ── 字体 ───────────────────────────────────────────── */
-  /* 中文正文用系统无衬线；目的地大标题可搭配衬线，体现刊物气质。
-     全部使用系统字体栈，避免外部字体加载失败导致页面异常。 */
   --font-sans:
     ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
     'Microsoft YaHei', 'Helvetica Neue', Arial, sans-serif;
   --font-serif:
     ui-serif, Georgia, 'Songti SC', 'Source Han Serif SC', 'Noto Serif CJK SC', 'SimSun',
     'Times New Roman', serif;
+
+  --ease-soft: var(--ease-out-soft);
 }
 
 @layer base {
@@ -107,28 +209,30 @@
   }
 
   body {
-    background-color: var(--color-parchment);
-    color: var(--color-ink-900);
+    background-color: var(--page);
+    color: var(--fg);
     font-family: var(--font-sans);
-    /* 桌面端优先，同时保证手机浏览器不出现横向滚动 */
     overflow-x: hidden;
-    /* 中文正文行距略松，接近刊物的阅读节奏 */
-    line-height: 1.7;
+    /* 浅色→深色切换时颜色平滑过渡 */
+    transition:
+      background-color var(--dur-base) var(--ease-in-out-soft),
+      color var(--dur-base) var(--ease-in-out-soft);
   }
 
-  /* 键盘可达性：所有可聚焦元素保留清晰焦点环 */
+  /* 主题切换瞬间禁用过渡，避免"每处颜色各走一遍动画"的拖影 */
+  html.theme-switching *,
+  html.theme-switching *::before,
+  html.theme-switching *::after {
+    transition: none !important;
+  }
+
   :focus-visible {
-    outline: 2px solid var(--color-moss-700);
+    outline: 2px solid var(--brand);
     outline-offset: 2px;
-    border-radius: 0.25rem;
+    border-radius: 0.375rem;
   }
 
-  /* 数字对齐，时间轴与预算表更整齐 */
-  .tabular {
-    font-variant-numeric: tabular-nums;
-  }
-
-  /* 尊重系统的减少动效偏好（AGENTS.md 与可访问性要求） */
+  /* 尊重减少动效偏好 */
   @media (prefers-reduced-motion: reduce) {
     *,
     *::before,
@@ -142,185 +246,231 @@
 }
 
 @layer utilities {
-  /* 地图容器必须有明确高度，否则 MapLibre / 高德 JS API 无法初始化。
-     高度来自组件传入的 CSS 变量 --map-height（不是内联 height，
-     这样 .map-fill 才能覆盖它）。 */
+  /* ── 地图容器 ─────────────────────────────────────── */
+  /*
+   * 注意：地图相关规则**不能**放在 @layer 里（见文件末尾同组规则的说明）。
+   * 这里只保留与 MapLibre 无关的默认尺寸。
+   */
   .map-canvas {
     width: 100%;
     height: var(--map-height, 420px);
     min-height: 320px;
   }
 
+  .map-fill {
+    position: relative;
+    min-height: 0;
+  }
+
+  /* ── 毛玻璃 ───────────────────────────────────────── */
   /*
-   * 让地图填满父容器（仅宽屏使用）。
+   * 玻璃面板：半透明 + 背景模糊 + 低对比边框 + 柔和阴影。
+   * 不透明度与底色由 CSS 变量控制，深色模式自动给出更暗的底。
    *
-   * 这里的每一层都**不用百分比高度**，原因是实测踩到两类失效：
-   *   1) 百分比要求父链每层高度确定，任何一层是 auto 就回退到内容高度；
-   *      而地图内容的高度就是画布高度 —— 形成反馈，尺寸会放大到
-   *      8000–10000px，标记被推到视口外，且**没有任何报错**。
-   *   2) 把画布改成绝对定位会让它脱离文档流，中间那层 overflow-hidden
-   *      随即塌成 2px，画布也跟着变 0 高，地图完全不显示。
-   *
-   * 因此改为：每一层都从绝对定位的容器取确定高度，
-   * 画布自己也绝对定位铺满最内层容器（该容器有显式高度，不会塌）。
-   */
-  @media (min-width: 1024px) {
-    .map-fill {
-      position: relative;
-      /*
-       * 用视口表达式而不是 100%：百分比要求父链每层高度确定，
-       * 任何一层回退到 auto 就会让整条链退化为内容高度，
-       * 画布只剩 MapLibre 的默认 300px（实测）。
-       * 地图容器本身是 fixed top-14 bottom-0，高度正好是视口减 header。
-       */
-      height: calc(100dvh - 3.5rem);
-      min-height: 0;
-      overflow: hidden;
-    }
-    /*
-     * 只让**地图框**继承满高，不能写成 `.map-fill > *`。
-     *
-     * MapView 的根节点下除了地图框，还有一个"无 Key 提示"框与之并列。
-     * 用通配符会把那个提示框也设成 height:100%（实测 944px），
-     * 于是地图被推到视口下方 1008px 处 —— 表现为"标记消失"，
-     * 实际是整块地图出界了，且没有任何报错。
-     */
-    .map-fill > .map-frame {
-      height: 100%;
-      min-height: 0;
-    }
-    .map-fill > .map-frame > * {
-      height: 100%;
-      min-height: 0;
-    }
-    /*
-     * 画布高度直接写视口表达式，不再依赖父链百分比。
-     *
-     * 实测：只要链上有一层回退到 auto，画布就只剩 MapLibre 的默认 300px，
-     * 地图只占视口顶部一条 —— 而且不报错。
-     * 地图容器是 fixed top-14 bottom-0，所以视口减 header 就是它的可用高度。
-     * 用 position: static（而不是 absolute）让画布留在文档流里，
-     * MapLibre 的标记定位依赖容器的常规流尺寸，absolute 会让它算错。
-     */
-    .map-fill .map-canvas {
-      position: static;
-      height: calc(100dvh - 3.5rem);
-      min-height: 0;
-    }
-  }
-
-  /*
-   * 底图色调适配（当前停用）。
-   *
-   * 试过给画布加 filter: saturate()/contrast()/brightness() 来降低底图饱和度。
-   * 色调效果达到了，但实测发现**标记位置会错乱**：filter 会让元素成为
-   * 包含块，而 MapLibre 的标记定位依赖 canvas 容器与 transform，
-   * 结果标记被推到视口之外（实测标记 top 落在 2000+，视口高度只有 1000），
-   * 地图上什么都看不到。
-   *
-   * 标记可见性远重于色调统一，因此撤掉。若要做底图调色，
-   * 正确做法是改地图样式的 paint 属性（setPaintProperty）或使用自建样式，
-   * 而不是在画布上加 filter —— 那会侵入第三方库的定位机制。
-   */
-
-  /* 时间轴竖线 */
-  .timeline-rail::before {
-    content: '';
-    position: absolute;
-    left: 1.375rem;
-    top: 0.5rem;
-    bottom: 0.5rem;
-    width: 1px;
-    background: linear-gradient(
-      to bottom,
-      var(--color-ink-300),
-      var(--color-ink-300) 92%,
-      transparent
-    );
-  }
-
-  /* 杂志式小标签：全大写字母 + 字距，作为编辑层级 */
-  .editorial-label {
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--color-ink-500);
-  }
-
-  /* 细分隔线，替代重阴影 */
-  .hairline {
-    border-color: var(--color-ink-200);
-  }
-
-  /*
-   * 毛玻璃面板。用于悬浮在**地图之上**的行程面板与轻量工具条。
-   *
-   * 为什么需要降级分支：backdrop-filter 在部分环境不被支持，或在地图这类
-   * 持续重绘的画布上开销过高（会掉帧）。@supports 判断后回退到更高不透明度，
-   * 保证文字在任何情况下都可读 —— 可读性优先于效果。
-   *
-   * 只用在地图之上的少数浮层。不要在普通内容卡片上使用：
-   * 那会把整个界面变成一堆玻璃片，既廉价又伤可读性。
+   * 不支持 backdrop-filter 时回退到接近实色 —— 可读性优先于效果。
    */
   .glass-panel {
-    background-color: rgb(255 253 249 / 0.9);
-    border: 1px solid var(--color-ink-200);
-    box-shadow: 0 8px 28px -12px rgb(38 43 36 / 0.22);
-  }
-
-  @supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
-    .glass-panel {
-      background-color: rgb(255 253 249 / 0.84);
-      -webkit-backdrop-filter: blur(16px) saturate(140%);
-      backdrop-filter: blur(16px) saturate(140%);
-    }
-  }
-
-  /* 更不透明的浮层：用于内容密集处（地点详情、经验正文、餐饮信息）。
-     玻璃感服务于层次，不能拿正文可读性去换。 */
-  .glass-panel-solid {
-    background-color: rgb(255 253 249 / 0.98);
-    border: 1px solid var(--color-ink-200);
-    box-shadow: 0 10px 32px -14px rgb(38 43 36 / 0.26);
+    background-color: rgb(var(--glass-bg) / var(--glass-alpha));
+    border: 1px solid var(--line);
+    box-shadow: var(--glass-shadow);
   }
 
   @supports (backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px)) {
+    .glass-panel {
+      -webkit-backdrop-filter: blur(20px) saturate(160%);
+      backdrop-filter: blur(20px) saturate(160%);
+    }
+  }
+
+  @supports not ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
+    .glass-panel {
+      background-color: rgb(var(--glass-bg) / var(--glass-solid-alpha));
+    }
+  }
+
+  /* 内容密集的浮层（地点详情、经验正文）：更高不透明度，保证正文可读 */
+  .glass-panel-solid {
+    background-color: rgb(var(--glass-bg) / var(--glass-solid-alpha));
+    border: 1px solid var(--line);
+    box-shadow: var(--glass-shadow-lg);
+  }
+
+  @supports (backdrop-filter: blur(24px)) or (-webkit-backdrop-filter: blur(24px)) {
     .glass-panel-solid {
-      background-color: rgb(255 253 249 / 0.96);
-      -webkit-backdrop-filter: blur(20px) saturate(140%);
-      backdrop-filter: blur(20px) saturate(140%);
+      -webkit-backdrop-filter: blur(24px) saturate(150%);
+      backdrop-filter: blur(24px) saturate(150%);
     }
   }
 
-  /* 顶部工具条：只在地图之上使用，因此一并给玻璃底 */
+  /* 顶部轻量栏：地图之上，轻微透明而非矩形硬边界 */
   .glass-bar {
-    background-color: rgb(245 241 232 / 0.92);
-    border-bottom: 1px solid var(--color-ink-200);
+    background-color: rgb(var(--glass-bg) / 0.9);
+    border-bottom: 1px solid var(--line);
   }
 
-  @supports (backdrop-filter: blur(14px)) or (-webkit-backdrop-filter: blur(14px)) {
+  @supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
     .glass-bar {
-      background-color: rgb(245 241 232 / 0.8);
-      -webkit-backdrop-filter: blur(14px) saturate(130%);
-      backdrop-filter: blur(14px) saturate(130%);
+      background-color: rgb(var(--glass-bg) / 0.72);
+      -webkit-backdrop-filter: blur(16px) saturate(150%);
+      backdrop-filter: blur(16px) saturate(150%);
     }
   }
 
+  /*
+   * 面板靠地图一侧的渐变融合：从面板底色渐隐到透明，
+   * 让边缘与地图自然过渡而不是一条硬边。
+   * 伪元素 + pointer-events: none，不挡地图交互。
+   */
+  .glass-fade-right::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: -1px;
+    bottom: 0;
+    width: 22px;
+    pointer-events: none;
+    background: linear-gradient(to right, rgb(var(--glass-bg) / 0.85), rgb(var(--glass-bg) / 0));
+  }
+
+  /* 顶部与地图之间的柔和过渡 */
+  .fade-under-bar::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 100%;
+    height: 28px;
+    pointer-events: none;
+    background: linear-gradient(to bottom, rgb(var(--glass-bg) / 0.55), transparent);
+  }
+
+  /* ── 文字与排版 ───────────────────────────────────── */
+  .editorial-label {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--fg-subtle);
+  }
+
+  .hairline {
+    border-color: var(--line);
+  }
+
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* ── 滚动条 ───────────────────────────────────────── */
   .scrollbar-slim::-webkit-scrollbar {
     width: 8px;
     height: 8px;
   }
   .scrollbar-slim::-webkit-scrollbar-thumb {
-    background: var(--color-ink-300);
+    background: var(--line-strong);
     border-radius: 999px;
   }
   .scrollbar-slim::-webkit-scrollbar-track {
     background: transparent;
   }
 
-  /* 顶部渐隐，用于长列表滚动时提示还有内容 */
-  .fade-bottom {
-    mask-image: linear-gradient(to bottom, black 85%, transparent 100%);
+  /* ── 动效 ─────────────────────────────────────────── */
+  /* 卡片进入：轻微上移 + 淡入。只动 transform/opacity，不触发布局重算 */
+  @keyframes rise-in {
+    from {
+      opacity: 0;
+      transform: translateY(6px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  .animate-rise-in {
+    animation: rise-in var(--dur-base) var(--ease-out-soft) both;
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  .animate-fade-in {
+    animation: fade-in var(--dur-fast) var(--ease-out-soft) both;
+  }
+
+  /* 浮层出现：轻微缩放 + 淡入，比纯位移更有"从卡片展开"的感觉 */
+  @keyframes pop-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97) translateY(4px);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1) translateY(0);
+    }
+  }
+
+  .animate-pop-in {
+    animation: pop-in var(--dur-base) var(--ease-out-soft) both;
+  }
+
+  /*
+   * 深色模式下的地图。
+   *
+   * 当前底图来自第三方公开样式（OpenFreeMap liberty），没有深色版本可选，
+   * 只能靠滤镜让它融入深色界面：大幅压暗 + 降饱和 + 轻微提对比，
+   * 让水体与陆地退到深蓝黑，道路仍保留足够的辨读度。
+   *
+   * 刻意不用 invert 反色 —— 那会让道路与地名完全错乱、彻底失去可读性。
+   * 这是**降级方案**：理想做法是换用支持深色样式的底图或自建样式。
+   */
+  [data-theme='dark'] .map-canvas canvas {
+    filter: brightness(0.42) saturate(0.5) contrast(1.22);
+  }
+}
+
+/*
+ * ══════════════════════════════════════════════════════════════
+ * 地图铺满：必须写在 @layer 之外
+ * ══════════════════════════════════════════════════════════════
+ *
+ * 原因：`maplibre-gl.css` 是**未分层**（unlayered）样式表，而 CSS 规范规定
+ * 未分层的规则优先于任何 @layer 内的规则，无论选择器特异性高低。
+ * 所以如果把 `.map-fill .map-canvas { position: absolute }` 写在
+ * `@layer utilities` 里，它会被 MapLibre 的 `.maplibregl-map { position: relative }`
+ * 覆盖 —— 表现为画布高度算成 0、地图整片空白，而且完全不报错。
+ *
+ * 写在 layer 之外后两者同为未分层，靠特异性决胜：
+ * `.map-fill .map-canvas`（2 个类）> `.maplibregl-map`（1 个类）。
+ */
+@media (min-width: 1024px) {
+  .map-fill {
+    height: calc(100dvh - 3.5rem);
+    overflow: hidden;
+  }
+  .map-fill > .map-frame {
+    height: 100%;
+    min-height: 0;
+  }
+  /*
+   * 只让地图容器继承满高 —— 必须精确到 .map-tone。
+   * .map-frame 下除了地图，还并列着「无 Key 提示」框；
+   * 写成 `.map-frame > *` 会把提示框也设成满高（实测 900px+），
+   * 于是地图被挤到视口之外，同样表现为"地图空白"。
+   */
+  .map-fill .map-tone {
+    height: 100%;
+    min-height: 0;
+  }
+  .map-fill .map-canvas {
+    position: absolute;
+    inset: 0;
+    height: auto;
+    min-height: 0;
   }
 }

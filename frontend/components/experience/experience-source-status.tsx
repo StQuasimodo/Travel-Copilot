@@ -73,7 +73,7 @@ export function ExperienceSourceStatus({
         <StatusIcon className={cn('mt-0.5 size-5 shrink-0', style.iconClasses)} aria-hidden />
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-            <p className={cn('font-semibold text-ink-900', compact ? 'text-[13px]' : 'text-sm')}>
+            <p className={cn('font-semibold text-fg', compact ? 'text-[13px]' : 'text-sm')}>
               {style.label}
             </p>
             {compact ? (
@@ -83,10 +83,10 @@ export function ExperienceSourceStatus({
             ) : null}
           </div>
 
-          <p className="text-[13px] leading-relaxed text-ink-600">{headline ?? style.headline}</p>
+          <p className="text-[13px] leading-relaxed text-fg-muted">{headline ?? style.headline}</p>
 
           {facts && facts.length > 0 ? (
-            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-ink-600">
+            <ul className="flex flex-wrap gap-x-5 gap-y-1 text-[12px] text-fg-muted">
               {facts.map((fact) => (
                 <li key={fact}>{fact}</li>
               ))}
@@ -94,7 +94,7 @@ export function ExperienceSourceStatus({
           ) : null}
 
           {!compact && conclusion ? (
-            <div className="border-t border-ink-200/70 pt-2 text-[12px] leading-relaxed text-ink-700">
+            <div className="border-t border-line/70 pt-2 text-[12px] leading-relaxed text-fg">
               {conclusion}
             </div>
           ) : null}

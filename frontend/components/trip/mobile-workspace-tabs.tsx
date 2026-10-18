@@ -36,7 +36,7 @@ export function MobileWorkspaceTabs({
     <div
       role="tablist"
       aria-label="工作台视图"
-      className="sticky top-14 z-20 -mx-4 mb-1 border-b border-ink-200 bg-parchment/95 px-4 backdrop-blur-sm md:hidden"
+      className="sticky top-14 z-20 -mx-4 mb-1 border-b border-line bg-page/95 px-4 backdrop-blur-sm md:hidden"
     >
       <div className="flex gap-1 py-1.5">
         {MODES.map((item) => {
@@ -52,7 +52,7 @@ export function MobileWorkspaceTabs({
               className={cn(
                 // h-10 保证触控目标足够大（拇指操作场景）
                 'flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-md text-[13px] font-medium transition-colors',
-                active ? 'bg-moss-800 text-white' : 'text-ink-600 hover:bg-ink-100',
+                active ? 'bg-brand text-brand-fg' : 'text-fg-muted hover:bg-surface-2',
               )}
             >
               <item.icon className="size-3.5" aria-hidden />
@@ -61,7 +61,7 @@ export function MobileWorkspaceTabs({
                 <span
                   className={cn(
                     'tabular rounded-pill px-1.5 text-[10px]',
-                    active ? 'bg-white/20 text-white' : 'bg-ink-200 text-ink-600',
+                    active ? 'bg-surface/20 text-brand-fg' : 'bg-surface-2 text-fg-muted',
                   )}
                 >
                   {experienceCount}

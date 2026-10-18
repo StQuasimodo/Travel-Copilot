@@ -61,7 +61,7 @@ export function LibraryToolbar({
       <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-4">
         <div className="relative w-full sm:max-w-xs">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-400"
+            className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-fg-subtle"
             aria-hidden
           />
           <Input
@@ -79,7 +79,7 @@ export function LibraryToolbar({
               type="button"
               aria-label="清除搜索关键字"
               onClick={() => onSearchTermChange('')}
-              className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-ink-400 transition-colors hover:bg-ink-100 hover:text-ink-700"
+              className="absolute right-2 top-1/2 flex size-6 -translate-y-1/2 items-center justify-center rounded-md text-fg-subtle transition-colors hover:bg-surface-2 hover:text-fg"
             >
               <X className="size-3.5" aria-hidden />
             </button>
@@ -105,7 +105,7 @@ export function LibraryToolbar({
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2 border-t border-ink-200 px-3 py-2 sm:px-4">
+      <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-2 sm:px-4">
         <span className="editorial-label mr-1">状态</span>
         {STATUS_FILTERS.map((filter) => {
           const selected = statusFilter === filter.value;
@@ -118,21 +118,21 @@ export function LibraryToolbar({
               className={cn(
                 'inline-flex min-h-8 items-center gap-1.5 rounded-pill border px-3 text-[13px] font-medium transition-colors',
                 selected
-                  ? 'border-moss-700 bg-moss-50 text-moss-800'
-                  : 'border-ink-300 bg-white text-ink-700 hover:bg-ink-100',
+                  ? 'border-brand bg-brand-soft text-brand'
+                  : 'border-line bg-surface text-fg hover:bg-surface-2',
               )}
             >
               {filter.label}
               {/* 用 clay 而不是加粗来标记当前筛选：色相变化比字重变化更容易被扫到 */}
-              <span className={cn('tabular text-[11px]', selected ? 'text-clay-700' : 'text-ink-400')}>
+              <span className={cn('tabular text-[11px]', selected ? 'text-accent' : 'text-fg-subtle')}>
                 {counts[filter.value]}
               </span>
             </button>
           );
         })}
 
-        <p className="ml-auto text-[12px] text-ink-500">
-          命中 <span className="tabular text-ink-800">{matchedCount}</span> / {counts.all} 条
+        <p className="ml-auto text-[12px] text-fg-muted">
+          命中 <span className="tabular text-fg">{matchedCount}</span> / {counts.all} 条
         </p>
       </div>
     </Card>

@@ -107,7 +107,7 @@ export function ExperienceLibraryStatus({
       <header className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="editorial-label">Data source status</p>
-          <h2 className="mt-1.5 font-serif text-xl text-ink-900">当前真实状态</h2>
+          <h2 className="mt-1.5 font-serif text-xl text-fg">当前真实状态</h2>
         </div>
         <Badge tone="danger" size="md">
           没有可用的游客经验数据源
@@ -116,26 +116,26 @@ export function ExperienceLibraryStatus({
 
       {/* 依赖逐项列出。圆点一律为红：当前没有任何一种配置算"已接入经验数据源"，
           所以不给出可能被误读成"即将可用"的黄色或灰色状态 */}
-      <ul className="divide-y divide-ink-200 border-y border-ink-200">
+      <ul className="divide-y divide-line border-y border-line">
         {rows.map((row) => (
           <li key={row.label} className="flex flex-col gap-1 py-3 sm:flex-row sm:gap-5">
             <div className="flex items-center gap-2 sm:w-56 sm:shrink-0">
               <span aria-hidden className="size-2 shrink-0 rounded-full bg-danger-500" />
-              <span className="text-[13px] font-medium text-ink-800">{row.label}</span>
+              <span className="text-[13px] font-medium text-fg">{row.label}</span>
             </div>
-            <p className="min-w-0 text-[12px] leading-relaxed text-ink-600">{row.detail}</p>
+            <p className="min-w-0 text-[12px] leading-relaxed text-fg-muted">{row.detail}</p>
           </li>
         ))}
       </ul>
 
       <div className="grid gap-2 sm:grid-cols-2">
         <Fact>
-          <span className="tabular text-base font-semibold text-ink-900">{plannedTripCount}</span>
-          <span className="ml-1.5 text-[12px] text-ink-500">份已生成行程</span>
+          <span className="tabular text-base font-semibold text-fg">{plannedTripCount}</span>
+          <span className="ml-1.5 text-[12px] text-fg-muted">份已生成行程</span>
         </Fact>
         <Fact>
-          <span className="tabular text-base font-semibold text-ink-900">{evidenceCount}</span>
-          <span className="ml-1.5 text-[12px] text-ink-500">
+          <span className="tabular text-base font-semibold text-fg">{evidenceCount}</span>
+          <span className="ml-1.5 text-[12px] text-fg-muted">
             条经验证据（该字段存在，但取值恒为空数组）
           </span>
         </Fact>
@@ -152,8 +152,8 @@ export function ExperienceLibraryStatus({
 
       {/* 结论区：把"为什么没有数据"和"因此不做什么"分开写，避免变成一大段免责声明 */}
       <div className="space-y-3">
-        <h3 className="flex items-center gap-2 text-[13px] font-semibold text-ink-900">
-          <PlugZap className="size-4 text-ink-400" aria-hidden />
+        <h3 className="flex items-center gap-2 text-[13px] font-semibold text-fg">
+          <PlugZap className="size-4 text-fg-subtle" aria-hidden />
           为什么没有数据源
         </h3>
         <ol className="space-y-2.5">
@@ -173,14 +173,14 @@ export function ExperienceLibraryStatus({
       </div>
 
       <div className="space-y-3">
-        <h3 className="flex items-center gap-2 text-[13px] font-semibold text-ink-900">
-          <ShieldCheck className="size-4 text-ink-400" aria-hidden />
+        <h3 className="flex items-center gap-2 text-[13px] font-semibold text-fg">
+          <ShieldCheck className="size-4 text-fg-subtle" aria-hidden />
           因此本页不会做什么
         </h3>
         <ul className="space-y-2">
           <NonGoal>
             不会展示任何"示例经验"来把界面填满。fixture 数据在 API 与 UI 上都带
-            <code className="mx-1 rounded bg-ink-100 px-1 text-[11px]">is_sample_data</code>
+            <code className="mx-1 rounded bg-surface-2 px-1 text-[11px]">is_sample_data</code>
             标记，且默认值为 true。
           </NonGoal>
           <NonGoal>
@@ -201,9 +201,9 @@ export function ExperienceLibraryStatus({
         conclusion={
           <p>
             想让这里出现真实内容，只有两条路径：后端实现
-            <code className="mx-1 rounded bg-ink-100 px-1 text-[11px]">TravelNoteProvider</code>
+            <code className="mx-1 rounded bg-surface-2 px-1 text-[11px]">TravelNoteProvider</code>
             并接入一个合法来源，或者你把自己手上的攻略导入进来。
-            <Link href="#import" className="ml-1 font-medium text-moss-700 underline">
+            <Link href="#import" className="ml-1 font-medium text-brand underline">
               去导入区
             </Link>
           </p>
@@ -237,8 +237,8 @@ function currentFacts(evidenceCount: number): string[] {
 
 function Fact({ children }: { children: React.ReactNode }) {
   return (
-    <div className="flex items-center gap-2 rounded-md border border-ink-200 bg-parchment px-3 py-2">
-      <DatabaseZap className="size-3.5 shrink-0 text-ink-400" aria-hidden />
+    <div className="flex items-center gap-2 rounded-md border border-line bg-page px-3 py-2">
+      <DatabaseZap className="size-3.5 shrink-0 text-fg-subtle" aria-hidden />
       <p className="min-w-0">{children}</p>
     </div>
   );
@@ -247,8 +247,8 @@ function Fact({ children }: { children: React.ReactNode }) {
 function Reason({ index, children }: { index: string; children: React.ReactNode }) {
   return (
     <li className="flex gap-3">
-      <span className="tabular mt-0.5 text-[11px] text-ink-400">{index}</span>
-      <span className="min-w-0 text-[13px] leading-relaxed text-ink-600">{children}</span>
+      <span className="tabular mt-0.5 text-[11px] text-fg-subtle">{index}</span>
+      <span className="min-w-0 text-[13px] leading-relaxed text-fg-muted">{children}</span>
     </li>
   );
 }
@@ -261,8 +261,8 @@ function Reason({ index, children }: { index: string; children: React.ReactNode 
 function NonGoal({ children }: { children: React.ReactNode }) {
   return (
     <li className="flex gap-2.5">
-      <FileWarning className="mt-0.5 size-3.5 shrink-0 text-ink-400" aria-hidden />
-      <span className="min-w-0 text-[13px] leading-relaxed text-ink-600">{children}</span>
+      <FileWarning className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" aria-hidden />
+      <span className="min-w-0 text-[13px] leading-relaxed text-fg-muted">{children}</span>
     </li>
   );
 }

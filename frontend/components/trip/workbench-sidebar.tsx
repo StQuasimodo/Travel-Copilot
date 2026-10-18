@@ -36,25 +36,25 @@ export function WorkbenchSidebar({
       {/* 旅行项目信息 */}
       <div className="space-y-2">
         <p className="editorial-label">当前行程</p>
-        <h2 className="font-serif text-lg leading-snug text-ink-900">{summary.destination}</h2>
-        <dl className="space-y-1 text-[12px] text-ink-600">
+        <h2 className="font-serif text-lg leading-snug text-fg">{summary.destination}</h2>
+        <dl className="space-y-1 text-[12px] text-fg-muted">
           <div className="flex justify-between gap-2">
             <dt>日期</dt>
-            <dd className="tabular text-right text-ink-800">
+            <dd className="tabular text-right text-fg">
               {summary.start_date.slice(5)} — {summary.end_date.slice(5)}
             </dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt>天数</dt>
-            <dd className="tabular text-ink-800">{summary.duration_days} 天</dd>
+            <dd className="tabular text-fg">{summary.duration_days} 天</dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt>人数</dt>
-            <dd className="tabular text-ink-800">{summary.traveler_count} 人</dd>
+            <dd className="tabular text-fg">{summary.traveler_count} 人</dd>
           </div>
           <div className="flex justify-between gap-2">
             <dt>预算</dt>
-            <dd className="tabular text-right text-ink-800">
+            <dd className="tabular text-right text-fg">
               {summary.total_budget === null
                 ? '未设置'
                 : formatMoney(summary.total_budget, summary.currency || 'CNY')}
@@ -62,7 +62,7 @@ export function WorkbenchSidebar({
           </div>
           <div className="flex justify-between gap-2">
             <dt>预计费用</dt>
-            <dd className="tabular text-right text-ink-800">
+            <dd className="tabular text-right text-fg">
               {summary.estimated_total_cost === null
                 ? '未知'
                 : formatMoney(summary.estimated_total_cost, summary.currency || 'CNY')}
@@ -72,7 +72,7 @@ export function WorkbenchSidebar({
       </div>
 
       {/* 日期切换 + 每日概览 */}
-      <nav className="space-y-1 border-t border-ink-200 pt-3" aria-label="按天导航">
+      <nav className="space-y-1 border-t border-line pt-3" aria-label="按天导航">
         <p className="editorial-label pb-1">每日安排</p>
         {itinerary.days.map((day, index) => {
           const active = index === activeDayIndex;
@@ -87,31 +87,31 @@ export function WorkbenchSidebar({
               aria-current={active ? 'true' : undefined}
               className={cn(
                 'flex w-full items-center gap-2 rounded-md px-2 py-2 text-left transition-colors',
-                active ? 'bg-moss-800 text-white' : 'text-ink-700 hover:bg-ink-100',
+                active ? 'bg-brand text-brand-fg' : 'text-fg hover:bg-surface-2',
               )}
             >
               <CalendarDays
-                className={cn('size-3.5 shrink-0', active ? 'text-white/70' : 'text-ink-400')}
+                className={cn('size-3.5 shrink-0', active ? 'text-brand-fg/70' : 'text-fg-subtle')}
                 aria-hidden
               />
               <span className="min-w-0 flex-1">
                 <span className="block text-[12px] font-medium">
                   第 {index + 1} 天
-                  <span className={cn('ml-1.5 font-normal', active ? 'text-white/70' : 'text-ink-500')}>
+                  <span className={cn('ml-1.5 font-normal', active ? 'text-brand-fg/70' : 'text-fg-muted')}>
                     {day.date.slice(5)}
                   </span>
                 </span>
                 <span
                   className={cn(
                     'tabular mt-0.5 block text-[11px]',
-                    active ? 'text-white/70' : 'text-ink-500',
+                    active ? 'text-brand-fg/70' : 'text-fg-muted',
                   )}
                 >
                   {placeCount} 个地点 · {Math.round(day.summary.total_activity_minutes / 60)} 小时
                 </span>
               </span>
               <ChevronRight
-                className={cn('size-3.5 shrink-0', active ? 'text-white/70' : 'text-ink-300')}
+                className={cn('size-3.5 shrink-0', active ? 'text-brand-fg/70' : 'text-fg-subtle')}
                 aria-hidden
               />
             </button>
@@ -120,7 +120,7 @@ export function WorkbenchSidebar({
       </nav>
 
       {/* 排程口径说明：避免用户以为这些数字是实时数据 */}
-      <p className="border-t border-ink-200 pt-3 text-[11px] leading-relaxed text-ink-500">
+      <p className="border-t border-line pt-3 text-[11px] leading-relaxed text-fg-muted">
         每日耗时只统计已核实来源的字段；缺少数据的项目显示为未知，不计入加总。
       </p>
 

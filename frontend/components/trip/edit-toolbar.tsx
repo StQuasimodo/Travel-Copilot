@@ -89,7 +89,7 @@ export function EditToolbar({ preferences, busy, onPlan, className }: EditToolba
           type="button"
           onClick={() => setOpen((value) => !value)}
           aria-expanded={open}
-          className="inline-flex min-h-9 items-center gap-2 rounded-lg text-sm font-medium text-ink-800 hover:text-moss-700"
+          className="inline-flex min-h-9 items-center gap-2 rounded-lg text-sm font-medium text-fg hover:text-brand"
         >
           <SlidersHorizontal className="size-4" />
           修改行程
@@ -108,10 +108,10 @@ export function EditToolbar({ preferences, busy, onPlan, className }: EditToolba
       </div>
 
       {open ? (
-        <div className="space-y-4 border-t border-ink-200 pt-3">
+        <div className="space-y-4 border-t border-line pt-3">
           {/* 自然语言修改 */}
           <div className="space-y-2">
-            <label htmlFor="replan-instruction" className="block text-[13px] font-medium text-ink-700">
+            <label htmlFor="replan-instruction" className="block text-[13px] font-medium text-fg">
               用一句话说明你想怎么改
             </label>
             <Textarea
@@ -123,7 +123,7 @@ export function EditToolbar({ preferences, busy, onPlan, className }: EditToolba
               placeholder="例如：第二天太赶了，去掉一个景点，把博物馆换到上午；或者：多安排一些本地小吃。"
             />
             <div className="flex items-center justify-between gap-2">
-              <span className="text-[11px] tabular text-ink-400">
+              <span className="text-[11px] tabular text-fg-subtle">
                 {instruction.length} / {MAX_INSTRUCTION_LENGTH}
               </span>
               <Button
@@ -136,18 +136,18 @@ export function EditToolbar({ preferences, busy, onPlan, className }: EditToolba
                 按这句话重新规划
               </Button>
             </div>
-            <p className="text-[11px] leading-relaxed text-ink-500">
+            <p className="text-[11px] leading-relaxed text-fg-muted">
               这句话会先被解析成结构化的修改参数（要删除的地点、要补充的关键词、节奏调整），
               再重新检索与排程 —— 不会直接改写已有行程文本。
             </p>
           </div>
 
           {/* 偏好调整 */}
-          <div className="space-y-3 border-t border-ink-200 pt-3">
-            <p className="text-[13px] font-medium text-ink-700">或调整偏好后重新规划</p>
+          <div className="space-y-3 border-t border-line pt-3">
+            <p className="text-[13px] font-medium text-fg">或调整偏好后重新规划</p>
 
             <div className="space-y-2">
-              <p className="text-[12px] text-ink-500">旅行节奏</p>
+              <p className="text-[12px] text-fg-muted">旅行节奏</p>
               <div className="grid gap-2 sm:grid-cols-3">
                 {PACE_VALUES.map((value) => (
                   <OptionCard
@@ -163,9 +163,9 @@ export function EditToolbar({ preferences, busy, onPlan, className }: EditToolba
             </div>
 
             <div className="space-y-2">
-              <p className="text-[12px] text-ink-500">
+              <p className="text-[12px] text-fg-muted">
                 兴趣偏好（最多 5 项）
-                {interestsChanged ? <span className="ml-2 text-moss-700">已修改</span> : null}
+                {interestsChanged ? <span className="ml-2 text-brand">已修改</span> : null}
               </p>
               <div className="flex flex-wrap gap-2">
                 {ALL_INTERESTS.map((interest) => {
@@ -186,7 +186,7 @@ export function EditToolbar({ preferences, busy, onPlan, className }: EditToolba
 
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-2">
-                <label htmlFor="replan-walking" className="block text-[12px] text-ink-500">
+                <label htmlFor="replan-walking" className="block text-[12px] text-fg-muted">
                   每日步行承受度
                 </label>
                 <select
@@ -194,7 +194,7 @@ export function EditToolbar({ preferences, busy, onPlan, className }: EditToolba
                   value={walking}
                   disabled={busy}
                   onChange={(event) => setWalking(event.target.value as WalkingTolerance)}
-                  className="h-10 w-full rounded-xl border border-ink-300 bg-white px-3 text-sm text-ink-900 hover:border-ink-400 focus:border-moss-600"
+                  className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg hover:border-line-strong focus:border-brand"
                 >
                   {WALKING_VALUES.map((value) => (
                     <option key={value} value={value}>
@@ -205,7 +205,7 @@ export function EditToolbar({ preferences, busy, onPlan, className }: EditToolba
               </div>
 
               <div className="space-y-2">
-                <label htmlFor="replan-wakeup" className="block text-[12px] text-ink-500">
+                <label htmlFor="replan-wakeup" className="block text-[12px] text-fg-muted">
                   起床时间
                 </label>
                 <input
@@ -214,7 +214,7 @@ export function EditToolbar({ preferences, busy, onPlan, className }: EditToolba
                   value={wakeUp}
                   disabled={busy}
                   onChange={(event) => setWakeUp(event.target.value)}
-                  className="h-10 w-full rounded-xl border border-ink-300 bg-white px-3 text-sm text-ink-900 hover:border-ink-400 focus:border-moss-600"
+                  className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg hover:border-line-strong focus:border-brand"
                 />
               </div>
             </div>
@@ -244,7 +244,7 @@ export function EditToolbar({ preferences, busy, onPlan, className }: EditToolba
               </Button>
             </div>
 
-            <p className={cn('text-[11px] leading-relaxed text-ink-500')}>
+            <p className={cn('text-[11px] leading-relaxed text-fg-muted')}>
               注意：重新规划会重新检索地点，可能替换掉当前的部分安排。
               若要固定某个地点，先在时间轴上把它设为「锁定」。
             </p>

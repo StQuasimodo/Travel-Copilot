@@ -62,13 +62,13 @@ export const ACTIVITY_KIND_CLASSES: Record<
   ActivityKind,
   { border: string; bg: string; text: string }
 > = {
-  sightseeing: { border: 'border-l-moss-600', bg: 'bg-moss-50', text: 'text-moss-700' },
-  meal: { border: 'border-l-clay-500', bg: 'bg-clay-50', text: 'text-clay-700' },
-  transit: { border: 'border-l-ink-400', bg: 'bg-ink-100', text: 'text-ink-600' },
-  rest: { border: 'border-l-success-500', bg: 'bg-success-50', text: 'text-success-700' },
+  sightseeing: { border: 'border-l-moss-600', bg: 'bg-brand-soft', text: 'text-brand' },
+  meal: { border: 'border-l-clay-500', bg: 'bg-accent-soft', text: 'text-accent' },
+  transit: { border: 'border-l-ink-400', bg: 'bg-surface-2', text: 'text-fg-muted' },
+  rest: { border: 'border-l-success-500', bg: 'bg-success-soft', text: 'text-success-fg' },
   shopping: { border: 'border-l-[#8b5cf6]', bg: 'bg-[#f5f3ff]', text: 'text-[#6d28d9]' },
   entertainment: { border: 'border-l-[#ec4899]', bg: 'bg-[#fdf2f8]', text: 'text-[#be185d]' },
-  lodging: { border: 'border-l-ink-600', bg: 'bg-ink-100', text: 'text-ink-700' },
+  lodging: { border: 'border-l-ink-600', bg: 'bg-surface-2', text: 'text-fg' },
 };
 
 export const CONFIDENCE_LABELS: Record<string, string> = {

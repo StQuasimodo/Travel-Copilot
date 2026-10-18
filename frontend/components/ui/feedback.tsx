@@ -5,11 +5,11 @@ import { cn } from '@/lib/utils';
 
 /** 骨架块，用于加载态占位。 */
 export function Skeleton({ className }: { className?: string }) {
-  return <div className={cn('animate-pulse rounded-lg bg-ink-200/70', className)} />;
+  return <div className={cn('animate-pulse rounded-lg bg-surface-2/70', className)} />;
 }
 
 export function Spinner({ className }: { className?: string }) {
-  return <Loader2 className={cn('size-4 animate-spin text-moss-600', className)} />;
+  return <Loader2 className={cn('size-4 animate-spin text-brand', className)} />;
 }
 
 interface LoadingStateProps {
@@ -25,14 +25,14 @@ export function LoadingState({ title = '加载中…', description, steps, class
     <div className={cn('flex flex-col items-center justify-center gap-3 py-12 text-center', className)}>
       <Spinner className="size-6" />
       <div className="space-y-1">
-        <p className="text-sm font-medium text-ink-800">{title}</p>
-        {description ? <p className="text-[13px] text-ink-500">{description}</p> : null}
+        <p className="text-sm font-medium text-fg">{title}</p>
+        {description ? <p className="text-[13px] text-fg-muted">{description}</p> : null}
       </div>
       {steps && steps.length > 0 ? (
-        <ul className="mt-2 space-y-1 text-left text-[12px] text-ink-500">
+        <ul className="mt-2 space-y-1 text-left text-[12px] text-fg-muted">
           {steps.map((step) => (
             <li key={step} className="flex items-start gap-2">
-              <span aria-hidden className="mt-1.5 size-1 shrink-0 rounded-full bg-ink-400" />
+              <span aria-hidden className="mt-1.5 size-1 shrink-0 rounded-full bg-surface-3" />
               {step}
             </li>
           ))}
@@ -55,15 +55,15 @@ export function EmptyState({ icon, title, description, action, className }: Empt
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-ink-300 bg-parchment px-6 py-10 text-center',
+        'flex flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-line bg-page px-6 py-10 text-center',
         className,
       )}
     >
-      {icon ? <span className="text-ink-400">{icon}</span> : null}
+      {icon ? <span className="text-fg-subtle">{icon}</span> : null}
       <div className="space-y-1">
-        <p className="text-sm font-medium text-ink-700">{title}</p>
+        <p className="text-sm font-medium text-fg">{title}</p>
         {description ? (
-          <p className="mx-auto max-w-md text-[13px] leading-relaxed text-ink-500">{description}</p>
+          <p className="mx-auto max-w-md text-[13px] leading-relaxed text-fg-muted">{description}</p>
         ) : null}
       </div>
       {action}

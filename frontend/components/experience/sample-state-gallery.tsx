@@ -154,9 +154,9 @@ export function SampleStateGallery({ referenceIso }: { referenceIso: string }) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-md border border-dashed border-ink-300 bg-parchment px-4 py-3">
-        <p className="text-[13px] font-semibold text-ink-800">状态样式示例，非真实数据</p>
-        <p className="mt-1 text-[12px] leading-relaxed text-ink-600">
+      <div className="rounded-md border border-dashed border-line bg-page px-4 py-3">
+        <p className="text-[13px] font-semibold text-fg">状态样式示例，非真实数据</p>
+        <p className="mt-1 text-[12px] leading-relaxed text-fg-muted">
           下面六种状态与展开后的卡片都是
           <strong className="font-semibold">样式模板</strong>
           ：为了让你看到"数据接入之后界面长什么样"。它们不来自任何后端响应，
@@ -170,7 +170,7 @@ export function SampleStateGallery({ referenceIso }: { referenceIso: string }) {
           type="button"
           aria-expanded={expanded}
           onClick={() => setExpanded((value) => !value)}
-          className="rounded-md border border-ink-300 bg-white px-2.5 py-1 text-[12px] font-medium text-ink-700 transition-colors hover:bg-ink-100"
+          className="rounded-md border border-line bg-surface px-2.5 py-1 text-[12px] font-medium text-fg transition-colors hover:bg-surface-2"
         >
           {expanded ? '收起卡片样式示例' : '展开卡片样式示例'}
         </button>
@@ -184,25 +184,25 @@ export function SampleStateGallery({ referenceIso }: { referenceIso: string }) {
               variant="example"
               headline={EXPERIENCE_SOURCE_STYLES[kind].headline}
             />
-            <p className="px-1 text-[12px] leading-relaxed text-ink-500">{STATE_TRIGGERS[kind]}</p>
+            <p className="px-1 text-[12px] leading-relaxed text-fg-muted">{STATE_TRIGGERS[kind]}</p>
           </li>
         ))}
       </ul>
 
       {/* 可信度词表：让"不使用百分比"这件事有可核对的替代方案 */}
-      <div className="rounded-md border border-ink-200 bg-white p-4">
+      <div className="rounded-md border border-line bg-surface p-4">
         <p className="editorial-label">Credibility vocabulary · 可信度词表</p>
-        <p className="mt-1.5 text-[12px] leading-relaxed text-ink-600">
+        <p className="mt-1.5 text-[12px] leading-relaxed text-fg-muted">
           可信度只使用下面这五个词。没有真实统计样本，所以不存在百分比、星级或
           "多少游客推荐"这类表述 —— 每个词都对应一个可以在数据里核对的条件。
         </p>
-        <ul className="mt-3 divide-y divide-ink-200 border-t border-ink-200">
+        <ul className="mt-3 divide-y divide-line border-t border-line">
           {CREDIBILITY_LEGEND.map((item) => (
             <li key={item.label} className="flex flex-col gap-0.5 py-2 sm:flex-row sm:gap-5">
-              <span className="text-[13px] font-medium text-ink-800 sm:w-32 sm:shrink-0">
+              <span className="text-[13px] font-medium text-fg sm:w-32 sm:shrink-0">
                 {item.label}
               </span>
-              <span className="min-w-0 text-[12px] leading-relaxed text-ink-600">
+              <span className="min-w-0 text-[12px] leading-relaxed text-fg-muted">
                 {item.condition}
               </span>
             </li>
@@ -211,7 +211,7 @@ export function SampleStateGallery({ referenceIso }: { referenceIso: string }) {
       </div>
 
       {expanded ? (
-        <div className="space-y-4 border-t border-ink-200 pt-4">
+        <div className="space-y-4 border-t border-line pt-4">
           <p className="editorial-label">Card styles · 状态样式示例，非真实数据</p>
 
           {/* 示例数据标记是最重要的一种卡片状态，所以排在第一位并且可以现场切换 */}
@@ -233,7 +233,7 @@ export function SampleStateGallery({ referenceIso }: { referenceIso: string }) {
                   evidence={example.evidence}
                   isStyleExample
                 />
-                <p className="px-1 text-[12px] leading-relaxed text-ink-500">{example.caption}</p>
+                <p className="px-1 text-[12px] leading-relaxed text-fg-muted">{example.caption}</p>
               </li>
             ))}
           </ul>

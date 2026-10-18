@@ -142,7 +142,7 @@ function StepSchedule({
       </Field>
 
       <div className="space-y-2">
-        <p className="text-[13px] font-medium text-ink-700">行程长度</p>
+        <p className="text-[13px] font-medium text-fg">行程长度</p>
         <div className="flex flex-wrap gap-2">
           <ToggleChip
             selected={form.dateMode === 'duration'}
@@ -517,8 +517,8 @@ function StepReview({ form, errors, editForm }: StepProps) {
         />
       </Field>
 
-      <div className="space-y-3 rounded-xl border border-ink-200 bg-parchment p-4">
-        <h3 className="text-sm font-semibold text-ink-800">确认一下</h3>
+      <div className="space-y-3 rounded-xl border border-line bg-page p-4">
+        <h3 className="text-sm font-semibold text-fg">确认一下</h3>
         <DescriptionList items={buildReviewItems(form)} />
       </div>
 
@@ -606,10 +606,10 @@ function StepIndicator({ current }: { current: number }) {
             className={cn(
               'rounded-xl border px-3 py-2',
               isCurrent
-                ? 'border-moss-600 bg-moss-50'
+                ? 'border-brand bg-brand-soft'
                 : isDone
-                  ? 'border-ink-300 bg-white'
-                  : 'border-ink-200 bg-parchment',
+                  ? 'border-line bg-surface'
+                  : 'border-line bg-page',
             )}
           >
             <div className="flex items-center gap-2">
@@ -617,10 +617,10 @@ function StepIndicator({ current }: { current: number }) {
                 className={cn(
                   'flex size-5 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
                   isCurrent
-                    ? 'bg-moss-600 text-white'
+                    ? 'bg-brand text-brand-fg'
                     : isDone
-                      ? 'bg-success-50 text-success-700'
-                      : 'bg-ink-200 text-ink-500',
+                      ? 'bg-success-soft text-success-fg'
+                      : 'bg-surface-2 text-fg-muted',
                 )}
               >
                 {index + 1}
@@ -628,7 +628,7 @@ function StepIndicator({ current }: { current: number }) {
               <span
                 className={cn(
                   'truncate text-[13px]',
-                  isCurrent ? 'font-semibold text-moss-800' : 'font-medium text-ink-600',
+                  isCurrent ? 'font-semibold text-brand' : 'font-medium text-fg-muted',
                 )}
               >
                 {step.title}
@@ -787,8 +787,8 @@ export default function NewTripPage() {
       <AppHeader />
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6">
         <header className="space-y-1">
-          <h1 className="text-xl font-semibold text-ink-900">新建行程</h1>
-          <p className="text-[13px] leading-relaxed text-ink-500">
+          <h1 className="text-xl font-semibold text-fg">新建行程</h1>
+          <p className="text-[13px] leading-relaxed text-fg-muted">
             分四步收集旅行需求。所有字段都有默认值，只改你在意的部分即可。
           </p>
         </header>
@@ -797,11 +797,11 @@ export default function NewTripPage() {
 
         <form className="space-y-5" onSubmit={handleFormSubmit} noValidate>
           <Card padding="lg" className="space-y-5">
-            <div className="space-y-1 border-b border-ink-200 pb-4">
-              <h2 className="text-base font-semibold text-ink-900">
+            <div className="space-y-1 border-b border-line pb-4">
+              <h2 className="text-base font-semibold text-fg">
                 {step + 1}. {STEP_TITLES[step].title}
               </h2>
-              <p className="text-[13px] leading-relaxed text-ink-500">{STEP_TITLES[step].description}</p>
+              <p className="text-[13px] leading-relaxed text-fg-muted">{STEP_TITLES[step].description}</p>
             </div>
 
             {errorCount > 0 ? (

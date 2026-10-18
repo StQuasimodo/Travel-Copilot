@@ -106,18 +106,18 @@ export function MealPlanPanel({
     <Card padding="lg" className={cn('space-y-4', className)}>
       <header className="flex flex-wrap items-baseline justify-between gap-2">
         <div className="flex items-center gap-2">
-          <UtensilsCrossed className="size-4 text-ink-400" aria-hidden />
-          <h2 className="text-base font-semibold text-ink-900">饮食安排</h2>
+          <UtensilsCrossed className="size-4 text-fg-subtle" aria-hidden />
+          <h2 className="text-base font-semibold text-fg">饮食安排</h2>
           <Badge tone="neutral">{day.date.slice(5)}</Badge>
         </div>
-        <p className="tabular text-[12px] text-ink-500">
+        <p className="tabular text-[12px] text-fg-muted">
           {knownCount > 0 ? `已知费用合计 ${formatMoney(knownTotal, currency)}` : '费用未知'}
           {unknownCount > 0 ? ` · ${unknownCount} 餐费用未知` : ''}
         </p>
       </header>
 
       {arrangedCount === 0 ? (
-        <p className="text-[13px] leading-relaxed text-ink-600">
+        <p className="text-[13px] leading-relaxed text-fg-muted">
           这一天还没有安排用餐。用餐安排会在生成行程时按你的餐饮偏好与时间窗加入。
         </p>
       ) : null}
@@ -129,17 +129,17 @@ export function MealPlanPanel({
           return (
             <li key={slot.key} className="flex gap-3">
               <span
-                className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-ink-200 bg-white text-ink-500"
+                className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-fg-muted"
                 aria-hidden
               >
                 <Icon className="size-3.5" />
               </span>
               <div className="min-w-0 flex-1 space-y-2">
                 <div className="flex flex-wrap items-baseline gap-2">
-                  <span className="text-[13px] font-medium text-ink-900">{slot.label}</span>
-                  <span className="tabular text-[11px] text-ink-400">建议 {slot.window}</span>
+                  <span className="text-[13px] font-medium text-fg">{slot.label}</span>
+                  <span className="tabular text-[11px] text-fg-subtle">建议 {slot.window}</span>
                   {entries.length === 0 ? (
-                    <span className="text-[11px] text-ink-500">未安排</span>
+                    <span className="text-[11px] text-fg-muted">未安排</span>
                   ) : null}
                 </div>
 
@@ -150,21 +150,21 @@ export function MealPlanPanel({
                   return (
                     <div
                       key={activity.key}
-                      className="rounded-md border border-ink-200 bg-ink-50/60 p-2.5"
+                      className="rounded-md border border-line bg-surface-2/60 p-2.5"
                     >
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
-                        <p className="text-[13px] font-medium text-ink-900">
+                        <p className="text-[13px] font-medium text-fg">
                           {place?.name ?? activity.title}
                         </p>
-                        <span className="tabular text-[12px] text-ink-600">
+                        <span className="tabular text-[12px] text-fg-muted">
                           {activity.start_time} – {activity.end_time}
                         </span>
                       </div>
 
-                      <dl className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-500">
+                      <dl className="mt-1.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-fg-muted">
                         <div className="flex gap-1">
                           <dt>费用</dt>
-                          <dd className={cn('tabular', costKnown ? 'text-ink-800' : 'text-ink-500')}>
+                          <dd className={cn('tabular', costKnown ? 'text-fg' : 'text-fg-muted')}>
                             {costKnown
                               ? `${formatMoney(activity.cost.amount, currency)}（${describeCostSource(activity.cost.source)}）`
                               : '价格待确认'}
@@ -178,19 +178,19 @@ export function MealPlanPanel({
                         {place?.rating !== null && place?.rating !== undefined ? (
                           <div className="flex gap-1">
                             <dt>评分</dt>
-                            <dd className="tabular text-ink-800">{place.rating}</dd>
+                            <dd className="tabular text-fg">{place.rating}</dd>
                           </div>
                         ) : null}
                       </dl>
 
                       {activity.reason ? (
-                        <p className="mt-1.5 text-[11px] leading-relaxed text-ink-600">
+                        <p className="mt-1.5 text-[11px] leading-relaxed text-fg-muted">
                           {activity.reason}
                         </p>
                       ) : null}
 
                       {expanded ? (
-                        <div className="mt-2 space-y-1 border-t border-ink-200 pt-2 text-[11px] leading-relaxed text-ink-500">
+                        <div className="mt-2 space-y-1 border-t border-line pt-2 text-[11px] leading-relaxed text-fg-muted">
                           <p>
                             地点来源：
                             {place
@@ -219,7 +219,7 @@ export function MealPlanPanel({
                           type="button"
                           onClick={() => setExpandedKey(expanded ? null : activity.key)}
                           aria-expanded={expanded}
-                          className="text-[11px] font-medium text-moss-700 hover:text-moss-900"
+                          className="text-[11px] font-medium text-brand hover:text-brand"
                         >
                           {expanded ? '收起依据' : '查看依据'}
                         </button>
@@ -245,13 +245,13 @@ export function MealPlanPanel({
 
       {/* 替换能力受限时把原因说清楚，而不是给一个点了没反应的按钮 */}
       {replaceBlockedReason ? (
-        <p className="flex items-start gap-1.5 border-t border-ink-200 pt-3 text-[11px] leading-relaxed text-warning-700">
+        <p className="flex items-start gap-1.5 border-t border-line pt-3 text-[11px] leading-relaxed text-warning-fg">
           <Info className="mt-0.5 size-3.5 shrink-0" aria-hidden />
           {replaceBlockedReason}
         </p>
       ) : null}
 
-      <p className="border-t border-ink-200 pt-3 text-[11px] leading-relaxed text-ink-500">
+      <p className="border-t border-line pt-3 text-[11px] leading-relaxed text-fg-muted">
         费用只汇总来源明确的字段（规则估算或 POI 返回）；来源未知的用餐标为「价格待确认」，
         不计入合计。营业时间与人均消费在 POI 未提供时一律显示未知，不做推测。
       </p>

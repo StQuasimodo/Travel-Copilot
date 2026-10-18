@@ -78,7 +78,7 @@ export function ImportPanel({ className }: { className?: string }) {
 
   return (
     <Card padding="lg" className={cn('space-y-4', className)}>
-      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-warning-500/30 bg-warning-50 px-3 py-2 text-[12px] leading-relaxed text-warning-700">
+      <p className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-warning-500/30 bg-warning-soft px-3 py-2 text-[12px] leading-relaxed text-warning-fg">
         <span className="font-semibold">后端尚未实现导入接口，此处提交不会保存。</span>
         <span>刷新页面后填写的内容会全部消失，也不会写入任何数据库。</span>
       </p>
@@ -95,8 +95,8 @@ export function ImportPanel({ className }: { className?: string }) {
               className={cn(
                 'inline-flex min-h-9 items-center gap-2 rounded-md border px-3.5 text-[13px] font-medium transition-colors',
                 active
-                  ? 'border-moss-700 bg-moss-50 text-moss-800'
-                  : 'border-ink-300 bg-white text-ink-700 hover:border-ink-400 hover:bg-ink-100',
+                  ? 'border-brand bg-brand-soft text-brand'
+                  : 'border-line bg-surface text-fg hover:border-line-strong hover:bg-surface-2',
               )}
             >
               <item.icon className="size-3.5" aria-hidden />
@@ -125,16 +125,16 @@ export function ImportPanel({ className }: { className?: string }) {
 
       {method === 'file' ? (
         <div className="space-y-2">
-          <span className="block text-[13px] font-medium text-ink-700">选择本地文件</span>
+          <span className="block text-[13px] font-medium text-fg">选择本地文件</span>
           <label
             className={cn(
               'flex cursor-pointer flex-col items-center gap-2 rounded-md border border-dashed px-4 py-6 text-center transition-colors',
-              'border-ink-300 bg-parchment hover:border-moss-400 hover:bg-moss-50',
+              'border-line bg-page hover:border-brand hover:bg-brand-soft',
             )}
           >
-            <FileUp className="size-5 text-ink-400" aria-hidden />
-            <span className="text-[13px] font-medium text-ink-800">选择 .txt / .md / .json 文件</span>
-            <span className="text-[12px] text-ink-500">
+            <FileUp className="size-5 text-fg-subtle" aria-hidden />
+            <span className="text-[13px] font-medium text-fg">选择 .txt / .md / .json 文件</span>
+            <span className="text-[12px] text-fg-muted">
               选择后只会显示文件名与大小，不会上传，也不会解析内容。
             </span>
             <input
@@ -147,13 +147,13 @@ export function ImportPanel({ className }: { className?: string }) {
           </label>
 
           {selectedFile ? (
-            <p className="flex flex-wrap items-center gap-2 rounded-md border border-ink-200 bg-ink-100 px-3 py-2 text-[12px] text-ink-700">
+            <p className="flex flex-wrap items-center gap-2 rounded-md border border-line bg-surface-2 px-3 py-2 text-[12px] text-fg">
               <Badge tone="muted">未上传</Badge>
               <span className="min-w-0 break-all font-medium">{selectedFile.name}</span>
-              <span className="tabular text-ink-500">{formatFileSize(selectedFile.size)}</span>
+              <span className="tabular text-fg-muted">{formatFileSize(selectedFile.size)}</span>
             </p>
           ) : (
-            <p className="text-[12px] text-ink-500">尚未选择文件。</p>
+            <p className="text-[12px] text-fg-muted">尚未选择文件。</p>
           )}
         </div>
       ) : null}
@@ -178,7 +178,7 @@ export function ImportPanel({ className }: { className?: string }) {
           </Field>
 
           {linkValue.trim() && !linkError ? (
-            <p className="rounded-md border border-warning-500/30 bg-warning-50 px-3 py-2 text-[12px] leading-relaxed text-warning-700">
+            <p className="rounded-md border border-warning-500/30 bg-warning-soft px-3 py-2 text-[12px] leading-relaxed text-warning-fg">
               格式看起来是网址，但<strong className="font-semibold">无法读取其内容</strong>：
               后端没有抓取模块，也不会绕过登录去取受限内容。这条链接不会被保存，更不会
               被当作经验来源。
@@ -187,13 +187,13 @@ export function ImportPanel({ className }: { className?: string }) {
         </div>
       ) : null}
 
-      <div className="flex flex-wrap items-center gap-3 border-t border-ink-200 pt-4">
+      <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
         <Button variant="secondary" disabled>
           提交导入（接口未实现）
         </Button>
-        <p className="text-[12px] leading-relaxed text-ink-500">
+        <p className="text-[12px] leading-relaxed text-fg-muted">
           后端实现
-          <code className="mx-1 rounded bg-ink-100 px-1 text-[11px]">POST /api/experiences/import</code>
+          <code className="mx-1 rounded bg-surface-2 px-1 text-[11px]">POST /api/experiences/import</code>
           之前，这里不会发出任何请求，也不会出现“导入成功”的提示。
         </p>
       </div>

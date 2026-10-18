@@ -593,9 +593,7 @@ export function MapLibreView({
     // 只有"连地图实例都建不起来"（例如地图库加载失败）才走这里：
     // 此时确实没有任何可展示的地图内容，用文字说明替代是合理的。
     return (
-      // map-frame：宽屏下由 .map-fill > .map-frame 规则撑满高度。
-    // 不用通配符选择器的原因见 app/globals.css 中该规则的注释。
-    <div className={cn('map-frame space-y-2', className)}>
+      <div className={cn('map-frame space-y-2', className)}>
         <Alert tone="danger" title="地图组件无法初始化">
           <p>{errorMessage ?? '地图组件无法初始化。'}</p>
           <p className="mt-1">
@@ -609,12 +607,18 @@ export function MapLibreView({
   }
 
   return (
-    <div className={cn('space-y-2', className)}>
+    /*
+     * map-frame：宽屏下由 `.map-fill .map-tone` 规则撑满高度。
+     * 这个类名必须加在**正常渲染分支**的根节点上 ——
+     * 它曾经被误加到上面的 error 分支，导致正常分支的地图容器
+     * 拿不到确定高度（塌成 2px），画布 0 高、地图完全空白且不报错。
+     */
+    <div className={cn('map-frame space-y-2', className)}>
       {/* map-tone：降低底图饱和度并叠一层暖调，让底图退为背景、
           标记与路线凸显出来。标记是独立的 DOM 层，不受画布 filter 影响，
           因此不会与底图一起被淡化。容器本身已是 relative，
           ::after 的绝对定位以它为基准。 */}
-      <div className="map-tone relative overflow-hidden rounded-xl border border-ink-200">
+      <div className="map-tone relative overflow-hidden rounded-xl border border-line">
         {/*
           高度通过 CSS 变量传递，而不是内联 height：
           内联样式的优先级高于类规则，一旦页面要"让地图铺满容器"
@@ -629,11 +633,11 @@ export function MapLibreView({
           aria-label="当日行程地图"
         />
         {status === 'loading' ? (
-          <div className="absolute inset-0 flex items-center justify-center bg-white/80">
-            <span className="flex items-center gap-2 text-[13px] text-ink-600">
+          <div className="absolute inset-0 flex items-center justify-center bg-surface/80">
+            <span className="flex items-center gap-2 text-[13px] text-fg-muted">
               <span
                 aria-hidden
-                className="size-4 animate-spin rounded-full border-2 border-moss-600 border-t-transparent"
+                className="size-4 animate-spin rounded-full border-2 border-brand border-t-transparent"
               />
               正在加载底图…
             </span>
@@ -649,14 +653,14 @@ export function MapLibreView({
             <button
               type="button"
               onClick={retryBasemap}
-              className="shrink-0 rounded border border-amber-300 bg-white px-2 py-0.5 font-medium text-amber-900 hover:bg-amber-100"
+              className="shrink-0 rounded border border-amber-300 bg-surface px-2 py-0.5 font-medium text-amber-900 hover:bg-amber-100"
             >
               重试
             </button>
           </div>
         ) : null}
         {!tile ? (
-          <div className="absolute inset-x-0 bottom-0 bg-white/90 p-2 text-[11px] text-ink-600">
+          <div className="absolute inset-x-0 bottom-0 bg-surface/90 p-2 text-[11px] text-fg-muted">
             未配置底图瓦片服务，仅显示地点与连线。
           </div>
         ) : null}
@@ -681,7 +685,7 @@ export function MapLibreView({
         hasSchematicLines={schematicPath.length >= 2}
       />
       {places.length > 1 ? (
-        <p className="px-1 text-[11px] leading-relaxed text-ink-400">
+        <p className="px-1 text-[11px] leading-relaxed text-fg-subtle">
           标记数字与时间轴序号一致。地点类型：
           {[...new Set(places.map((place) => ACTIVITY_KIND_LABELS[place.kind]))].join('、')}
         </p>
@@ -705,15 +709,15 @@ export function MapLibreView({
 function ExternalMapFallback({ places }: { places: RenderPoint[] }) {
   if (places.length === 0) {
     return (
-      <p className="text-[11px] leading-relaxed text-ink-500">
+      <p className="text-[11px] leading-relaxed text-fg-muted">
         当天没有带坐标的地点，因此也没有可跳转的外部地图链接。
       </p>
     );
   }
 
   return (
-    <div className="rounded-md border border-ink-200 bg-white/85 p-2.5">
-      <p className="text-[11px] font-medium text-ink-700">底图不可用，可直接在地图应用中打开：</p>
+    <div className="rounded-md border border-line bg-surface/85 p-2.5">
+      <p className="text-[11px] font-medium text-fg">底图不可用，可直接在地图应用中打开：</p>
       <ul className="mt-1.5 flex flex-wrap gap-x-3 gap-y-1">
         {places.map((place) => {
           const point = convert({ lng: place.lng, lat: place.lat }, 'wgs84', 'gcj02');
@@ -723,7 +727,7 @@ function ExternalMapFallback({ places }: { places: RenderPoint[] }) {
                 href={amapNavigationUrl(point.lng, point.lat, place.title)}
                 target="_blank"
                 rel="noreferrer noopener"
-                className="text-[11px] text-moss-700 underline-offset-2 hover:underline"
+                className="text-[11px] text-brand underline-offset-2 hover:underline"
               >
                 {place.index}. {place.title}
               </a>

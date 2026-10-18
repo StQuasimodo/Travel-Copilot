@@ -30,9 +30,9 @@ import type { TripSummary } from '@/lib/types';
 
 /** 与发现首页保持同一套按钮与栅格尺寸，两个主入口之间不能出现视觉漂移 */
 const PRIMARY_LINK_CLASSES =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-moss-800 px-5 text-[13px] font-medium text-white transition-colors hover:bg-moss-900';
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-brand px-5 text-[13px] font-medium text-brand-fg transition-colors hover:bg-brand';
 const SECONDARY_LINK_CLASSES =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-ink-300 bg-white px-5 text-[13px] font-medium text-ink-800 transition-colors hover:bg-ink-100';
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-line bg-surface px-5 text-[13px] font-medium text-fg transition-colors hover:bg-surface-2';
 const TRIP_GRID_CLASSES = 'grid gap-4 lg:grid-cols-2';
 
 interface LoadFailure {
@@ -149,19 +149,19 @@ export default function LibraryPage() {
       <AppHeader />
 
       <main>
-        <section className="border-b border-ink-200">
+        <section className="border-b border-line">
           <div className="mx-auto max-w-[1400px] px-4 py-10 sm:px-6 sm:py-14">
             <div className="flex flex-col gap-6 sm:flex-row sm:items-end sm:justify-between">
               <div className="min-w-0">
                 <p className="editorial-label">Library — Saved trips</p>
-                <h1 className="mt-3 font-serif text-[30px] leading-tight tracking-tight text-ink-900 sm:text-[40px]">
+                <h1 className="mt-3 font-serif text-[30px] leading-tight tracking-tight text-fg sm:text-[40px]">
                   收藏与行程库
                 </h1>
-                <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-ink-600">
+                <p className="mt-4 max-w-2xl text-[15px] leading-relaxed text-fg-muted">
                   这里陈列你在本机后端数据库里真实保存的行程，包括还没生成方案的草稿。
                   搜索、筛选与排序只在已取回的数据上做前端过滤，不会替你去"猜"还没规划的目的地。
                 </p>
-                <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-ink-500">
+                <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-fg-muted">
                   删除行程只影响本地数据库，不涉及任何上游服务。
                 </p>
               </div>
@@ -276,7 +276,7 @@ export default function LibraryPage() {
           {showLibraryEmpty ? <LibraryEmptyState /> : null}
 
           {activeFilterNotice !== null ? (
-            <p className="text-[12px] text-ink-500">{activeFilterNotice}</p>
+            <p className="text-[12px] text-fg-muted">{activeFilterNotice}</p>
           ) : null}
         </div>
       </main>
@@ -293,15 +293,15 @@ export default function LibraryPage() {
 function LibraryEmptyState() {
   return (
     <Card padding="lg" className="border-dashed">
-      <h2 className="flex items-center gap-2 text-sm font-semibold text-ink-900">
-        <Library className="size-4 text-ink-400" aria-hidden />
+      <h2 className="flex items-center gap-2 text-sm font-semibold text-fg">
+        <Library className="size-4 text-fg-subtle" aria-hidden />
         行程库还是空的
       </h2>
-      <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-ink-600">
+      <p className="mt-1.5 max-w-xl text-[13px] leading-relaxed text-fg-muted">
         后端连上了，但数据库里还没有任何行程。填写一次旅行需求就会在这里出现一条记录：
         创建后先是「草稿」，生成方案后变成「已生成」。没有 API Key 也能先看界面 ——
-        在 <code className="rounded bg-ink-100 px-1">backend</code> 目录运行{' '}
-        <code className="rounded bg-ink-100 px-1">python seed_demo.py</code>{' '}
+        在 <code className="rounded bg-surface-2 px-1">backend</code> 目录运行{' '}
+        <code className="rounded bg-surface-2 px-1">python seed_demo.py</code>{' '}
         可以创建一份明确标注为演示数据的行程。
       </p>
       <div className="mt-4 flex flex-wrap gap-3">

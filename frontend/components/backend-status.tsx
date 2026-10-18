@@ -49,8 +49,8 @@ export function BackendStatus() {
       <Alert tone="danger" title="无法连接后端服务">
         <p>{error}</p>
         <p className="mt-1">
-          请确认 FastAPI 已启动：在 <code className="rounded bg-ink-100 px-1">backend</code> 目录执行
-          <code className="ml-1 rounded bg-ink-100 px-1">
+          请确认 FastAPI 已启动：在 <code className="rounded bg-surface-2 px-1">backend</code> 目录执行
+          <code className="ml-1 rounded bg-surface-2 px-1">
             uv run uvicorn app.main:app --reload --port 8000
           </code>
         </p>
@@ -71,12 +71,12 @@ export function BackendStatus() {
   return (
     <Card padding="lg" className="space-y-3">
       <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-ink-900">服务状态</h2>
+        <h2 className="text-sm font-semibold text-fg">服务状态</h2>
         <span
           className={
             ready_for_planning
-              ? 'rounded-full bg-success-50 px-2.5 py-1 text-[11px] font-medium text-success-700'
-              : 'rounded-full bg-warning-50 px-2.5 py-1 text-[11px] font-medium text-warning-700'
+              ? 'rounded-full bg-success-soft px-2.5 py-1 text-[11px] font-medium text-success-fg'
+              : 'rounded-full bg-warning-soft px-2.5 py-1 text-[11px] font-medium text-warning-fg'
           }
         >
           {ready_for_planning ? '已就绪，可生成行程' : '尚未配置完整'}
@@ -96,19 +96,19 @@ export function BackendStatus() {
       </ul>
 
       {hints.length > 0 ? (
-        <div className="rounded-xl border border-ink-200 bg-parchment p-3">
-          <p className="text-[12px] font-medium text-ink-700">待配置项</p>
+        <div className="rounded-xl border border-line bg-page p-3">
+          <p className="text-[12px] font-medium text-fg">待配置项</p>
           <ul className="mt-1.5 space-y-1">
             {hints.map((hint) => (
-              <li key={hint} className="flex gap-2 text-[12px] leading-relaxed text-ink-600">
-                <span aria-hidden className="mt-1.5 size-1 shrink-0 rounded-full bg-ink-400" />
+              <li key={hint} className="flex gap-2 text-[12px] leading-relaxed text-fg-muted">
+                <span aria-hidden className="mt-1.5 size-1 shrink-0 rounded-full bg-surface-3" />
                 {hint}
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[11px] leading-relaxed text-ink-500">
-            在项目根目录的 <code className="rounded bg-white px-1">.env</code> 中填写后重启后端。
-            可参考 <code className="rounded bg-white px-1">.env.example</code>。
+          <p className="mt-2 text-[11px] leading-relaxed text-fg-muted">
+            在项目根目录的 <code className="rounded bg-surface px-1">.env</code> 中填写后重启后端。
+            可参考 <code className="rounded bg-surface px-1">.env.example</code>。
           </p>
         </div>
       ) : null}
@@ -132,12 +132,12 @@ function StatusRow({
   const dotClass = ready
     ? 'size-2 shrink-0 rounded-full bg-success-500'
     : 'size-2 shrink-0 rounded-full bg-warning-500';
-  const textClass = ready ? 'text-success-700' : sample ? 'text-warning-700' : 'text-ink-500';
+  const textClass = ready ? 'text-success-fg' : sample ? 'text-warning-fg' : 'text-fg-muted';
 
   return (
     <li className="flex items-center gap-2 text-[13px]">
       <span aria-hidden className={dotClass} />
-      <span className="text-ink-700">{label}</span>
+      <span className="text-fg">{label}</span>
       <span className={textClass}>{ready ? '已配置' : sample ? sampleLabel : '未配置'}</span>
     </li>
   );

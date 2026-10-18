@@ -80,18 +80,18 @@ export function ExperienceCard({
       // 示例数据用陶土色描边 + 浅底，与真实条目（白底灰边）在余光里就能区分
       className={cn(
         'overflow-hidden',
-        evidence.is_sample_data ? 'border-clay-300 bg-clay-50' : null,
+        evidence.is_sample_data ? 'border-accent bg-accent-soft' : null,
         className,
       )}
     >
       {evidence.is_sample_data ? (
-        <p className="flex items-center gap-2 border-b border-clay-200 bg-clay-100 px-4 py-2 text-[12px] font-semibold text-clay-800">
+        <p className="flex items-center gap-2 border-b border-accent-soft bg-accent-soft px-4 py-2 text-[12px] font-semibold text-accent">
           <ShieldAlert className="size-4 shrink-0" aria-hidden />
           示例数据，非真实游客经验 —— 不可作为出行依据
         </p>
       ) : isStyleExample ? (
-        <p className="flex items-center gap-2 border-b border-ink-200 bg-ink-100 px-4 py-2 text-[12px] font-medium text-ink-600">
-          <ShieldAlert className="size-4 shrink-0 text-ink-400" aria-hidden />
+        <p className="flex items-center gap-2 border-b border-line bg-surface-2 px-4 py-2 text-[12px] font-medium text-fg-muted">
+          <ShieldAlert className="size-4 shrink-0 text-fg-subtle" aria-hidden />
           状态样式示例，非真实数据 —— 占位内容，未取自任何来源
         </p>
       ) : null}
@@ -100,78 +100,78 @@ export function ExperienceCard({
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             {placeName ? (
-              <h3 className="flex items-center gap-1.5 font-serif text-lg leading-snug text-ink-900">
-                <MapPin className="size-4 shrink-0 text-ink-400" aria-hidden />
+              <h3 className="flex items-center gap-1.5 font-serif text-lg leading-snug text-fg">
+                <MapPin className="size-4 shrink-0 text-fg-subtle" aria-hidden />
                 {placeName}
               </h3>
             ) : (
-              <h3 className="text-[13px] font-medium text-ink-500">未关联到具体地点</h3>
+              <h3 className="text-[13px] font-medium text-fg-muted">未关联到具体地点</h3>
             )}
           </div>
           <Badge tone={CREDIBILITY_BADGE_TONE[credibility.kind]}>{credibility.label}</Badge>
         </div>
 
         {/* 来源行：平台、发布日期、获取日期三者都要露出，缺一不可追溯 */}
-        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-ink-500">
-          <li className="font-medium text-ink-700">{evidence.source_label}</li>
-          <li aria-hidden className="text-ink-300">
+        <ul className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-fg-muted">
+          <li className="font-medium text-fg">{evidence.source_label}</li>
+          <li aria-hidden className="text-fg-subtle">
             ·
           </li>
           <li>
             发布于{' '}
-            <span className="tabular text-ink-600">
+            <span className="tabular text-fg-muted">
               {evidence.published_at
                 ? formatRelativeAge(evidence.published_at, referenceIso)
                 : '未提供'}
             </span>
           </li>
-          <li aria-hidden className="text-ink-300">
+          <li aria-hidden className="text-fg-subtle">
             ·
           </li>
           <li>
             获取于{' '}
-            <span className="tabular text-ink-600">
+            <span className="tabular text-fg-muted">
               {formatRelativeAge(evidence.fetched_at, referenceIso)}
             </span>
           </li>
           {evidence.url ? (
             <>
-              <li aria-hidden className="text-ink-300">
+              <li aria-hidden className="text-fg-subtle">
                 ·
               </li>
-              <li className="flex min-w-0 items-center gap-1 text-ink-500">
+              <li className="flex min-w-0 items-center gap-1 text-fg-muted">
                 <ExternalLink className="size-3 shrink-0" aria-hidden />
                 <span className="truncate">原链接已记录，暂不可跳转</span>
               </li>
             </>
           ) : (
             <>
-              <li aria-hidden className="text-ink-300">
+              <li aria-hidden className="text-fg-subtle">
                 ·
               </li>
-              <li className="text-ink-400">未提供原链接</li>
+              <li className="text-fg-subtle">未提供原链接</li>
             </>
           )}
         </ul>
 
-        <p className="flex gap-2 text-[13px] leading-relaxed text-ink-700">
-          <Quote className="mt-0.5 size-3.5 shrink-0 text-ink-300" aria-hidden />
+        <p className="flex gap-2 text-[13px] leading-relaxed text-fg">
+          <Quote className="mt-0.5 size-3.5 shrink-0 text-fg-subtle" aria-hidden />
           <span className="min-w-0">{evidence.summary}</span>
         </p>
 
         {/* 可信度脚注：状态词 + 判断依据 + 来源数量 + 时间提醒 */}
-        <div className="space-y-1.5 border-t border-ink-200 pt-3">
+        <div className="space-y-1.5 border-t border-line pt-3">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             <span className="editorial-label">Credibility</span>
-            <span className="text-[13px] font-medium text-ink-800">{credibility.label}</span>
-            <span className="tabular text-[12px] text-ink-500">{sourceCountText}</span>
+            <span className="text-[13px] font-medium text-fg">{credibility.label}</span>
+            <span className="tabular text-[12px] text-fg-muted">{sourceCountText}</span>
             {evidence.contradictory ? (
               <Badge tone="warning">存在互相矛盾的说法</Badge>
             ) : null}
           </div>
-          <p className="text-[12px] leading-relaxed text-ink-600">{credibility.basis}</p>
+          <p className="text-[12px] leading-relaxed text-fg-muted">{credibility.basis}</p>
           {agingNote ? (
-            <p className="text-[12px] leading-relaxed text-warning-700">{agingNote}</p>
+            <p className="text-[12px] leading-relaxed text-warning-fg">{agingNote}</p>
           ) : null}
         </div>
       </div>

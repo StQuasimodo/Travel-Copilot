@@ -46,21 +46,21 @@ export function MobileTripDrawer({
         className="flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left"
       >
         <span className="min-w-0">
-          <span className="block truncate text-[13px] font-medium text-ink-900">{title}</span>
+          <span className="block truncate text-[13px] font-medium text-fg">{title}</span>
           {subtitle ? (
-            <span className="tabular mt-0.5 block truncate text-[11px] text-ink-500">
+            <span className="tabular mt-0.5 block truncate text-[11px] text-fg-muted">
               {subtitle}
             </span>
           ) : null}
         </span>
         {open ? (
-          <ChevronDown className="size-4 shrink-0 text-ink-500" aria-hidden />
+          <ChevronDown className="size-4 shrink-0 text-fg-muted" aria-hidden />
         ) : (
-          <ChevronUp className="size-4 shrink-0 text-ink-500" aria-hidden />
+          <ChevronUp className="size-4 shrink-0 text-fg-muted" aria-hidden />
         )}
       </button>
       {open ? (
-        <div className="scrollbar-slim max-h-[calc(70dvh-3.5rem)] overflow-y-auto border-t border-ink-200 p-4 pt-3">
+        <div className="scrollbar-slim max-h-[calc(70dvh-3.5rem)] overflow-y-auto border-t border-line p-4 pt-3">
           {children}
         </div>
       ) : null}
