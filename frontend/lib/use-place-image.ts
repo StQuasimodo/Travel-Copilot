@@ -35,6 +35,8 @@ export function usePlaceImage(
   options: { enabled?: boolean } = {},
 ): PlaceImageState {
   const enabled = options.enabled ?? true;
+  // 说明：是否「已经滚到可见」由调用方通过 enabled 传入，
+  // 这样 hook 本身不依赖 DOM 可见性，可测试性更好。
   const [state, setState] = useState<PlaceImageState>(INITIAL);
   /** 记录已经发起过查询的关键词，避免重复请求 */
   const requestedRef = useRef<string | null>(null);

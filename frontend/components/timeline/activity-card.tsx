@@ -18,6 +18,7 @@ import {
 import { useState } from 'react';
 
 import { Badge, Button } from '@/components/ui';
+import { PlaceImage } from '@/components/ui/place-image';
 import { ACTIVITY_KIND_CLASSES, ACTIVITY_KIND_HEX, ACTIVITY_KIND_ICONS, ACTIVITY_KIND_LABELS, CONFIDENCE_LABELS, SOURCE_LABELS } from '@/lib/activity-kinds';
 import {
   TRANSIT_MODE_LABELS,
@@ -28,6 +29,8 @@ import {
   formatDuration,
   isCostUnknown,
 } from '@/lib/format';
+import { useInView } from '@/lib/use-in-view';
+import { buildImageQuery, usePlaceImage } from '@/lib/use-place-image';
 import type { Activity } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -67,6 +70,21 @@ export function ActivityCard({
 }: ActivityCardProps) {
   const [expanded, setExpanded] = useState(false);
 
+  /*
+   * 卡片缩略图：只为真实 POI 请求，且**滚到可见才请求**。
+   *
+   * 放在这里而不是 return 之前：组件上方有提前 return 的分支，
+   * hook 必须无条件、按固定顺序调用，否则 React 会报错。
+   *
+   * 演示数据没有真实地点对应，用图源搜出的图不属于它；
+   * 一次性为整屏卡片发请求则会瞬间吃掉图源配额。
+   */
+  const { ref: cardRef, inView } = useInView<HTMLDivElement>();
+  const isRealPlace = Boolean(activity.place && activity.place.provider !== 'none');
+  const thumbnailQuery =
+    activity.place && isRealPlace ? buildImageQuery(activity.place) : null;
+  const { image } = usePlaceImage(thumbnailQuery, { enabled: inView && isRealPlace });
+
   const kindStyle = ACTIVITY_KIND_CLASSES[activity.kind];
   const Icon = ACTIVITY_KIND_ICONS[activity.kind];
   const leg = activity.transit_from_previous;
@@ -102,7 +120,7 @@ export function ActivityCard({
   }
 
   return (
-    <div className="relative pl-12" id={`activity-${activity.key}`}>
+    <div ref={cardRef} className="relative pl-12" id={`activity-${activity.key}`}>
       {/* 时间轴节点：选中时放大并换成主色，与地图高亮呼应。
           背景色取自 ACTIVITY_KIND_HEX（与地图 Marker 同源），避免动态拼接 Tailwind 类名
           导致这些 class 无法被 Tailwind 扫描到。 */}
@@ -146,7 +164,23 @@ export function ActivityCard({
               ) : null}
             </div>
 
-            <h4 className="mt-1.5 truncate text-sm font-medium text-fg">{activity.title}</h4>
+            <div className="mt-1.5 flex items-start gap-2.5">
+              {/*
+               * 缩略图只占 56px 宽：面板本身只有 24rem，再大的图会把标题挤成折行。
+               * 比例固定为 4:3，保证不同地点之间卡片高度一致，不会因为图片比例参差
+               * 导致时间轴上下抖动。
+               */}
+              <PlaceImage
+                src={image?.url}
+                alt={`${activity.title} 的缩略图`}
+                kind={activity.kind}
+                aspect="thumb"
+                rounded="rounded-md"
+                className="w-14 shrink-0"
+                attribution={null}
+              />
+              <div className="min-w-0 flex-1">
+                <h4 className="truncate text-sm font-medium text-fg">{activity.title}</h4>
 
             <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-fg-muted">
               <span className="inline-flex items-center gap-1">
@@ -164,6 +198,9 @@ export function ActivityCard({
               ) : (
                 <span className="text-fg-subtle">费用未知</span>
               )}
+            </div>
+
+              </div>
             </div>
 
             {/* 从上一站过来的交通摘要，让"交通耗时已计入"这件事可见 */}
