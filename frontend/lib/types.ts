@@ -570,3 +570,32 @@ export interface ApiErrorBody {
     };
   };
 }
+
+
+/** 图片检索结果。四种状态必须区分，不能都当成"没有图片"。 */
+export interface ImageAsset {
+  provider: string;
+  image_id: string;
+  url: string;
+  thumb_url: string | null;
+  width: number | null;
+  height: number | null;
+  author_name: string;
+  author_url: string | null;
+  source_page_url: string | null;
+  /** 可直接展示的署名，含图源与摄影师 */
+  attribution: string;
+  /** 检索关键词，用于人工复核匹配度 */
+  query: string;
+}
+
+export type ImageSearchStatus = 'ok' | 'no_result' | 'failed' | 'unconfigured';
+
+export interface ImageSearchResponse {
+  status: ImageSearchStatus;
+  image: ImageAsset | null;
+  provider: string;
+  from_cache: boolean;
+  error_code: string | null;
+  error_message: string | null;
+}

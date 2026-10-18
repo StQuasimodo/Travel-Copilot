@@ -351,3 +351,43 @@ class ApiUsage(Base):
     total_tokens: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     errors: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class PlaceImage(Base):
+    """地点图片的持久映射。
+
+    为什么需要落库而不是只放内存缓存：
+    用户要求"不要每次刷新都随机换图"。图源（Unsplash）同关键词检索的结果
+    顺序可能变化，若只缓存在进程内，重启后端或缓存过期后同一地点会换一张图，
+    视觉上像是图片在跳变。落库后同一检索键永久绑定同一张图，
+    直到有人显式清除该记录。
+    """
+
+    __tablename__ = "place_images"
+    __table_args__ = (
+        UniqueConstraint("query_key", name="uq_place_images_query_key"),
+        Index("ix_place_images_provider", "provider"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    """规范化的检索键（provider|关键词|方向|用途），保证同一查询命中同一条记录"""
+    query_key: Mapped[str] = mapped_column(String(300), nullable=False)
+    provider: Mapped[str] = mapped_column(String(30), nullable=False)
+    """ok = 已找到图；no_result = 图源明确无结果；failed = 图源调用失败（可重试）"""
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="ok")
+
+    image_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    thumb_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    width: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    height: Mapped[int | None] = mapped_column(Integer, nullable=True)
+
+    author_name: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    author_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_page_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    """原始检索词，便于人工复核匹配度"""
+    query: Mapped[str] = mapped_column(String(200), nullable=False)
+
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)

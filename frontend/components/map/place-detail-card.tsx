@@ -4,6 +4,7 @@ import { Clock, MapPin, Navigation, Star, X } from 'lucide-react';
 import { useEffect } from 'react';
 
 import { PlaceImage } from '@/components/ui/place-image';
+import { buildImageQuery, usePlaceImage } from '@/lib/use-place-image';
 import { ACTIVITY_KIND_LABELS, SOURCE_LABELS } from '@/lib/activity-kinds';
 import { amapNavigationUrl, formatDistance, formatMoney } from '@/lib/format';
 import type { Activity } from '@/lib/types';
@@ -32,6 +33,16 @@ export function PlaceDetailCard({
   className?: string;
 }) {
   const place = activity.place;
+
+  /*
+   * 只为**真实 POI** 请求图片。
+   * 演示数据（provider === 'none'）没有真实地点与之对应，
+   * 用图源搜出来的图并不属于它 —— 拿它当实景就是在编造。
+   * 这类地点直接显示渐变占位。
+   */
+  const isRealPlace = Boolean(place && place.provider !== 'none');
+  const imageQuery = place && isRealPlace ? buildImageQuery(place) : null;
+  const { image } = usePlaceImage(imageQuery, { enabled: isRealPlace });
 
   // Esc 关闭：浮层是覆盖在地图上的，用户需要能快速退出
   useEffect(() => {
@@ -65,10 +76,13 @@ export function PlaceDetailCard({
       {/* 主图 + 关闭按钮。关闭按钮压在图右上，用半透明底保证在亮暗图上都可见 */}
       <div className="relative shrink-0">
         <PlaceImage
+          src={image?.url}
           alt={`${place.name}的图片`}
           kind={place.kind}
           aspect="video"
           rounded="rounded-none"
+          attribution={image?.attribution}
+          attributionHref={image?.source_page_url ?? undefined}
         />
         <button
           type="button"

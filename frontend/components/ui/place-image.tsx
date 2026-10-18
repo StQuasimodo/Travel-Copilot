@@ -9,13 +9,12 @@ import { cn } from '@/lib/utils';
 /**
  * 统一的地点图片组件。
  *
- * 当前项目没有可用的旅行摄影素材（外部图库要么已停服、要么不可靠，
- * 随机会带来版权与失效风险），因此**默认走渐变占位**：
- * 用活动类型的语义色做柔和渐变 + 类型图标，既是缺失图片时的精致回退，
- * 也让时间轴与详情卡片在同一地点上保持视觉一致。
+ * 四条状态都用同一套尺寸占位，因此任何状态切换都不会引起布局跳动：
+ *   - 无图 / 请求中 / 请求失败 → 类型色渐变 + 类型图标（符合当前主题的精致占位）
+ *   - 有图 → 实际图片，加载中显示骨架
  *
- * 一旦接入有明确授权的图片，只需给 `src` 传值，其余状态（加载中、
- * 加载失败、比例裁剪）已经就绪，不需要改调用方。
+ * 署名由 `attribution` 传入并在图面下方小字展示 —— 这是图源许可的硬性要求，
+ * 所以放在组件内部渲染，而不是交给调用方「记得加上」。
  */
 export type ImageAspect = 'video' | 'square' | 'wide' | 'thumb';
 
@@ -34,16 +33,21 @@ export function PlaceImage({
   className,
   rounded = 'rounded-lg',
   showIcon = true,
+  attribution,
+  attributionHref,
 }: {
   /** 真实图片地址。为空时使用渐变占位 */
   src?: string | null;
-  /** 无障碍替代文本。占位态下也必须有意义 */
   alt: string;
   kind: ActivityKind;
   aspect?: ImageAspect;
   className?: string;
   rounded?: string;
   showIcon?: boolean;
+  /** 图源署名。有图片且有署名时展示，满足许可要求 */
+  attribution?: string | null;
+  /** 署名指向的来源页（通常是图源站点） */
+  attributionHref?: string | null;
 }) {
   const [state, setState] = useState<'idle' | 'loaded' | 'failed'>('idle');
   const Icon = ACTIVITY_KIND_ICONS[kind];
@@ -64,7 +68,7 @@ export function PlaceImage({
           style={{
             backgroundImage: `linear-gradient(135deg, color-mix(in oklab, var(--kind-${kind}) 22%, transparent), color-mix(in oklab, var(--kind-${kind}) 6%, transparent) 60%, transparent)`,
           }}
-          // 占位图不是内容，对读屏器隐藏；文本信息由相邻标题承担
+          // 占位不是内容，对读屏器隐藏；地点信息由相邻标题承担
           aria-hidden
         >
           {showIcon ? (
@@ -76,7 +80,6 @@ export function PlaceImage({
         </div>
       ) : (
         <>
-          {/* 加载中：浅色骨架，避免布局跳动（容器已有固定比例） */}
           {state === 'idle' ? (
             <div className="absolute inset-0 animate-pulse bg-surface-3" aria-hidden />
           ) : null}
@@ -95,6 +98,24 @@ export function PlaceImage({
           />
         </>
       )}
+
+      {/* 署名：只在真的显示了外部图片时出现。占位图不需要署名 */}
+      {!useFallback && attribution ? (
+        <p className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-2 pb-1 pt-4 text-[10px] leading-tight text-white/90">
+          {attributionHref ? (
+            <a
+              href={attributionHref}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="pointer-events-auto underline decoration-white/40 underline-offset-2 hover:text-white"
+            >
+              {attribution}
+            </a>
+          ) : (
+            attribution
+          )}
+        </p>
+      ) : null}
     </div>
   );
 }

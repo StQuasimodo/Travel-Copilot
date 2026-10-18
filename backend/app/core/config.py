@@ -88,6 +88,15 @@ class Settings(BaseSettings):
     cache_poi_ttl_seconds: int = Field(default=86400, ge=0)
     cache_route_ttl_seconds: int = Field(default=1800, ge=0)
 
+    # ── 图片图源 ──────────────────────────────────────────────
+    # auto: 配了 Key 就用对应图源，没配则降级为本地渐变占位
+    image_provider: str = "auto"
+    # 密钥只允许存在于服务端环境变量，绝不进入响应体、日志或构建产物
+    unsplash_access_key: str = ""
+    unsplash_timeout_seconds: float = 8.0
+    # 检索结果缓存时长（秒）。默认 24h；配合持久映射可把配额消耗降到最低
+    image_cache_ttl_seconds: float = 86400.0
+
     # ── 游客经验数据源 ────────────────────────────────────────
     travel_notes_provider: str = "fixture"
     travel_notes_api_key: str = ""

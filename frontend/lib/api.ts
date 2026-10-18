@@ -11,6 +11,7 @@ import type {
   ApiErrorBody,
   CreateTripPayload,
   HealthResponse,
+  ImageSearchResponse,
   MapConfigResponse,
   MapDiagnoseReport,
   MapProviderInfo,
@@ -260,4 +261,27 @@ export async function safeFetch<T>(
   } catch {
     return { data: fallback, failed: true };
   }
+}
+
+
+/**
+ * 按关键词检索一张图片。
+ *
+ * 只读、幂等，且服务端有持久映射 —— 同一关键词永远返回同一张图，
+ * 因此前端可以放心在需要时调用，不必担心"图片跳变"。
+ */
+export function searchImage(params: {
+  query: string;
+  orientation?: 'landscape' | 'portrait' | 'squarish';
+  purpose?: 'cover' | 'card';
+}): Promise<ImageSearchResponse> {
+  const search = new URLSearchParams({
+    query: params.query,
+    orientation: params.orientation ?? 'landscape',
+    purpose: params.purpose ?? 'cover',
+  });
+  return request<ImageSearchResponse>(`/api/images/search?${search.toString()}`, {
+    // 图片检索可能触发图源请求，给它比默认更宽的时间
+    timeoutMs: 12_000,
+  });
 }
