@@ -218,7 +218,9 @@ class AmapClient:
 
         url = f"{self._base_url}{path}"
         client = await self._get_client()
-        max_attempts = 2  # 首次 + 1 次重试；不对配额/鉴权错误重试
+        # 首次 + 2 次重试。只为并发量超限（10021）这类瞬时问题准备；
+        # 日配额耗尽与鉴权错误不重试 —— 重试只会浪费时间。
+        max_attempts = 3
         last_error: Exception | None = None
 
         for attempt in range(1, max_attempts + 1):
@@ -270,7 +272,13 @@ class AmapClient:
                     info_code = str(payload.get("infocode", "unknown"))
                     info = str(payload.get("info", "未知错误"))
                     error = AmapResponseError(info_code, info, path)
-                    # 鉴权/配额问题重试没有意义，直接抛出
+                    # 10021 是**并发量**超限，属于瞬时问题：退避后重试通常能成功
+                    # （实测规划流程会并发调用 POI 检索，很容易瞬时打满 QPS）。
+                    # 日调用量超限（10003/10020/10029 等）重试没有意义，直接抛出。
+                    if info_code == "10021" and attempt < max_attempts:
+                        last_error = error
+                        await asyncio.sleep(1.0 * attempt)
+                        continue
                     raise error
 
             if attempt < max_attempts:
@@ -432,7 +440,10 @@ class AmapClient:
                 "types": types,
                 "radius": min(max(radius_meters, 100), 50000),
                 "page_size": min(page_size, 25),
-                "show_fields": "business",
+                # 必须带上 photos：行程规划走的是周边搜索，
+                # 少了这个字段，所有地点都会没有图片 ——
+                # 而关键字搜索有 photos，会造成"手动搜索有图、行程里没图"的怪异现象。
+                "show_fields": "business,photos",
             },
             operation="周边搜索",
         )

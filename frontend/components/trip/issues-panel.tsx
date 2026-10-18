@@ -104,8 +104,18 @@ export function IssuesPanel({ issues, selectedDayIndex = null, onSelectDay }: Is
                         <p className="min-w-0 flex-1 text-sm leading-relaxed text-fg">
                           {issue.message}
                         </p>
-                        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                          {issue.place_name ? <Badge tone="neutral">{issue.place_name}</Badge> : null}
+                        {/*
+                         * 这里不能加 shrink-0：真实行程的地点名往往很长
+                         * （"杭州西湖风景名胜区-湖滨公园"），加上 shrink-0 后
+                         * 这一行拒绝收缩，在 390px 手机上会横向溢出到视口外。
+                         * 改为可收缩 + 允许换行，长名称用 truncate 截断。
+                         */}
+                        <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+                          {issue.place_name ? (
+                            <Badge tone="neutral" className="max-w-full truncate">
+                              {issue.place_name}
+                            </Badge>
+                          ) : null}
                           <Badge tone="muted" className="font-mono">
                             {issue.code}
                           </Badge>

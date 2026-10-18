@@ -6,7 +6,7 @@ LLM 返回的内容一律先当作不可信输入，用这里的模型校验后�
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -63,7 +63,11 @@ class LLMMealSuggestion(BaseModel):
     model_config = ConfigDict(extra="ignore")
 
     day_index: Annotated[int, Field(ge=0, le=20)]
-    slot: ActivityKind = ActivityKind.MEAL
+    # 用餐时段，不是活动类型。
+    # 此处原为 ActivityKind，但调度器比较的是 slot == "lunch"，
+    # 提示词示例又写成 "meal" —— 三处互不一致，模型一旦返回非活动类型的值
+    # 整份草稿就会校验失败。允许 "meal" 兜底，兼容模型沿用旧示例。
+    slot: Literal["breakfast", "lunch", "dinner", "meal"] = "lunch"
     area_hint: str | None = Field(default=None, max_length=80)
     cuisine_hint: str | None = Field(default=None, max_length=80)
     provider_place_id: str | None = Field(

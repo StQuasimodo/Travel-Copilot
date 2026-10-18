@@ -263,7 +263,9 @@ async def test_timeout_is_retried_and_classified() -> None:
     with pytest.raises(UpstreamError) as excinfo:
         await client.search_places(keywords="测试")
     assert excinfo.value.code is ErrorCode.UPSTREAM_TIMEOUT
-    assert attempts["count"] == 2, "应重试一次后放弃"
+    # 首次 + 2 次重试 = 3 次。重试次数从 2 提到 3 是为了让并发量超限（10021）
+    # 有一次额外退避机会 —— 实测规划流程很容易瞬时打满高德 QPS。
+    assert attempts["count"] == 3, "应重试两次后放弃"
 
 
 @pytest.mark.asyncio

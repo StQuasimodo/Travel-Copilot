@@ -83,7 +83,9 @@ class Settings(BaseSettings):
 
     # ── 成本与限流 ────────────────────────────────────────────
     planner_max_candidates: int = Field(default=40, ge=5, le=200)
-    external_api_concurrency: int = Field(default=4, ge=1, le=16)
+    # 高德免费 Key 的并发额度很小（实测规划流程并发检索会触发 10021），
+    # 默认降到 2；追求速度可在 .env 调高，但要自己承担限流风险
+    external_api_concurrency: int = Field(default=2, ge=1, le=16)
     plan_rate_limit_seconds: int = Field(default=60, ge=0, le=3600)
     cache_poi_ttl_seconds: int = Field(default=86400, ge=0)
     cache_route_ttl_seconds: int = Field(default=1800, ge=0)

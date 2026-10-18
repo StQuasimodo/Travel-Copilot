@@ -117,7 +117,7 @@ PLAN_SYSTEM_PROMPT = """你是一位严谨的旅行规划顾问。你的任务�
     }
   ],
   "meals": [
-    {"day_index": 0, "slot": "meal", "area_hint": "南京东路", "cuisine_hint": "本帮菜", "note": "避开正午高峰"}
+    {"day_index": 0, "slot": "lunch", "area_hint": "南京东路", "cuisine_hint": "本帮菜", "note": "避开正午高峰"}
   ],
   "overall_advice": "整体建议与注意事项，120 字以内"
 }

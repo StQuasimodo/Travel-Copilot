@@ -171,6 +171,9 @@ def _upsert_place(session: Session, trip_id: str, place: Place) -> PlaceRow:
     row.source = place.source.value
     row.confidence = place.confidence.value
     row.raw_tags = list(place.raw_tags)
+    # 高德 POI 自带实景图。漏写这一行会导致：接口手动搜索有图，
+    # 但存进行程后全部变回无图 —— 读取侧一直在等这个字段
+    row.photo_urls = list(place.photo_urls)
     row.fetched_at = place.fetched_at
     session.flush()
     return row

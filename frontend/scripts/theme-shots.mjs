@@ -14,7 +14,7 @@ const BASE = 'http://localhost:3000';
 const PORT = 9910;
 const BROWSER = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const OUT = path.join(process.cwd(), 'scripts', 'screenshots', 'v2');
-const TRIP = '4acab8a60ac5428a9b8ef44c669ff2b8';
+const TRIP = process.env.SHOWCASE_TRIP || 'c789b707669d433da33165ee0ca90c74';
 
 const PAGES = [
   { url: '/', file: 'discover', name: '发现' },
