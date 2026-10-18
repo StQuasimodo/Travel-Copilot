@@ -230,3 +230,111 @@ def test_query_key_is_stable_and_distinguishes_params() -> None:
     assert a != d
     # 键里不应包含原始关键词（避免超长与特殊字符问题）
     assert "西湖" not in a
+
+# ── 别名解析 ──────────────────────────────────────────────
+
+
+def test_alias_maps_chinese_place_to_english_query() -> None:
+    """中文地名必须被解析成图库更容易命中的英文词。
+
+    实测中文查询准确率 1/5、英文 4/4（docs/IMAGE_SOURCES.md）。
+    """
+    from app.services.images.aliases import resolve_query
+
+    assert resolve_query("西湖") == "West Lake Hangzhou"
+    assert resolve_query("故宫 北京") == "Forbidden City Beijing"
+
+
+def test_alias_appends_kind_suffix_without_duplicates() -> None:
+    from app.services.images.aliases import resolve_query
+
+    meal = resolve_query("楼外楼", kind="meal")
+    assert "restaurant" in meal
+    # 不允许出现重复词
+    assert len(meal.split()) == len(set(meal.lower().split()))
+
+
+def test_unknown_place_falls_back_to_original_text() -> None:
+    """没有别名的地点沿用原名，不编造英文名。"""
+    from app.services.images.aliases import resolve_query
+
+    assert resolve_query("某某公园", "杭州") == "某某公园 杭州"
+
+
+def test_longest_alias_wins() -> None:
+    from app.services.images.aliases import resolve_query
+
+    # 「西湖」与「西溪湿地」都在表里；带"西溪湿地"的文本必须命中后者
+    assert resolve_query("西溪湿地公园") == "Xixi Wetland Hangzhou"
+
+
+# ── 高德 POI 图片解析 ────────────────────────────────────
+
+
+def test_amap_parses_photo_urls_and_drops_invalid() -> None:
+    """高德 POI 自带的实景图必须被提取，且非法 URL 要被丢弃。
+
+    图源优先级：POI 自带图（匹配度 100%）> 关键词检索图。
+    这里丢掉 photos 字段，等于放着最准的图源不用。
+    """
+    from app.services.amap.client import AmapClient
+
+    place = AmapClient._parse_place(
+        {
+            "id": "B000A7BM4H",
+            "name": "西湖",
+            "location": "120.149,30.246",
+            "type": "风景名胜;公园广场;公园",
+            "biz_ext": {},
+            "photos": [
+                {"title": "西湖", "url": "https://store.is.autonavi.com/showpic/a"},
+                {"url": "not-a-url"},
+                {"bad": "structure"},
+                {"url": "https://store.is.autonavi.com/showpic/b"},
+            ],
+        }
+    )
+    assert place is not None
+    assert place.photo_urls == [
+        "https://store.is.autonavi.com/showpic/a",
+        "https://store.is.autonavi.com/showpic/b",
+    ]
+
+
+def test_amap_without_photos_yields_empty_list() -> None:
+    """没有配图的 POI 必须得到空列表，而不是报错或编造 URL。"""
+    from app.services.amap.client import AmapClient
+
+    place = AmapClient._parse_place(
+        {
+            "id": "X1",
+            "name": "某餐厅",
+            "location": "120.1,30.1",
+            "type": "餐饮服务;中餐厅",
+            "biz_ext": {},
+        }
+    )
+    assert place is not None
+    assert place.photo_urls == []
+
+
+def test_place_serializes_photo_urls() -> None:
+    """photo_urls 必须出现在 API 响应里，否则前端拿不到。"""
+    from datetime import datetime, timezone
+
+    from app.schemas.enums import ActivityKind, Confidence, DataSource
+    from app.schemas.place import Place
+
+    place = Place(
+        provider="amap",
+        coordinate_system="gcj02",
+        provider_place_id="B1",
+        name="西湖",
+        kind=ActivityKind.SIGHTSEEING,
+        location={"lng": 120.149, "lat": 30.246},
+        source=DataSource.AMAP,
+        confidence=Confidence.VERIFIED,
+        fetched_at=datetime.now(timezone.utc),
+        photo_urls=["https://example.test/a.jpg"],
+    )
+    assert place.model_dump(mode="json")["photo_urls"] == ["https://example.test/a.jpg"]

@@ -171,7 +171,7 @@ export function ActivityCard({
                * 导致时间轴上下抖动。
                */}
               <PlaceImage
-                src={image?.url}
+                src={activity.place?.photo_urls?.[0] ?? image?.url}
                 alt={`${activity.title} 的缩略图`}
                 kind={activity.kind}
                 aspect="thumb"

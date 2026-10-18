@@ -329,6 +329,19 @@ class AmapClient:
         if isinstance(address, list):  # 高德偶尔把 address 返回成空数组
             address = None
 
+        # 高德 POI 实景图（show_fields=photos）。
+        # 这是匹配度最高的图源 —— 图片属于该 POI 本身。
+        # 解析失败或字段缺失时留空，绝不拼造 URL。
+        photo_urls: list[str] = []
+        raw_photos = raw.get("photos")
+        if isinstance(raw_photos, list):
+            for item in raw_photos:
+                if not isinstance(item, dict):
+                    continue
+                url = item.get("url")
+                if isinstance(url, str) and url.startswith(("http://", "https://")):
+                    photo_urls.append(url)
+
         return Place(
             provider_place_id=poi_id,
             name=name,
@@ -345,6 +358,7 @@ class AmapClient:
             confidence=Confidence.VERIFIED,
             fetched_at=datetime.now(timezone.utc),
             raw_tags=[str(raw.get("typecode") or "")] if raw.get("typecode") else [],
+            photo_urls=photo_urls,
         )
 
     async def search_places(

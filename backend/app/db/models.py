@@ -162,6 +162,12 @@ class Place(Base):
     raw_tags: Mapped[list[str]] = mapped_column(
         JSON, default=list, server_default="[]", nullable=False
     )
+    # 高德 POI 自带实景图（show_fields=photos）。存 JSON 而不单独建表：
+    # 图片是 POI 的属性，跟着 POI 读写最自然。
+    # 这是匹配度最高的图源 —— 图片属于这个 POI 本身。
+    photo_urls: Mapped[list[str]] = mapped_column(
+        JSON, default=list, server_default="[]", nullable=False
+    )
     fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
 
     sources: Mapped[list[PlaceSource]] = relationship(

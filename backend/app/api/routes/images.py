@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.db.session import get_db
 from app.schemas.image import ImageAssetOut, ImageSearchResponse
 from app.services.images import ImageOrientation, ImagePurpose, get_image_service
+from app.services.images.aliases import resolve_query
 
 logger = logging.getLogger(__name__)
 
@@ -29,8 +30,11 @@ def search_image(
     db: Session = Depends(get_db),
 ) -> ImageSearchResponse:
     service = get_image_service()
+    # 把中文地名解析成图库更容易命中的检索词（实测英文查询准确率显著更高）。
+    # 解析结果会记进 place_images.query，便于人工复核到底搜了什么。
+    resolved = resolve_query(query)
     result = service.lookup(
-        query,
+        resolved or query,
         db=db,
         orientation=orientation,
         purpose=purpose,
@@ -49,6 +53,7 @@ def search_image(
             source_page_url=result.asset.source_page_url,
             attribution=result.asset.attribution,
             query=result.asset.query,
+            resolved_query=resolved or query,
         )
         if result.asset
         else None

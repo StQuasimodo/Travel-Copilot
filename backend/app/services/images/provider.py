@@ -68,10 +68,16 @@ class ImageAsset:
 
     @property
     def attribution(self) -> str:
-        """一句话署名，供 UI 直接展示。"""
+        """一句话署名，供 UI 直接展示。
+
+        刻意写「参考图」而不是「图片」：图源是按关键词检索的通用图库，
+        返回的是与关键词相关的照片，**不保证是该地点的实拍**。
+        实测中文关键词的匹配度并不可靠（见 docs/IMAGE_SOURCES.md 的抽查记录），
+        所以不能让它以「实景」的身份出现在界面上。
+        """
         if self.author_name:
-            return f"图片来自 {self.provider} · {self.author_name}"
-        return f"图片来自 {self.provider}"
+            return f"参考图 · {self.provider} · {self.author_name}"
+        return f"参考图 · {self.provider}"
 
 
 class ImageSearchError(Exception):

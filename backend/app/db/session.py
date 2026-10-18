@@ -68,6 +68,7 @@ def init_db() -> None:
     _repair_broken_place_foreign_key(engine)
     _migrate_provider_columns(engine)
     _migrate_place_unique_constraint(engine)
+    _ensure_place_photo_urls(engine)
 
 
 # places 表在引入 Provider 架构前的遗留列。这些列在新模型中已不存在。
@@ -156,6 +157,10 @@ def _missing_column_expression(name: str) -> str | None:
     if name == "provider_place_id":
         # 正常情况下由上面的 COALESCE 分支处理；这里只是兜底，避免出现 NULL
         return "COALESCE(\"amap_poi_id\", 'legacy-unknown')"
+    if name == "photo_urls":
+        # 历史数据从未抓取过高德图片，只能给空数组。
+        # 不能填任何占位 URL —— 那会让前端把编造的地址当成真实图片。
+        return "'[]'"
     if name in {"kind"}:
         return "'sightseeing'"
     if name in {"ticket_source", "cost_source"}:
@@ -461,3 +466,31 @@ def get_db() -> Iterator[Session]:
         raise
     finally:
         session.close()
+
+
+def _ensure_place_photo_urls(engine: Engine) -> None:
+    """给已有的 places 表补上 photo_urls 列。
+
+    为什么单独写一个而不是依赖 create_all：`create_all` 只建**缺失的表**，
+    不会给已存在的表加列。历史库因此会缺这一列，读取地点时直接报
+    "no such column: places.photo_urls"。
+
+    补列用 ALTER TABLE ADD COLUMN 就够（不像 provider 那样需要回填语义）：
+    历史数据从未抓取过高德图片，空数组是唯一正确的取值，
+    不能填任何占位 URL —— 那会让前端把编造的地址当成真实图片。
+    """
+    from sqlalchemy import text
+
+    with engine.connect() as connection:
+        existing = {
+            row[1]
+            for row in connection.exec_driver_sql('PRAGMA table_info("places")').fetchall()
+        }
+        if not existing:
+            return  # 表还不存在，create_all 会按新模型建好
+        if "photo_urls" in existing:
+            return
+        connection.exec_driver_sql(
+            'ALTER TABLE "places" ADD COLUMN "photo_urls" JSON DEFAULT \'[]\' NOT NULL'
+        )
+        connection.commit()

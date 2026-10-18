@@ -443,6 +443,7 @@ def _place_from_row(row: PlaceRow) -> Place:
         confidence=Confidence(row.confidence),
         fetched_at=row.fetched_at,
         raw_tags=list(row.raw_tags or []),
+        photo_urls=list(row.photo_urls or []),
     )
 
 

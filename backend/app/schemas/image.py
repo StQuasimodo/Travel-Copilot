@@ -25,6 +25,9 @@ class ImageAssetOut(BaseModel):
     attribution: str = Field(description="可直接展示的一句话署名")
 
     query: str = Field(description="检索用的关键词，用于人工复核匹配度")
+    resolved_query: str = Field(
+        default="", description="实际发给图源的检索词（中文地名会被解析成更易命中的形式）"
+    )
 
 
 class ImageSearchResponse(BaseModel):

@@ -129,6 +129,13 @@ export interface Place {
   confidence: Confidence;
   fetched_at: string;
   raw_tags: string[];
+  /**
+   * 地图服务商 POI 自带的实景图。
+   *
+   * 这是匹配度最高的图源 —— 图片属于这个地点本身，不像关键词检索
+   * 那样可能返回别处。存在时优先使用，不消耗外部图库配额。
+   */
+  photo_urls: string[];
 }
 
 export interface RouteLeg {

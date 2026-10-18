@@ -163,6 +163,10 @@ class Place(BaseModel):
     confidence: Confidence = Confidence.VERIFIED
     fetched_at: datetime
     raw_tags: list[str] = Field(default_factory=list)
+    # 高德 POI 自带的实景图（show_fields=photos）。
+    # 这是**匹配度最高**的图源：图片属于这个 POI 本身，
+    # 不像关键词检索那样可能返回别的地方。为空表示该 POI 没有配图。
+    photo_urls: list[str] = Field(default_factory=list)
 
     @property
     def ref(self) -> PlaceRef:

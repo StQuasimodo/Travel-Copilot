@@ -76,13 +76,19 @@ export function PlaceDetailCard({
       {/* 主图 + 关闭按钮。关闭按钮压在图右上，用半透明底保证在亮暗图上都可见 */}
       <div className="relative shrink-0">
         <PlaceImage
-          src={image?.url}
+          /*
+           * 图源优先级：
+           *   1. 地图服务商 POI 自带实景图 —— 图片就是这个地点，匹配度最高
+           *   2. 外部图库按关键词检索的参考图 —— 实测匹配度不稳，仅作兜底
+           *   3. 类型色渐变占位
+           */
+          src={place.photo_urls?.[0] ?? image?.url}
           alt={`${place.name}的图片`}
           kind={place.kind}
           aspect="video"
           rounded="rounded-none"
-          attribution={image?.attribution}
-          attributionHref={image?.source_page_url ?? undefined}
+          attribution={place.photo_urls?.length ? null : image?.attribution}
+          attributionHref={place.photo_urls?.length ? undefined : (image?.source_page_url ?? undefined)}
         />
         <button
           type="button"
@@ -100,6 +106,15 @@ export function PlaceDetailCard({
       </div>
 
       <div className="scrollbar-slim min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+        {/* 图片说明：图源是按关键词检索的通用图库，不保证是该地点实拍。
+            不加这句会让一张不相关的照片看起来像"这个地方长这样"。 */}
+        {/* 只有走外部图库时才需要这句说明；POI 自带图就是该地点的实景 */}
+        {!place.photo_urls?.length && image ? (
+          <p className="text-[11px] leading-relaxed text-fg-subtle">
+            上方为按关键词检索的参考图，不保证是该地点实拍。
+          </p>
+        ) : null}
+
         {/* 名称与类别 */}
         <div className="space-y-1">
           <div className="flex items-start justify-between gap-2">
