@@ -21,6 +21,7 @@ import { AppHeader } from '@/components/app-header';
 import { MapView } from '@/components/map';
 import { DayTimeline } from '@/components/timeline/day-timeline';
 import { EditToolbar } from '@/components/trip/edit-toolbar';
+import { PlaceDetailCard } from '@/components/map/place-detail-card';
 import { DayExperiencePanel } from '@/components/trip/day-experience-panel';
 import { IssuesPanel } from '@/components/trip/issues-panel';
 import { MealPlanPanel } from '@/components/trip/meal-plan-panel';
@@ -115,6 +116,12 @@ export default function TripWorkspacePage() {
   const [notice, setNotice] = useState<Notice | null>(null);
   const [selectedDayIndex, setSelectedDayIndex] = useState(0);
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
+  /*
+   * 面板收起状态。收起后地图获得全部宽度 —— 这是左侧图标栏「地图」按钮的真实作用。
+   * 用 window 自定义事件与 NavRail 通信：面板只存在于本页，
+   * 为它引入全局 Context 会让 layout 承担不该知道的页面细节。
+   */
+  const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
   const [planning, setPlanning] = useState(false);
   // 用于「重新加载」按钮：递增即可重跑下面的加载 effect
@@ -307,6 +314,22 @@ export default function TripWorkspacePage() {
   const safeDayIndex = days.length === 0 ? 0 : Math.min(Math.max(selectedDayIndex, 0), days.length - 1);
   const selectedDay = days[safeDayIndex] ?? null;
   const selectedDayActivities = selectedDay ? selectedDay.activities : [];
+
+  /* 左侧图标栏「地图」按钮通过自定义事件切换面板收起 */
+  useEffect(() => {
+    const onToggle = () => setPanelCollapsed((previous) => !previous);
+    window.addEventListener('toggle-planner-panel', onToggle);
+    return () => window.removeEventListener('toggle-planner-panel', onToggle);
+  }, []);
+
+  /*
+   * 当前选中的活动对象。用于右侧详情浮层。
+   * 必须从 selectedDayActivities 里取 —— 直接用全局 activities 会在切换日期后
+   * 仍显示不属于当天的地点。
+   */
+  const selectedActivity = selectedKey
+    ? (selectedDayActivities.find((item) => item.key === selectedKey) ?? null)
+    : null;
   const hasAnyActivity = days.some((day) => day.activities.length > 0);
   const isEmpty = detail !== null && (detail.plan_version === 0 || !hasAnyActivity);
   const mutationBlocked = planning || busyKey !== null;
@@ -586,7 +609,7 @@ export default function TripWorkspacePage() {
                  */}
                 <div
                   className={cn(
-                    'order-1 lg:fixed lg:inset-x-0 lg:top-14 lg:bottom-0 lg:z-0',
+                    'order-1 lg:fixed lg:left-16 lg:right-0 lg:top-14 lg:bottom-0 lg:z-0',
                     hideMapOnMobile && 'hidden lg:block',
                   )}
                 >
@@ -598,11 +621,31 @@ export default function TripWorkspacePage() {
                   />
                 </div>
 
+                {/*
+                 * 右侧地点详情浮层。
+                 *
+                 * 与左侧行程面板共用玻璃令牌，形成左右平衡。
+                 * 外层 pointer-events-none + 内层 auto：浮层之外的区域仍然可以
+                 * 拖动地图，不会被一层透明容器挡住交互。
+                 * 只在宽屏出现 —— 手机上详情由底部抽屉承担，再叠一层会互相遮挡。
+                 */}
+                {selectedActivity && selectedActivity.place ? (
+                  <div className="pointer-events-none fixed right-6 top-19 z-20 hidden lg:block">
+                    <PlaceDetailCard
+                      activity={selectedActivity}
+                      onClose={() => setSelectedKey(null)}
+                      className="pointer-events-auto"
+                    />
+                  </div>
+                ) : null}
+
                 {/* 行程面板：宽屏下同样相对视口固定，悬浮在地图左侧。
                     与地图同属 fixed 层，用 z-10 保证压在图上。 */}
                 <div
                   className={cn(
-                    'order-2 space-y-5 lg:fixed lg:bottom-5 lg:left-5 lg:top-19 lg:z-10 lg:w-[24rem] lg:space-y-0 xl:w-[26rem]',
+                    'order-2 space-y-5 lg:fixed lg:bottom-5 lg:left-20 lg:top-19 lg:z-10 lg:w-[24rem] lg:space-y-0 xl:w-[26rem]',
+                    // 收起后彻底移出布局，让地图拿到全部宽度
+                    panelCollapsed && 'lg:hidden',
                   )}
                 >                  <div className="glass-panel scrollbar-slim flex flex-col overflow-hidden rounded-md lg:h-full lg:overflow-y-auto">
                     {/* 面板头部：始终可见，承担"我在编辑哪一天"与日期切换 */}
