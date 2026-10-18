@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import re
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -76,6 +77,15 @@ INTEREST_QUERIES: dict[str, list[tuple[str, str]]] = {
 }
 
 # 高德 POI 类型码首位 → 行程活动类型
+# 已逐一验证 https 可用的高德图片域名（curl 实测 200）：
+#   store.is.autonavi.com     —— POI 官方图
+#   aos-cdn-image.amap.com    —— 用户点评图（Content-Type 是 octet-stream，但内容为 jpg）
+#   aos-comment.amap.com      —— 点评图（备用域名）
+# 只对这批域名做协议升级；其它域名可能只支持 http，盲改会导致图片彻底加载不出来。
+_HTTPS_PHOTO_HOSTS = re.compile(
+    r"^http://(?:store\.is\.autonavi\.com|aos-cdn-image\.amap\.com|aos-comment\.amap\.com)/"
+)
+
 _CATEGORY_PREFIX_TO_KIND: dict[str, ActivityKind] = {
     "05": ActivityKind.MEAL,
     "06": ActivityKind.SHOPPING,
@@ -339,7 +349,16 @@ class AmapClient:
                 if not isinstance(item, dict):
                     continue
                 url = item.get("url")
-                if isinstance(url, str) and url.startswith(("http://", "https://")):
+                if not isinstance(url, str):
+                    continue
+                # 高德会混着返回 http 与 https 两种图片地址。
+                # 页面若跑在 https 下，http 图片会被浏览器当作混合内容直接拦截
+                # （控制台报 Mixed Content，图片不显示）。
+                # store.is.autonavi.com 实测 https 可用，因此统一升级。
+                # 只对已确认支持 https 的域名改写，不对任意 URL 盲改协议。
+                if url.startswith("http://") and _HTTPS_PHOTO_HOSTS.search(url):
+                    url = "https://" + url[len("http://") :]
+                if url.startswith(("http://", "https://")):
                     photo_urls.append(url)
 
         return Place(

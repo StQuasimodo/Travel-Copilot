@@ -338,3 +338,35 @@ def test_place_serializes_photo_urls() -> None:
         photo_urls=["https://example.test/a.jpg"],
     )
     assert place.model_dump(mode="json")["photo_urls"] == ["https://example.test/a.jpg"]
+
+
+def test_amap_upgrades_http_photo_to_https() -> None:
+    """高德会混着返回 http 与 https 图片地址。
+
+    https 页面加载 http 图片会被浏览器当作混合内容拦截（图片不显示，
+    控制台报 Mixed Content）。store.is.autonavi.com 实测 https 可用，
+    因此统一升级 —— 但只对已确认的域名，不盲改任意 URL。
+    """
+    from app.services.amap.client import AmapClient
+
+    place = AmapClient._parse_place(
+        {
+            "id": "B1",
+            "name": "灵隐寺",
+            "location": "120.1,30.2",
+            "type": "风景名胜",
+            "biz_ext": {},
+            "photos": [
+                {"url": "http://store.is.autonavi.com/showpic/a"},
+                {"url": "https://store.is.autonavi.com/showpic/b"},
+                {"url": "http://unknown-cdn.example.com/c.jpg"},
+            ],
+        }
+    )
+    assert place is not None
+    assert place.photo_urls == [
+        "https://store.is.autonavi.com/showpic/a",
+        "https://store.is.autonavi.com/showpic/b",
+        # 未知域名不升级：它可能只支持 http，盲改会导致图片彻底加载不出来
+        "http://unknown-cdn.example.com/c.jpg",
+    ]
