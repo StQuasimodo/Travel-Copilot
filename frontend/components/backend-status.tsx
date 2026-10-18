@@ -58,7 +58,15 @@ export function BackendStatus() {
     );
   }
 
-  const { dependencies, ready_for_planning, hints } = health;
+  const { dependencies, ready_for_planning, hints, travel_notes_provider } = health;
+  /*
+   * 经验数据源不能只看依赖布尔值。
+   *
+   * 后端默认启用 FixtureNoteProvider（示例数据），`travel_notes` 因此为 true；
+   * 若照搬成绿色"已配置"，用户会以为已经接入了真实的游客经验数据源 ——
+   * 而实际上那些内容全是示例。这里按 provider 名称区分三态。
+   */
+  const notesIsFixture = /fixture|sample|mock/i.test(travel_notes_provider ?? '');
 
   return (
     <Card padding="lg" className="space-y-3">
@@ -79,7 +87,12 @@ export function BackendStatus() {
         <StatusRow label="DeepSeek 模型（生成行程）" ready={dependencies.deepseek} />
         <StatusRow label="高德 Web 服务（地点与路线）" ready={dependencies.amap_web_service} />
         <StatusRow label="高德 JS API（前端地图）" ready={dependencies.amap_js_api} />
-        <StatusRow label="游客经验数据源" ready={dependencies.travel_notes} soft />
+        <StatusRow
+          label="游客经验数据源"
+          ready={dependencies.travel_notes && !notesIsFixture}
+          sample={dependencies.travel_notes && notesIsFixture}
+          sampleLabel="仅示例数据"
+        />
       </ul>
 
       {hints.length > 0 ? (
@@ -103,23 +116,29 @@ export function BackendStatus() {
   );
 }
 
-function StatusRow({ label, ready, soft }: { label: string; ready: boolean; soft?: boolean }) {
+function StatusRow({
+  label,
+  ready,
+  sample,
+  sampleLabel = '示例数据',
+}: {
+  label: string;
+  ready: boolean;
+  /** 已接入但只是示例数据 —— 既不是"已配置"也不是"未配置"，必须单独表达 */
+  sample?: boolean;
+  sampleLabel?: string;
+}) {
+  // 已配置用绿色；"仅示例数据"与"未配置"都不是真实可用状态，同用琥珀色
+  const dotClass = ready
+    ? 'size-2 shrink-0 rounded-full bg-success-500'
+    : 'size-2 shrink-0 rounded-full bg-warning-500';
+  const textClass = ready ? 'text-success-700' : sample ? 'text-warning-700' : 'text-ink-500';
+
   return (
     <li className="flex items-center gap-2 text-[13px]">
-      <span
-        aria-hidden
-        className={
-          ready
-            ? 'size-2 shrink-0 rounded-full bg-success-500'
-            : soft
-              ? 'size-2 shrink-0 rounded-full bg-ink-400'
-              : 'size-2 shrink-0 rounded-full bg-warning-500'
-        }
-      />
+      <span aria-hidden className={dotClass} />
       <span className="text-ink-700">{label}</span>
-      <span className={ready ? 'text-success-700' : 'text-ink-500'}>
-        {ready ? '已配置' : '未配置'}
-      </span>
+      <span className={textClass}>{ready ? '已配置' : sample ? sampleLabel : '未配置'}</span>
     </li>
   );
 }
