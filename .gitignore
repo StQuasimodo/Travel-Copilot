@@ -123,3 +123,8 @@ commit-message.txt
 .commit-msg*
 *_commit_msg.txt
 *commit-msg*.txt
+
+# 本地启动日志（临时产物）
+_run.log
+_run.err
+*.run.log
