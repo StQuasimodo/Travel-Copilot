@@ -135,7 +135,15 @@ export function MapLibreView({
 
   // 真实路线折线（已验证/未验证分开处理）
   const routes = useMemo(() => {
-    const collected: { key: string; verified: boolean; path: [number, number][] }[] = [];
+    const collected: {
+      key: string;
+      /** 起点活动 key，用于判断选中态与哪一段相关 */
+      fromKey: string;
+      /** 终点活动 key —— 选中该活动时应高亮通向它的这段路线 */
+      toKey: string;
+      verified: boolean;
+      path: [number, number][];
+    }[] = [];
     for (const activity of activities) {
       const leg = activity.transit_from_previous;
       if (!leg || leg.polyline.length < 2) continue;
@@ -146,12 +154,30 @@ export function MapLibreView({
       if (path.length < 2) continue;
       collected.push({
         key: `${leg.from_key}->${leg.to_key}:${leg.mode}`,
+        fromKey: leg.from_key,
+        toKey: leg.to_key,
         verified: leg.verified,
         path,
       });
     }
     return collected;
   }, [activities, sourceCoordSystem]);
+
+  /*
+   * 选中活动时，高亮"通向它的那段路线"。
+   *
+   * 为什么高亮入站而不是出站：用户点某个地点时，关心的是"我怎么到这里"，
+   * 这正是行程卡里"到下一站"那段信息的反向。高亮出站路线会让选中态
+   * 语义变成"从这里出发"，与卡片上的表述冲突。
+   *
+   * 单独成层而不是改现有层宽度：现有层承载"所有路线"，
+   * 改它会在取消选中时留下粗细不一致的残留；独立图层可以直接清空。
+   */
+  const highlightedRoute = useMemo(() => {
+    if (!selectedKey) return null;
+    const match = routes.find((route) => route.toKey === selectedKey);
+    return match ? match.path : null;
+  }, [routes, selectedKey]);
 
   const hasRealRoutes = routes.length > 0;
 
@@ -355,7 +381,12 @@ export function MapLibreView({
         const draw = () => {
           if (cancelled) return;
 
-          for (const id of ['route-verified', 'route-unverified', 'schematic']) {
+          for (const id of [
+            'route-verified',
+            'route-unverified',
+            'route-highlight',
+            'schematic',
+          ]) {
             if (map.getLayer(id)) map.removeLayer(id);
             if (map.getSource(id)) map.removeSource(id);
           }
@@ -405,6 +436,34 @@ export function MapLibreView({
                 'line-width': 3,
                 'line-opacity': 0.5,
                 'line-dasharray': [2, 2],
+              },
+            });
+          }
+
+          if (highlightedRoute && highlightedRoute.length >= 2) {
+            /*
+             * 高亮层画在普通路线之上：更宽的描边 + 更高不透明度 + 外发光。
+             * 用「加粗叠一层」而不是「改原层颜色」：原层同时承载其它路段，
+             * 改它会让未选中的路段也一起变色，分不清哪段是当前关注的。
+             */
+            map.addSource('route-highlight', {
+              type: 'geojson',
+              data: {
+                type: 'Feature',
+                properties: {},
+                geometry: { type: 'LineString', coordinates: highlightedRoute },
+              },
+            });
+            map.addLayer({
+              id: 'route-highlight',
+              type: 'line',
+              source: 'route-highlight',
+              layout: { 'line-cap': 'round', 'line-join': 'round' },
+              paint: {
+                'line-color': '#253B32',
+                'line-width': 7,
+                'line-opacity': 0.5,
+                'line-blur': 4,
               },
             });
           }
@@ -507,7 +566,9 @@ export function MapLibreView({
     return () => {
       cancelled = true;
     };
-  }, [status, places, routes, schematicPath, selectedKey, onSelectActivity]);
+    // highlightedRoute 由 routes + selectedKey 派生，但 effect 内直接引用了它，
+    // 显式列入依赖才能与真实依赖一致（它是 useMemo，引用稳定，不会引起多余重绘）
+  }, [status, places, routes, schematicPath, selectedKey, highlightedRoute, onSelectActivity]);
 
   // 4) 选中项变化时平滑移动到该点（不改变缩放级别）
   useEffect(() => {
