@@ -13,7 +13,7 @@
 from __future__ import annotations
 
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timezone
 
 from app.core.config import Settings, get_settings
@@ -171,6 +171,31 @@ async def gather_candidates(
         for places in fallback_results:
             merge(places)
 
+    # ── 必去地点：单独精确检索，确保进入候选集 ──────────────
+    # 用户明确要求的地点是硬约束，不能因为兴趣分类没覆盖到就消失。
+    # 这里逐个用名称检索（量很小，最多 10 个），取名称最接近的一个。
+    must_visit_resolved: dict[str, str] = {}
+    for name in constraints.must_visit_names:
+        try:
+            found = await client.search_places(
+                keywords=name, city=constraints.destination, page_size=3
+            )
+        except AppError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - 单个必去地点检索失败不应中断整次规划
+            logger.warning(
+                "planner.must_visit_query_failed",
+                extra={"name": name, "error": str(exc)[:200]},
+            )
+            continue
+        if not found:
+            continue
+        # 名称完全一致优先，其次取长度最接近的（"西湖"优先于"西湖文化广场"）
+        exact = [place for place in found if place.name == name]
+        best = exact[0] if exact else min(found, key=lambda place: abs(len(place.name) - len(name)))
+        collected.setdefault(best.ref.composite_id, best)
+        must_visit_resolved[name] = best.provider_place_id
+
     candidates = list(collected.values())[:limit]
 
     # 游客经验：数据源不可用时不阻塞规划，但要在响应中说明
@@ -290,6 +315,33 @@ async def plan_trip(
         )
         if excluded:
             candidates = [place for place in candidates if place.provider_place_id not in excluded]
+
+        # ── 必去地点：反查候选中对应的 POI，回填到约束里供校验器使用 ──
+        # 用 replace 而不是直接赋值：PlanningConstraints 是 frozen dataclass，
+        # 就地改动会让"同样的输入得到同样的约束"这条性质失效。
+        # 与 must_visit_names **按位置一一对应**：找不到时留空串占位，
+        # 否则后面的名字会整体错位，校验器就会拿着 A 的 ID 去检查 B。
+        resolved_must_visit: list[str] = []
+        for name in constraints.must_visit_names:
+            exact = [
+                place
+                for place in candidates
+                if place.name == name and place.provider_place_id not in resolved_must_visit
+            ]
+            if exact:
+                resolved_must_visit.append(exact[0].provider_place_id)
+                continue
+            near = [
+                place
+                for place in candidates
+                if name in place.name and place.provider_place_id not in resolved_must_visit
+            ]
+            resolved_must_visit.append(
+                min(near, key=lambda place: abs(len(place.name) - len(name))).provider_place_id
+                if near
+                else ""
+            )
+        constraints = replace(constraints, must_visit_poi_ids=tuple(resolved_must_visit))
 
         # 复用上一次已经取到的地点数据，避免重复检索与重复计费
         reused_ids: set[str] = set()

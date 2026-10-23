@@ -11,6 +11,7 @@ from typing import Annotated
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from app.schemas.enums import Interest, Pace, Tolerance, WalkingTolerance
+from app.schemas.enums import BudgetMode, TransportMode, TravelPreference
 
 MAX_TRIP_DAYS = 14
 MIN_TRIP_DAYS = 1
@@ -55,6 +56,30 @@ class TravelRequest(BaseModel):
     crowd_tolerance: Tolerance = Tolerance.MEDIUM
     transfer_tolerance: Tolerance = Tolerance.MEDIUM
 
+    # ── Trip Setup 新增：出发地与交通 ──────────────────────────
+    # 出发地用于后续城际交通规划。未填写就是**未知**，
+    # 不能假定为用户当前位置 —— 那会凭空引入一个用户没说的假设。
+    departure_location: Annotated[str | None, Field(default=None, max_length=60)] = None
+    # 用户希望的交通方式。空列表表示"没选"，不等于"暂不确定"。
+    transport_modes: Annotated[list[TransportMode], Field(default_factory=list, max_length=6)]
+
+    # ── Trip Setup 新增：必去与排除 ────────────────────────────
+    # 必去地点是**硬约束**：规划必须尝试纳入，纳入不了要给出原因，
+    # 不允许静默丢弃（见 planner/validators.py 的 MUST_VISIT_* 规则）。
+    must_visit_places: Annotated[list[str], Field(default_factory=list, max_length=10)]
+    excluded_places: Annotated[list[str], Field(default_factory=list, max_length=10)]
+
+    # ── Trip Setup 新增：每日时间与饮食 ────────────────────────
+    daily_end_time: time = time(21, 0)
+    dietary_preferences: Annotated[str | None, Field(default=None, max_length=160)] = None
+
+    # ── Trip Setup 新增：预算三态与旅行偏好 ────────────────────
+    # budget_mode 显式表达「未知 / 不限 / 具体金额」。
+    # 只用 total_budget 是否为 null 无法区分"没想好"与"不限"，
+    # 而这两者对超支校验的含义完全相反。
+    budget_mode: BudgetMode = BudgetMode.UNKNOWN
+    travel_preferences: Annotated[list[TravelPreference], Field(default_factory=list, max_length=6)]
+
     notes: Annotated[str | None, Field(default=None, max_length=500)] = None
 
     @field_validator("destination")
@@ -81,6 +106,65 @@ class TravelRequest(BaseModel):
             if item not in seen:
                 seen.append(item)
         return seen
+
+    @field_validator("transport_modes", "travel_preferences", mode="after")
+    @classmethod
+    def _dedupe_enum_lists(cls, value: list) -> list:
+        """去重但保持用户选择的顺序。
+
+        用 list(dict.fromkeys(...)) 而不是 set：顺序是用户点击的先后，
+        直接转 set 会打乱它，界面上回填时选择顺序就变了。
+        """
+        return list(dict.fromkeys(value))
+
+    @field_validator("must_visit_places", "excluded_places", mode="after")
+    @classmethod
+    def _clean_place_names(cls, value: list[str]) -> list[str]:
+        """去掉空白项与重复项，保留用户填写顺序。"""
+        seen: list[str] = []
+        for item in value:
+            cleaned = (item or "").strip()
+            if cleaned and cleaned not in seen:
+                seen.append(cleaned)
+        return seen
+
+    @model_validator(mode="after")
+    def _resolve_budget(self) -> TravelRequest:
+        """预算三态必须自洽。
+
+        SPECIFIED 却没有金额、或 UNKNOWN/UNLIMITED 却带着金额，
+        都会让下游的超支校验读到互相矛盾的输入 ——
+        例如"不限预算"却传了 500 元，越支就会被谎报为超支。
+        """
+        mode = self.budget_mode
+        if mode is BudgetMode.SPECIFIED:
+            if self.total_budget is None:
+                raise ValueError("选择具体预算时必须填写金额")
+        elif self.total_budget is not None:
+            # 显式给了金额却选了未知/不限：以金额为准，把它拉回 SPECIFIED，
+            # 而不是悄悄丢掉用户填的数字
+            object.__setattr__(self, "budget_mode", BudgetMode.SPECIFIED)
+        return self
+
+    @model_validator(mode="after")
+    def _resolve_daily_window(self) -> TravelRequest:
+        """每日时间窗必须是一个有效区间。"""
+        if self.daily_end_time <= self.wake_up_time:
+            raise ValueError("每日结束时间必须晚于出发时间")
+        return self
+
+    @model_validator(mode="after")
+    def _check_must_visit_conflicts(self) -> TravelRequest:
+        """同一个地点不能既必去又排除。
+
+        用户可能在不同步骤里各填一次，静默保留其中一个会让规划行为
+        与界面显示不一致 —— 必须明确报错让用户自己决定。
+        """
+        overlap = set(self.must_visit_places) & set(self.excluded_places)
+        if overlap:
+            names = "、".join(sorted(overlap))
+            raise ValueError(f"这些地点同时出现在必去与排除中：{names}")
+        return self
 
     @model_validator(mode="after")
     def _resolve_dates(self) -> TravelRequest:

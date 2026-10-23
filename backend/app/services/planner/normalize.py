@@ -117,6 +117,13 @@ class PlanningConstraints:
     crowd_tolerance: Tolerance
     transfer_tolerance: Tolerance
     notes: str | None
+    # 用户明确要求的必去地点（原始名称）。
+    # 保持原始名称而非 POI ID：检索发生在 gather_candidates 阶段，
+    # normalize 是纯函数，不在这里碰网络。
+    # 放在最后是因为 dataclass 不允许默认值后跟无默认值字段。
+    must_visit_names: tuple[str, ...] = ()
+    # 检索成功后回填的 POI ID，供校验器检查是否真的进了行程。
+    must_visit_poi_ids: tuple[str, ...] = ()
 
     def date_for_day(self, day_index: int) -> date:
         return self.start_date + timedelta(days=day_index)
@@ -142,6 +149,7 @@ def normalize_request(trip_id: str, request: TravelRequest) -> PlanningConstrain
         duration_days=request.resolved_days,
         traveler_count=request.traveler_count,
         interest_labels=tuple(item.value for item in request.interests),
+        must_visit_names=tuple(request.must_visit_places),
         pace=request.pace,
         daily_activity_min=minimum,
         daily_activity_max=maximum,

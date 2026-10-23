@@ -100,6 +100,35 @@ class TripPreference(Base):
     crowd_tolerance: Mapped[str] = mapped_column(String(10), default="medium", nullable=False)
     transfer_tolerance: Mapped[str] = mapped_column(String(10), default="medium", nullable=False)
     notes: Mapped[str | None] = mapped_column(Text, nullable=True)
+
+    # ── Trip Setup 新增（见 docs/TRIP_SPEC.md）──────────────────
+    # 出发地：可空。空值表示"用户没说"，不是"从当前位置出发"。
+    departure_location: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    # 交通方式 / 必去 / 排除 / 旅行偏好都用 JSON 存列表：
+    # 它们只有"有/没有"和顺序，没有需要索引查询的语义。
+    transport_modes: Mapped[list[str]] = mapped_column(
+        JSON, default=list, server_default="[]", nullable=False
+    )
+    must_visit_places: Mapped[list[str]] = mapped_column(
+        JSON, default=list, server_default="[]", nullable=False
+    )
+    excluded_places: Mapped[list[str]] = mapped_column(
+        JSON, default=list, server_default="[]", nullable=False
+    )
+    travel_preferences: Mapped[list[str]] = mapped_column(
+        JSON, default=list, server_default="[]", nullable=False
+    )
+    # 每日结束时间。默认 21:00，与 wake_up_time 一起构成时间窗。
+    daily_end_time: Mapped[str] = mapped_column(
+        String(5), default="21:00", server_default="21:00", nullable=False
+    )
+    dietary_preferences: Mapped[str | None] = mapped_column(String(160), nullable=True)
+    # 预算三态：unknown / unlimited / specified。
+    # 只靠 total_budget 是否为 NULL 无法区分"没想好"与"不限"。
+    budget_mode: Mapped[str] = mapped_column(
+        String(20), default="unknown", server_default="unknown", nullable=False
+    )
+
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
     )

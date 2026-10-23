@@ -76,8 +76,10 @@ class PlanValidator:
             issues.extend(self._check_meals(day_index, activities))
             issues.extend(self._check_backtracking(day_index, activities))
             issues.extend(self._check_day_length(day_index, activities))
+            issues.extend(self._check_daily_window(day_index, activities))
         issues.extend(self._check_budget(days))
         issues.extend(self._check_unverified_data(days))
+        issues.extend(self._check_must_visit(days))
         return issues
 
     # ── 规则 1-2：地点真实存在、坐标有效 ──────────────────────
@@ -339,6 +341,11 @@ class PlanValidator:
         self, days: list[tuple[int, list[Activity], list[RouteLeg]]]
     ) -> list[ValidationIssue]:
         budget = self._constraints.request.total_budget
+        # total_budget 为 None 同时覆盖两种语义：
+        #   BudgetMode.UNKNOWN   —— 用户没想好，谈不上超支
+        #   BudgetMode.UNLIMITED —— 明确不限，更不该报超支
+        # TravelRequest 的校验器保证这两种情况下金额必为 None，
+        # 所以这里不需要再区分。
         if budget is None:
             return []
 
@@ -489,6 +496,99 @@ class PlanValidator:
         ]
 
     # ── 透明度：未核实数据提示 ────────────────────────────────
+
+    # ── 规则：必去地点必须落地 ──────────────────────────────
+
+    def _check_must_visit(
+        self, days: list[tuple[int, list[Activity], list[RouteLeg]]]
+    ) -> list[ValidationIssue]:
+        """用户指定的必去地点如果没有进入行程，必须明确告知。
+
+        为什么单独成规则而不是让模型自己注意：必去地点是**硬约束**。
+        规划可能因为营业时间、路线不可达或天数不足而放不进去，
+        但那是需要用户知情的决策点，不能静默丢弃 ——
+        用户会以为"已经安排好了"，出发后才发现没去成。
+
+        两种失败分开报，因为用户的下一步动作不同：
+          - 检索阶段就没找到 → 改地名（MUST_VISIT_NOT_FOUND）
+          - 找到了但排不进 → 改条件（MUST_VISIT_MISSING）
+        """
+        issues: list[ValidationIssue] = []
+        names = self._constraints.must_visit_names
+        if not names:
+            return issues
+
+        scheduled = {
+            activity.place.provider_place_id
+            for _, activities, _ in days
+            for activity in activities
+            if activity.place is not None
+        }
+        # 按位置对应：pipeline 用空串占位，保证索引与 names 对齐
+        resolved = self._constraints.must_visit_poi_ids
+
+        for index, name in enumerate(names):
+            poi_id = resolved[index] if index < len(resolved) else ""
+            if not poi_id:
+                issues.append(
+                    ValidationIssue(
+                        code=IssueCode.MUST_VISIT_NOT_FOUND,
+                        severity=IssueSeverity.WARNING,
+                        message=f"没有找到「{name}」对应的真实地点，请检查名称或换个说法。",
+                        place_name=name,
+                    )
+                )
+                continue
+            if poi_id in scheduled:
+                continue
+            issues.append(
+                ValidationIssue(
+                    code=IssueCode.MUST_VISIT_MISSING,
+                    severity=IssueSeverity.WARNING,
+                    message=(
+                        f"你要求必去的「{name}」没能排进行程，"
+                        "通常是当天时间不足或与其他安排冲突。"
+                        "可以增加天数、放慢节奏，或移除这一项。"
+                    ),
+                    place_name=name,
+                )
+            )
+        return issues
+
+    # ── 规则：不得超出用户设定的每日结束时间 ────────────────
+
+    def _check_daily_window(
+        self, day_index: int, activities: list[Activity]
+    ) -> list[ValidationIssue]:
+        """行程结束时间超出用户设定的每日时间窗时给出提示。
+
+        用 WARNING 而不是 ERROR：用户可能愿意为某个景点多留一会儿，
+        这是偏好而非硬性错误。但必须让他知道"实际比你要求的晚了"。
+        """
+        limit = _clock_to_minutes(self._constraints.request.daily_end_time.strftime("%H:%M"))
+        if limit is None or not activities:
+            return []
+        last_end = max(
+            (
+                _clock_to_minutes(activity.end_time)
+                for activity in activities
+                if _clock_to_minutes(activity.end_time) is not None
+            ),
+            default=None,
+        )
+        if last_end is None or last_end <= limit:
+            return []
+        over = last_end - limit
+        return [
+            ValidationIssue(
+                code=IssueCode.DAILY_WINDOW_EXCEEDED,
+                severity=IssueSeverity.WARNING,
+                message=(
+                    f"第 {day_index + 1} 天的安排比设定的结束时间晚了约 {over} 分钟。"
+                    "可以减少当天景点或提前出发。"
+                ),
+            )
+        ]
 
     def _check_unverified_data(
         self, days: list[tuple[int, list[Activity], list[RouteLeg]]]

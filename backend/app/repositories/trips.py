@@ -5,7 +5,22 @@
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, time as _time
+
+def _parse_clock(raw: str | None, fallback):
+    """把 "HH:MM" 解析成 time。格式异常时回退到调用方给的默认值。
+
+    不抛异常：历史数据里可能存着空串或旧格式，
+    一条坏数据不该让整个行程读取失败。
+    """
+    if not raw:
+        return fallback
+    try:
+        hour, minute = raw.split(":")
+        return _time(int(hour), int(minute))
+    except (ValueError, TypeError):
+        return fallback
+
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, selectinload
@@ -24,11 +39,14 @@ from app.db.models import (
 )
 from app.schemas.enums import (
     ActivityKind,
+    BudgetMode,
     Confidence,
     CostSource,
     DataSource,
     PlanTrigger,
     RevisionAction,
+    TransportMode,
+    TravelPreference,
 )
 from app.schemas.place import Activity, CostEstimate, DayPlan, DaySummary, GeoPoint, OpeningHours, Place, RouteLeg
 from app.schemas.map import CoordSystem, MapProviderId
@@ -97,6 +115,14 @@ def create_trip(session: Session, request: TravelRequest) -> Trip:
             crowd_tolerance=request.crowd_tolerance.value,
             transfer_tolerance=request.transfer_tolerance.value,
             notes=request.notes,
+            departure_location=request.departure_location,
+            transport_modes=[mode.value for mode in request.transport_modes],
+            must_visit_places=list(request.must_visit_places),
+            excluded_places=list(request.excluded_places),
+            travel_preferences=[pref.value for pref in request.travel_preferences],
+            daily_end_time=request.daily_end_time.strftime("%H:%M"),
+            dietary_preferences=request.dietary_preferences,
+            budget_mode=request.budget_mode.value,
         )
     )
     session.flush()
@@ -660,6 +686,26 @@ def build_request(trip: Trip) -> TravelRequest:
         if preference
         else WalkingTolerance.MEDIUM,
         wake_up_time=wake_up,
+        # Trip Setup 新增字段。preference 为空时用模型默认值，
+        # 不能凭猜测填"不限预算"之类的语义值。
+        departure_location=preference.departure_location if preference else None,
+        transport_modes=[TransportMode(item) for item in (preference.transport_modes or [])]
+        if preference
+        else [],
+        must_visit_places=list(preference.must_visit_places or []) if preference else [],
+        excluded_places=list(preference.excluded_places or []) if preference else [],
+        travel_preferences=[
+            TravelPreference(item) for item in (preference.travel_preferences or [])
+        ]
+        if preference
+        else [],
+        daily_end_time=_parse_clock(preference.daily_end_time, _time(21, 0))
+        if preference
+        else _time(21, 0),
+        dietary_preferences=preference.dietary_preferences if preference else None,
+        budget_mode=BudgetMode(preference.budget_mode)
+        if preference
+        else BudgetMode.UNKNOWN,
         queue_tolerance=Tolerance(preference.queue_tolerance) if preference else Tolerance.MEDIUM,
         crowd_tolerance=Tolerance(preference.crowd_tolerance) if preference else Tolerance.MEDIUM,
         transfer_tolerance=Tolerance(preference.transfer_tolerance)

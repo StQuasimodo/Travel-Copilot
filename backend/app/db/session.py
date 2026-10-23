@@ -69,6 +69,7 @@ def init_db() -> None:
     _migrate_provider_columns(engine)
     _migrate_place_unique_constraint(engine)
     _ensure_place_photo_urls(engine)
+    _ensure_trip_preference_columns(engine)
 
 
 # places 表在引入 Provider 架构前的遗留列。这些列在新模型中已不存在。
@@ -493,4 +494,43 @@ def _ensure_place_photo_urls(engine: Engine) -> None:
         connection.exec_driver_sql(
             'ALTER TABLE "places" ADD COLUMN "photo_urls" JSON DEFAULT \'[]\' NOT NULL'
         )
+        connection.commit()
+
+
+def _ensure_trip_preference_columns(engine: Engine) -> None:
+    """给已有的 trip_preferences 表补上 Trip Setup 新增的 8 列。
+
+    create_all 只建缺失的表，不会给已有表加列。
+    缺列的后果是读取行程直接报 "no such column"，整个工作台打不开。
+    """
+    columns: tuple[tuple[str, str, str], ...] = (
+        ("departure_location", "VARCHAR(60)", ""),
+        ("transport_modes", "JSON", "[]"),
+        ("must_visit_places", "JSON", "[]"),
+        ("excluded_places", "JSON", "[]"),
+        ("travel_preferences", "JSON", "[]"),
+        ("daily_end_time", "VARCHAR(5)", "21:00"),
+        ("dietary_preferences", "VARCHAR(160)", ""),
+        ("budget_mode", "VARCHAR(20)", "unknown"),
+    )
+    with engine.connect() as connection:
+        existing = {
+            row[1]
+            for row in connection.exec_driver_sql('PRAGMA table_info("trip_preferences")').fetchall()
+        }
+        if not existing:
+            return
+        for name, column_type, default in columns:
+            if name in existing:
+                continue
+            if default:
+                ddl = (
+                    f'ALTER TABLE "trip_preferences" ADD COLUMN "{name}" '
+                    f"{column_type} DEFAULT '{default}'"
+                )
+                if column_type != "JSON":
+                    ddl += " NOT NULL"
+            else:
+                ddl = f'ALTER TABLE "trip_preferences" ADD COLUMN "{name}" {column_type}'
+            connection.exec_driver_sql(ddl)
         connection.commit()

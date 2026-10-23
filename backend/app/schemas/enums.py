@@ -119,6 +119,12 @@ class IssueCode(StrEnum):
     BACKTRACKING_DETECTED = "BACKTRACKING_DETECTED"
     DAY_TOO_LONG = "DAY_TOO_LONG"
     UNVERIFIED_DATA = "UNVERIFIED_DATA"
+    # 必去地点相关：用户明确要求的地点没能进入行程，必须给出原因，
+    # 不能静默丢弃（Trip Setup 的核心约定之一）
+    MUST_VISIT_MISSING = "MUST_VISIT_MISSING"
+    MUST_VISIT_NOT_FOUND = "MUST_VISIT_NOT_FOUND"
+    # 每日时间窗：行程超出用户设定的结束时间
+    DAILY_WINDOW_EXCEEDED = "DAILY_WINDOW_EXCEEDED"
 
 
 class PlanTrigger(StrEnum):
@@ -150,3 +156,46 @@ class TravelNotesProviderKind(StrEnum):
     DISABLED = "disabled"
     FIXTURE = "fixture"
     COMMERCIAL_API = "commercial_api"
+
+
+class TransportMode(StrEnum):
+    """用户希望的交通方式。
+
+    与 TransitMode 分开：TransitMode 是**路线规划接口**能返回的方式
+    （walking / driving / transit / bicycling），而这里是**用户偏好**，
+    包含打车、混合与"暂不确定"这类不直接对应单一接口的概念。
+    混用会导致给高德传一个它不认识的值。
+    """
+
+    PUBLIC_TRANSIT = "public_transit"
+    WALKING = "walking"
+    DRIVING = "driving"
+    TAXI = "taxi"
+    MIXED = "mixed"
+    UNSURE = "unsure"
+
+
+class BudgetMode(StrEnum):
+    """预算状态。
+
+    必须与「填了 0 元」区分开：
+      UNKNOWN   —— 用户还没想好（不是没预算）
+      UNLIMITED —— 明确不限预算
+      SPECIFIED —— 填了具体金额
+    """
+
+    UNKNOWN = "unknown"
+    UNLIMITED = "unlimited"
+    SPECIFIED = "specified"
+
+
+class TravelPreference(StrEnum):
+    """旅行偏好。与 Interest（主题）不同：主题决定去哪类地点，
+    偏好决定在同类地点里怎么挑。"""
+
+    CLASSIC_SIGHTS = "classic_sights"
+    LOCAL_LIFE = "local_life"
+    OFFBEAT = "offbeat"
+    PHOTOGENIC = "photogenic"
+    DEEP_CULTURE = "deep_culture"
+    AVOID_CROWDS = "avoid_crowds"
