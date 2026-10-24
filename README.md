@@ -426,22 +426,27 @@ curl "http://127.0.0.1:8000/api/map/traffic?lng=116.40&lat=39.91"  # 路况（�
 
 ## 许可
 
-**本仓库当前尚未添加 LICENSE 文件。** 在补充之前，默认版权归作者所有，
-他人复制、修改、再分发在法律上缺少明确授权。
+本项目采用 **Apache License 2.0**，全文见根目录的 [LICENSE](LICENSE)。
 
-计划开源发布时，请先选定许可证再公开。几个常见选择的差异：
+选择它的原因：与 MIT 一样宽松（允许商用、修改、闭源衍生），
+但**显式包含专利授权条款**，对希望在企业环境使用的人更友好。
 
-| 许可证 | 特点 | 适用情形 |
-|---|---|---|
-| MIT | 最宽松，只需保留版权声明 | 希望被最广泛地使用与二次开发 |
-| Apache-2.0 | 与 MIT 类似，但**显式包含专利授权** | 担心专利风险，或面向企业使用 |
-| AGPL-3.0 | 强传染性：修改后提供服务也须开源 | 不希望他人闭源商用 |
+SPDX 标识：`Apache-2.0`
 
-选定后请在 `LICENSE` 中放入完整文本，并在 `frontend/package.json` 与
-`backend/pyproject.toml` 中补上 `license` 字段。
+### 第三方依赖与数据许可
 
-> 请注意：许可证是法律选择，且**一旦发布就很难撤回**（已获得的授权无法收回）。
-> 因此本项目没有替使用者预选一个。
+本项目自身代码是 Apache-2.0，但**依赖与数据的许可各自独立**，使用时需一并遵守：
+
+| 对象 | 许可 / 条款 |
+|---|---|
+| MapLibre GL JS | BSD-3-Clause |
+| OpenFreeMap 底图（OpenStreetMap 数据） | ODbL，需保留归属 |
+| 高德地图 API | 高德开放平台服务协议（含数据使用限制，见 [docs/MAP_PROVIDERS.md](docs/MAP_PROVIDERS.md) §7） |
+| Unsplash 图片 | Unsplash License（需署名摄影师，见 [docs/IMAGE_SOURCES.md](docs/IMAGE_SOURCES.md)） |
+| DeepSeek API | DeepSeek 服务条款 |
+
+> 特别提醒：高德服务协议限制对其数据做长期缓存与再分发。
+> 本项目会持久化 POI 数据用于行程，**大规模或商业部署前需自行确认合规性**。
 | [`docs/PRD.md`](docs/PRD.md) | 产品定位、用户场景、MVP 范围、验收标准 |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | 系统架构、模块职责、数据流、关键设计决策 |
 | [`docs/TECH_STACK.md`](docs/TECH_STACK.md) | 技术栈、版本要求、选择理由 |

@@ -2,6 +2,7 @@
   "name": "travel-copilot-frontend",
   "version": "0.1.0",
   "private": true,
+  "license": "Apache-2.0",
   "description": "Travel Copilot 前端：AI 旅行规划工作台（地图 + 时间轴 + 地点卡片）",
   "scripts": {
     "dev": "next dev --port 3000",

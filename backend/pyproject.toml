@@ -3,7 +3,7 @@ name = "travel-copilot-backend"
 version = "0.1.0"
 description = "AI 旅行规划后端：真实地图数据 + 结构化模型规划 + 确定性约束校验"
 requires-python = ">=3.11,<3.14"
-
+license = { text = "Apache-2.0" }
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
