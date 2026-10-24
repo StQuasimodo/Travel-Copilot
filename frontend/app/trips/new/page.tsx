@@ -25,7 +25,13 @@ import {
   validateStep,
   type TripFormErrors,
   type TripFormState,
+  type StepProps,
 } from '@/components/trip-form/types';
+import {
+  StepOriginExtras,
+  StepPlanExtras,
+  StepPreferenceExtras,
+} from '@/components/trip-form/step-extras';
 import {
   Alert,
   Button,
@@ -68,16 +74,6 @@ const TOLERANCE_ORDER: Tolerance[] = ['low', 'medium', 'high'];
 
 type ToleranceField = 'queue_tolerance' | 'crowd_tolerance' | 'transfer_tolerance';
 
-type EditForm = (
-  updater: (previous: TripFormState) => TripFormState,
-  ...clearedFields: (keyof TripFormState)[]
-) => void;
-
-interface StepProps {
-  form: TripFormState;
-  errors: TripFormErrors;
-  editForm: EditForm;
-}
 
 /** 输入框删空时返回 null，让"没填"与 0 保持可区分。 */
 function parseNumberInput(raw: string): number | null {
@@ -214,7 +210,9 @@ function StepSchedule({
 // ── 步骤二：人数与预算 ────────────────────────────────────────
 
 function StepTravelers({ form, errors, editForm }: StepProps) {
-  const hasBudget = form.total_budget !== null;
+  /* 只有选了「具体预算」才渲染金额输入与口径选项。
+     否则会同时出现「不限预算」和金额输入框，是自相矛盾的界面状态。 */
+  const hasBudget = form.budget_mode === 'specified';
 
   return (
     <div className="space-y-4">
@@ -276,12 +274,13 @@ function StepTravelers({ form, errors, editForm }: StepProps) {
         </Field>
       </div>
 
-      <Field
-        label="总预算（元）"
-        htmlFor="total_budget"
-        error={errors.total_budget ?? null}
-        hint="可以留空。填写后用于超支校验，行程里会对比预计费用与这个数字。"
-      >
+      {hasBudget ? (
+        <Field
+          label="总预算（元）"
+          htmlFor="total_budget"
+          error={errors.total_budget ?? null}
+          hint="填写后用于超支校验，行程里会对比预计费用与这个数字。"
+        >
         <Input
           id="total_budget"
           type="number"
@@ -299,8 +298,9 @@ function StepTravelers({ form, errors, editForm }: StepProps) {
               'total_budget',
             )
           }
-        />
-      </Field>
+          />
+        </Field>
+      ) : null}
 
       {hasBudget ? (
         <Field label="预算口径" hint="不勾选表示预算只覆盖门票与餐饮等，交通与住宿另计。">
@@ -813,8 +813,17 @@ export default function NewTripPage() {
             {step === 0 ? (
               <StepSchedule form={form} errors={errors} editForm={editForm} minStartDate={minStartDate} />
             ) : null}
+            {step === 0 ? (
+              <StepOriginExtras form={form} errors={errors} editForm={editForm} />
+            ) : null}
             {step === 1 ? <StepTravelers form={form} errors={errors} editForm={editForm} /> : null}
+            {step === 1 ? (
+              <StepPlanExtras form={form} errors={errors} editForm={editForm} />
+            ) : null}
             {step === 2 ? <StepPreferences form={form} errors={errors} editForm={editForm} /> : null}
+            {step === 2 ? (
+              <StepPreferenceExtras form={form} errors={errors} editForm={editForm} />
+            ) : null}
             {step === 3 ? <StepReview form={form} errors={errors} editForm={editForm} /> : null}
           </Card>
 

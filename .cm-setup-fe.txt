@@ -1,0 +1,62 @@
+feat(trip-setup): Trip Setup 前端界面与提示词接入
+
+在现有四步表单上扩展，不重写。新增字段全部可操作，
+且真正进入 DeepSeek 提示词与确定性校验两条链路。
+
+一、前端（新增 components/trip-form/step-extras.tsx）
+按语义分三块，分别挂在对应的步骤上：
+- StepOriginExtras（第 1 步）：出发地
+- StepPlanExtras（第 2 步）：预算三态、交通方式、每日结束时间、必去/排除地点
+- StepPreferenceExtras（第 3 步）：旅行偏好、饮食偏好
+
+必去与排除共用 PlaceListEditor：回车即添加、chip 可删除、
+提示文案明确说明"排不进会告诉你原因而不是悄悄去掉"。
+
+二、表单状态与校验（components/trip-form/types.ts）
+- TripFormState 加 8 个字段，与后端 TravelRequest 一一对应
+- 校验新增：
+    * 预算三态自洽——选了"具体"却没填金额、或没选却填了金额，都明确报错
+    * 每日时间窗必须晚于起床时间
+    * 必去/排除不得重叠（放任不管会让规划行为与界面显示矛盾）
+    * 地点数量与单项长度上限
+- toTravelRequest 负责把空字符串转 null（"没填"不能变成有效值）
+- stepOfField 映射新字段，后端报错时能跳到正确步骤
+
+三、修掉一个自相矛盾的界面状态
+金额输入框原来无条件渲染，导致选了「不限预算」之后
+界面上同时出现"不限预算"和金额输入框。
+改为只有 budget_mode === 'specified' 时才渲染金额与预算口径选项。
+
+四、提示词接入（services/llm/prompts.py）
+新增 _constraints_payload 字段：departure_location / transport_modes /
+travel_preferences / budget_mode / daily_time_window / must_visit_places /
+excluded_places / dietary_preferences，并配中文标签表。
+
+预算口径特意带语义说明而不是只给枚举值：
+- 「暂不确定」→ 不要据此排除地点，也不要假定预算充足
+- 「不限预算」→ 不要因为价格排除地点
+这样模型不会把"未知"当成"随便花"。
+
+必去与排除分开给，因为语气不同：前者"必须包含"，后者"不要出现"。
+
+五、验证
+- trip-setup-check.mjs 20/20（桌面 + 手机各 10 项）：
+  无横向溢出、出发地输入、可进入第二步、预算三态可见、交通方式可见、
+  必去地点区域可见、每日结束时间可见、必去地点可添加、可删除、
+  选「不限预算」后金额输入消失
+- pytest 225 passed / 7 skipped
+- tsc 0 / lint 无警告 / build 通过
+- ui-check 全部页面通过
+
+六、已知未完成
+1. **追问闭环未实现**。需求完整度检查目前只做到"后端校验 + 校验器产出
+   MUST_VISIT_* / DAILY_WINDOW_EXCEEDED 等明确结果"，没有多轮对话式的追问。
+   要做真正的追问，需要给规划接口增加"需求待确认"状态与会话存储，
+   属于独立一轮的工作量。
+2. **需求摘要未做三态展示**。现有复核步骤只罗列表单值，
+   没有区分"已确认 / 未填写 / AI 可能需要确认"。
+3. **travel_preferences 目前只进提示词**，没有参与候选地点筛选排序。
+   要让"避开人流"真正影响选点，需要高德返回的人流/热度数据 ——
+   当前 POI 数据里没有这个字段。
+4. **transport_modes 只影响提示词**，没有改变路线检索的实际 mode。
+   改它要动 route 请求的 mode 选择逻辑，属于下一轮。

@@ -15,7 +15,15 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from app.schemas.enums import ActivityKind, Interest, Pace, WalkingTolerance
+from app.schemas.enums import (
+    ActivityKind,
+    BudgetMode,
+    Interest,
+    Pace,
+    TransportMode,
+    TravelPreference,
+    WalkingTolerance,
+)
 from app.schemas.place import Place
 from app.schemas.travel import TravelRequest
 
@@ -44,6 +52,30 @@ WALKING_LABELS: dict[WalkingTolerance, str] = {
 }
 
 # 每种兴趣对应的每日活动数量上限，与节奏共同决定行程密度
+TRANSPORT_LABELS: dict[TransportMode, str] = {
+    TransportMode.PUBLIC_TRANSIT: "公共交通",
+    TransportMode.WALKING: "步行",
+    TransportMode.DRIVING: "驾车",
+    TransportMode.TAXI: "打车",
+    TransportMode.MIXED: "混合出行",
+    TransportMode.UNSURE: "暂不确定",
+}
+
+TRAVEL_PREFERENCE_LABELS: dict[TravelPreference, str] = {
+    TravelPreference.CLASSIC_SIGHTS: "经典景点",
+    TravelPreference.LOCAL_LIFE: "本地生活",
+    TravelPreference.OFFBEAT: "小众目的地",
+    TravelPreference.PHOTOGENIC: "拍照出片",
+    TravelPreference.DEEP_CULTURE: "深度文化体验",
+    TravelPreference.AVOID_CROWDS: "避开人流密集区域",
+}
+
+BUDGET_MODE_LABELS: dict[BudgetMode, str] = {
+    BudgetMode.UNKNOWN: "暂不确定（不要据此排除地点，也不要假定预算充足）",
+    BudgetMode.UNLIMITED: "不限预算（不要因为价格排除地点）",
+    BudgetMode.SPECIFIED: "有具体预算（超支会被校验器标出）",
+}
+
 PACE_DAILY_ACTIVITY_TARGET: dict[Pace, tuple[int, int]] = {
     Pace.RELAXED: (2, 3),
     Pace.MODERATE: (3, 4),
@@ -89,6 +121,25 @@ def _constraints_payload(request: TravelRequest) -> dict[str, Any]:
         "transfer_tolerance": request.transfer_tolerance.value,
         "lodging": request.lodging_name or request.lodging_area,
         "user_notes": request.notes,
+
+        # ── Trip Setup 结构化需求 ──
+        # 这些字段必须进入提示词，否则用户在表单里的选择对模型不可见，
+        # 等于白填。同时它们也已经进入确定性校验（见 validators），
+        # 模型看得到、算法也管得住，两边不会脱节。
+        "departure_location": request.departure_location,
+        "transport_modes": [TRANSPORT_LABELS[item] for item in request.transport_modes],
+        "travel_preferences": [
+            TRAVEL_PREFERENCE_LABELS[item] for item in request.travel_preferences
+        ],
+        "budget_mode": BUDGET_MODE_LABELS[request.budget_mode],
+        "daily_time_window": {
+            "start": request.wake_up_time.strftime("%H:%M"),
+            "end": request.daily_end_time.strftime("%H:%M"),
+        },
+        # 必去与排除分开给，语气不同：前者是"必须包含"，后者是"不要出现"
+        "must_visit_places": request.must_visit_places,
+        "excluded_places": request.excluded_places,
+        "dietary_preferences": request.dietary_preferences,
     }
 
 

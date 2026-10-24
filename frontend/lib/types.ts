@@ -7,6 +7,33 @@
 
 // ── 枚举 ──────────────────────────────────────────────────────
 
+/**
+ * 用户希望的交通方式。
+ *
+ * 与路线的 TransitMode 分开：后者是地图接口能返回的方式
+ * （walking / driving / transit / bicycling），这里是用户偏好，
+ * 包含打车、混合与"暂不确定"这类不直接对应单一接口的概念。
+ */
+export type TransportMode =
+  | 'public_transit'
+  | 'walking'
+  | 'driving'
+  | 'taxi'
+  | 'mixed'
+  | 'unsure';
+
+/** 预算状态。必须与"填了 0 元"区分开。 */
+export type BudgetMode = 'unknown' | 'unlimited' | 'specified';
+
+/** 旅行偏好：主题决定去哪类地点，偏好决定在同类地点里怎么挑。 */
+export type TravelPreference =
+  | 'classic_sights'
+  | 'local_life'
+  | 'offbeat'
+  | 'photogenic'
+  | 'deep_culture'
+  | 'avoid_crowds';
+
 export type Pace = 'relaxed' | 'moderate' | 'packed';
 export type WalkingTolerance = 'low' | 'medium' | 'high' | 'very_high';
 export type Tolerance = 'low' | 'medium' | 'high';
@@ -274,6 +301,19 @@ export interface TravelRequest {
   queue_tolerance: Tolerance;
   crowd_tolerance: Tolerance;
   transfer_tolerance: Tolerance;
+
+  // ── Trip Setup ──────────────────────────────────────────
+  /** 出发地。未填就是未知，不能假定为用户当前位置。 */
+  departure_location?: string | null;
+  transport_modes?: TransportMode[];
+  /** 必去地点：硬约束，规划不得静默丢弃 */
+  must_visit_places?: string[];
+  excluded_places?: string[];
+  daily_end_time?: string;
+  dietary_preferences?: string | null;
+  budget_mode?: BudgetMode;
+  travel_preferences?: TravelPreference[];
+
   notes?: string | null;
 }
 
