@@ -25,8 +25,10 @@
 
 ## 它能做什么
 
-1. **填写旅行需求** — 分四步：目的地与日期 → 人数与预算 → 兴趣与节奏 → 补充要求。
-   包含预算构成、住宿区域、体力与步行承受度、起床时间，以及对排队/人流/换乘的容忍度。
+1. **填写旅行需求（Trip Setup）** — 分四步：目的地与日期 → 人数与预算 → 兴趣与节奏 → 补充要求。
+   除基础字段外还支持：出发地、预算口径三态（暂不确定 / 不限 / 具体金额）、
+   交通方式、每日结束时间、**必去地点**与排除地点、旅行偏好、饮食忌口。
+   必去地点是硬约束：规划会尝试纳入，纳入不了会明确告诉你原因（而不是悄悄去掉）。
 2. **生成行程** — 检索真实 POI → 模型在候选集内选点并给出理由 → 按真实通勤耗时排程。
 3. **约束校验** — 12 类确定性检查：地点真实性、坐标有效性、是否存在实际路线、交通耗时是否计入、
    营业时间冲突、时间重叠、节奏匹配、步行超量、预算超限、用餐安排、跨区折返、单日过长。
@@ -34,6 +36,10 @@
    点击地图上的点会高亮时间轴上的卡片，反之亦然；切换日期时地图路线同步切换。
 5. **修改与重新规划** — 删除地点、上/下移顺序、锁定地点、调整偏好后重规划，
    或用一句话描述修改要求。**任何修改都会重新计算时间轴并重跑约束校验。**
+6. **地点实景图片** — 优先使用地图服务商 POI 自带图片（图片就属于这个地点），
+   其次用关键词检索的参考图兜底，都没有时用类型色渐变占位。
+   图片标注来源与摄影师，不把检索结果说成该地点的实拍。
+7. **明暗双主题** — 浅色 / 深色 / 跟随系统三态，首屏无闪烁，偏好本地持久化。
 
 ## 与普通 AI 攻略的区别
 
@@ -104,7 +110,7 @@ npm run dev
 ### 4. 运行测试与检查
 
 ```bash
-# 后端测试（180 个用例，全部使用 mock，不会真实调用付费 API）
+# 后端测试（225 个用例，全部使用 mock，不会真实调用付费 API）
 cd backend && uv run pytest -q
 
 # 配置好 Key 之后，用它验证真实连通性（会真实消耗少量配额，默认跳过）
@@ -269,7 +275,8 @@ MAP_TRAFFIC_ENABLED=false          # 实时路况默认关闭（见下）
 ```
 travel_agent/
 ├── AGENTS.md               项目开发规范（改代码前请先读）
-├── docs/                   PRD / ARCHITECTURE / TECH_STACK / DATA_SOURCES / ROADMAP
+├── docs/                   PRD / ARCHITECTURE / TECH_STACK / DATA_SOURCES /
+│                           ROADMAP / FRONTEND / MAP_PROVIDERS / IMAGE_SOURCES / TRIP_SPEC
 ├── .env.example            环境变量模板（真实密钥只放 .env）
 ├── backend/
 │   ├── app/
@@ -284,7 +291,7 @@ travel_agent/
 │   │   │   └── travel_notes/  游客经验数据适配层
 │   │   ├── repositories/   数据访问
 │   │   └── db/             SQLAlchemy 模型与会话
-│   └── tests/              pytest（106 个用例）
+│   └── tests/              pytest（225 个用例）
 └── frontend/
     ├── app/                页面路由
     ├── components/         UI 组件、地图、时间轴、行程面板
@@ -440,3 +447,7 @@ curl "http://127.0.0.1:8000/api/map/traffic?lng=116.40&lat=39.91"  # 路况（�
 | [`docs/TECH_STACK.md`](docs/TECH_STACK.md) | 技术栈、版本要求、选择理由 |
 | [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) | 数据源分级、API 能力与限制、成本、可信度 |
 | [`docs/ROADMAP.md`](docs/ROADMAP.md) | 阶段划分、进度、已知风险 |
+| [`docs/IMAGE_SOURCES.md`](docs/IMAGE_SOURCES.md) | 图片图源优先级、许可条款、匹配度实测与已知限制 |
+| [`docs/TRIP_SPEC.md`](docs/TRIP_SPEC.md) | 行程需求契约：字段语义、空值规则、必去地点落地机制 |
+| [`docs/map-api-vendor-verification.md`](docs/map-api-vendor-verification.md) | 地图厂商官方文档核验记录（选型依据） |
+| [`docs/MAP_DATA_SOURCES_VERIFICATION.md`](docs/MAP_DATA_SOURCES_VERIFICATION.md) | 开放地图数据源与许可核验记录 |

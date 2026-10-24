@@ -33,7 +33,8 @@
 │  services/amap/       AmapClient（POI/地理编码/路径规划/静态图）│
 │  services/planner/scheduler.py    确定性排程器                 │
 │  services/planner/validators.py   确定性约束校验器             │
-│  services/xhs/        游客经验数据适配层（接口 + fixture）      │
+│  services/travel_notes/ 游客经验数据适配层（接口 + fixture）    │
+│  services/images/     图片图源适配层（高德 POI 图 / Unsplash）  │
 │  repositories/        SQLAlchemy 数据访问                     │
 │  db/                  models.py / session.py / migrations     │
 └───────────┬───────────────────────────────┬──────────────────┘
@@ -69,9 +70,11 @@
 | `services/llm/prompts.py` | 提示词集中管理；包含 JSON 格式样例（DeepSeek 硬性要求） |
 | `services/planner/pipeline.py` | 规划流水线编排，产出 `PlanResult`（含 issues、usage、trace） |
 | `services/planner/scheduler.py` | 确定性排程：按地理聚类排序 → 逐点排时间 → 插入通勤/用餐/休息 → 计算每日结束时间 |
-| `services/planner/validators.py` | 12 类约束校验，产出 `ValidationIssue[]` |
+| `services/planner/validators.py` | 约束校验，产出 `ValidationIssue[]`（含必去地点落地、每日时间窗） |
+| `services/images/` | 图片图源适配层：`ImageProvider` 协议 + 高德 POI 图片 + Unsplash + 持久映射缓存 |
+| `services/map/` | 地图 Provider 注册表：坐标转换、无 Key 降级、瓦片配置 |
 | `services/planner/normalize.py` | 用户需求 → `PlanningConstraints`（纯函数，易测） |
-| `services/xhs/` | 游客经验适配层：`TravelNoteProvider` 抽象 + `FixtureNoteProvider`（样例，明确标注非真实数据）+ 未来真实 provider 占位 |
+| `services/travel_notes/` | 游客经验适配层：`TravelNoteProvider` 抽象 + `FixtureNoteProvider`（样例，明确标注非真实数据）+ 未来真实 provider 占位 |
 | `repositories/*` | 数据访问，事务边界清晰 |
 | `db/models.py` | SQLAlchemy 模型 |
 

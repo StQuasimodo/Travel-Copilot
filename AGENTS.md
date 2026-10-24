@@ -25,7 +25,8 @@ travel_agent/
 │   │   │   ├── amap/            高德 Web 服务 API 客户端
 │   │   │   ├── llm/             LLMService + prompts
 │   │   │   ├── planner/         pipeline / normalize / scheduler / validators
-│   │   │   └── xhs/             游客经验数据适配层
+│   │   │   ├── travel_notes/    游客经验数据适配层（接口 + fixture）
+│   │   │   └── images/          图片图源适配层（高德 POI 图 / Unsplash）
 │   │   ├── repositories/        数据访问层
 │   │   └── db/                  models / session / init
 │   ├── tests/                   pytest

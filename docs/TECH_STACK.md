@@ -28,7 +28,15 @@
 | shadcn/ui 风格组件 | 手写（不跑 CLI） | 组件源码进仓库，可控可改；避免 CLI 在受限环境下的交互问题。首批：Button / Card / Input / Select / Slider / Badge / Tabs / Collapsible / Progress / Alert |
 | 图标 | lucide-react | 与 shadcn 生态一致，线条风格统一 |
 | 状态 | React state + URL 查询参数 | MVP 无需 Redux/Zustand；行程数据由服务端持有，前端缓存单份 |
-| 地图 | 高德 JS API 2.0（`@amap/amap-jsapi-loader`） | 官方推荐 2.0 + 安全密钥机制；中文 POI 数据质量最好 |
+| 地图渲染 | **MapLibre GL JS 5.x** + OpenFreeMap 矢量瓦片 | 默认渲染器，零配置可用（无需任何 Key）。BSD-3-Clause 许可，底图为 OpenStreetMap 数据 |
+| 地图（可选） | 高德 JS API 2.0 | 仅在 `MAP_RENDERER=amap` 且配置 `NEXT_PUBLIC_AMAP_JS_KEY` 时启用；**不是默认路径** |
+
+### 为什么默认用 MapLibre 而不是高德 JS
+
+高德 JS API 需要浏览器端 Key + 安全密钥 + 域名白名单，缺任何一项地图就完全不显示；
+而 POI 检索与路径规划走的是**服务端** Web 服务 API，与前端渲染器无关。
+把两者解耦后，没有前端 Key 也能看到真实底图与已检索到的地点，
+配置成本明显降低。需要高德原生底图时再切 `MAP_RENDERER=amap` 即可。
 
 **明确不引入**：Tailwind 之外的第二套 CSS 方案、重型 UI 框架（MUI/AntD）、Redux、GraphQL、i18n 框架。
 
@@ -66,7 +74,7 @@
 | 服务 | 用途 | 凭证 | 归前端/后端 |
 |---|---|---|---|
 | 高德 Web 服务 API | POI 搜索、地理编码、路径规划 2.0、静态地图 | `AMAP_WEB_SERVICE_KEY` + `AMAP_WEB_SERVICE_SECRET`（JS API 2.0 配套） | **仅后端** |
-| 高德 JS API 2.0 | 地图渲染与路线可视化 | `NEXT_PUBLIC_AMAP_JS_KEY` + `NEXT_PUBLIC_AMAP_SECURITY_CODE` | 前端（需域名白名单） |
+| 高德 JS API 2.0（可选） | 仅 `MAP_RENDERER=amap` 时的原生底图 | `NEXT_PUBLIC_AMAP_JS_KEY` + `NEXT_PUBLIC_AMAP_SECURITY_CODE` | 前端（需域名白名单） |
 | DeepSeek API | 地点选择、理由生成、自然语言修改解析 | `DEEPSEEK_API_KEY` | **仅后端** |
 
 注意：高德 **Web 服务 Key** 与 **Web 端(JS API) Key** 是两种不同类型的 Key，需分别申请；安全密钥（`securityJsCode`）仅用于 JS API 2.0。
