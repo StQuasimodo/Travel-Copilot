@@ -9,6 +9,7 @@ from __future__ import annotations
 import pytest
 
 from app.core.config import Settings
+from app.core.errors import AppError, ErrorCode
 from app.schemas.enums import PlanTrigger
 from app.services.planner.pipeline import plan_trip
 from tests.test_pipeline import StubAmap, StubLLM, _catalog, _draft
@@ -66,19 +67,19 @@ async def test_locked_place_is_pulled_back_to_its_day(base_request) -> None:
 @pytest.mark.asyncio
 async def test_locked_place_missing_from_candidates_is_reported(base_request) -> None:
     """锁定的地点若已不在检索结果中，必须明确告知用户，不能静默丢弃。"""
-    result = await plan_trip(
-        trip_id="lock-3",
-        request=base_request,
-        trigger=PlanTrigger.PREFERENCES_CHANGED,
-        llm=StubLLM(_draft([("P1", 0)])),  # type: ignore[arg-type]
-        amap=StubAmap(places=_catalog()),  # type: ignore[arg-type]
-        locked_place_days={"POI_NO_LONGER_AVAILABLE": 0},
-        settings=Settings(planner_max_candidates=20, plan_rate_limit_seconds=0),
-    )
-
-    dropped = [item for item in result.degraded if item.feature == "locked_place_dropped"]
-    assert dropped, "无法保留的锁定项必须出现在 degraded 中"
-    assert "POI_NO_LONGER_AVAILABLE" in dropped[0].reason
+    # 新契约更严格：锁定无法满足时中止保存，不能仅警告后返回成功。
+    with pytest.raises(AppError) as caught:
+        await plan_trip(
+            trip_id="lock-3",
+            request=base_request,
+            trigger=PlanTrigger.PREFERENCES_CHANGED,
+            llm=StubLLM(_draft([("P1", 0)])),  # type: ignore[arg-type]
+            amap=StubAmap(places=_catalog()),  # type: ignore[arg-type]
+            locked_place_days={"POI_NO_LONGER_AVAILABLE": 0},
+            settings=Settings(planner_max_candidates=20, plan_rate_limit_seconds=0),
+        )
+    assert caught.value.code == ErrorCode.VALIDATION_FAILED
+    assert caught.value.details['locked_place_ids'] == ['POI_NO_LONGER_AVAILABLE']
 
 
 @pytest.mark.asyncio

@@ -118,4 +118,5 @@ def test_provider_kind_enum_covers_config_values() -> None:
         "disabled",
         "fixture",
         "commercial_api",
+        "xiaohongshu_mcp",
     }

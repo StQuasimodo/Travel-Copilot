@@ -70,6 +70,18 @@ def init_db() -> None:
     _migrate_place_unique_constraint(engine)
     _ensure_place_photo_urls(engine)
     _ensure_trip_preference_columns(engine)
+    _migrate_optional_dates(engine)
+    _ensure_activity_schedule_window(engine)
+
+
+def _ensure_activity_schedule_window(engine: Engine) -> None:
+    """旧活动只补可空 JSON 列，不重建或改写任何已有活动。"""
+    if engine.dialect.name != 'sqlite':
+        return
+    with engine.begin() as connection:
+        columns = connection.exec_driver_sql('PRAGMA table_info(activities)').fetchall()
+        if columns and 'schedule_window' not in {column[1] for column in columns}:
+            connection.exec_driver_sql('ALTER TABLE activities ADD COLUMN schedule_window JSON')
 
 
 # places 表在引入 Provider 架构前的遗留列。这些列在新模型中已不存在。
@@ -498,7 +510,7 @@ def _ensure_place_photo_urls(engine: Engine) -> None:
 
 
 def _ensure_trip_preference_columns(engine: Engine) -> None:
-    """给已有的 trip_preferences 表补上 Trip Setup 新增的 8 列。
+    """给已有的 trip_preferences 表补上缺失的 Trip Setup 列。
 
     create_all 只建缺失的表，不会给已有表加列。
     缺列的后果是读取行程直接报 "no such column"，整个工作台打不开。
@@ -512,6 +524,8 @@ def _ensure_trip_preference_columns(engine: Engine) -> None:
         ("daily_end_time", "VARCHAR(5)", "21:00"),
         ("dietary_preferences", "VARCHAR(160)", ""),
         ("budget_mode", "VARCHAR(20)", "unknown"),
+        ("budget_scope", "VARCHAR(20)", "total"),
+        ("budget_per_person", "FLOAT", ""),
     )
     with engine.connect() as connection:
         existing = {
@@ -534,3 +548,36 @@ def _ensure_trip_preference_columns(engine: Engine) -> None:
                 ddl = f'ALTER TABLE "trip_preferences" ADD COLUMN "{name}" {column_type}'
             connection.exec_driver_sql(ddl)
         connection.commit()
+
+
+def _migrate_optional_dates(engine: Engine) -> None:
+    """保留旧数据及外键，放宽日期空值；每张表事务重建，支持中断后重试。"""
+    if engine.dialect.name != "sqlite":
+        return
+    from app.db.models import Trip, Day
+
+    targets = [(Trip.__table__, {"start_date", "end_date"}), (Day.__table__, {"date"})]
+    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
+        pending = []
+        for table, columns in targets:
+            rows = connection.exec_driver_sql(f'PRAGMA table_info("{table.name}")').fetchall()
+            if not any(row[1] in columns and row[3] for row in rows):
+                continue
+            if {row[1] for row in rows} - set(table.columns.keys()):
+                raise RuntimeError(f"{table.name} 存在未知列，停止日期迁移以保护数据")
+            if connection.exec_driver_sql("SELECT 1 FROM sqlite_master WHERE name=?", (f"{table.name}_repaired",)).first():
+                raise RuntimeError(f"{table.name} 临时表已存在，停止日期迁移以保护数据")
+            objects = connection.exec_driver_sql(
+                "SELECT type, name FROM sqlite_master WHERE tbl_name=? AND type IN ('index', 'trigger')",
+                (table.name,)).fetchall()
+            known_indexes = {index.name for index in table.indexes}
+            if any(kind == "trigger" or (not name.startswith("sqlite_autoindex") and name not in known_indexes)
+                   for kind, name in objects):
+                raise RuntimeError(f"{table.name} 存在自定义索引或触发器，停止日期迁移以保护结构")
+            pending.append(table)
+        connection.exec_driver_sql("PRAGMA foreign_keys=OFF")
+        try:
+            for table in pending:
+                _rebuild_table(connection, table.name, table)
+        finally:
+            connection.exec_driver_sql("PRAGMA foreign_keys=ON")

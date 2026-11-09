@@ -44,8 +44,8 @@ class Trip(Base):
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     destination: Mapped[str] = mapped_column(String(80), nullable=False)
-    start_date: Mapped[date] = mapped_column(Date, nullable=False)
-    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    start_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    end_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     duration_days: Mapped[int] = mapped_column(Integer, nullable=False)
     adults: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     children: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
@@ -128,6 +128,9 @@ class TripPreference(Base):
     budget_mode: Mapped[str] = mapped_column(
         String(20), default="unknown", server_default="unknown", nullable=False
     )
+
+    budget_scope: Mapped[str] = mapped_column(String(20), default="total", server_default="total", nullable=False)
+    budget_per_person: Mapped[float | None] = mapped_column(Float, nullable=True)
 
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False
@@ -230,7 +233,7 @@ class Day(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     trip_id: Mapped[str] = mapped_column(ForeignKey("trips.id", ondelete="CASCADE"), nullable=False)
     day_index: Mapped[int] = mapped_column(Integer, nullable=False)
-    date: Mapped[date] = mapped_column(Date, nullable=False)
+    date: Mapped[date | None] = mapped_column(Date, nullable=True)
     title: Mapped[str] = mapped_column(String(120), nullable=False)
     theme: Mapped[str | None] = mapped_column(String(160), nullable=True)
 
@@ -275,6 +278,7 @@ class Activity(Base):
     cost_amount: Mapped[float | None] = mapped_column(Float, nullable=True)
     cost_source: Mapped[str] = mapped_column(String(20), default="unknown", nullable=False)
     locked: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    schedule_window: Mapped[dict | None] = mapped_column(JSON, nullable=True)
 
     day: Mapped[Day] = relationship(back_populates="activities")
     place: Mapped[Place | None] = relationship()
@@ -426,3 +430,206 @@ class PlaceImage(Base):
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class ImportedExperience(Base):
+    """用户提供的经验原文；独立于行程保存，不作为已核实 POI 字段。"""
+    __tablename__ = 'imported_experiences'
+
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    city: Mapped[str] = mapped_column(String(40))
+    city_key: Mapped[str] = mapped_column(String(80), index=True)
+    place_name: Mapped[str] = mapped_column(String(120))
+    place_key: Mapped[str] = mapped_column(String(240))
+    title: Mapped[str] = mapped_column(String(200))
+    content: Mapped[str] = mapped_column(Text)
+    import_method: Mapped[str] = mapped_column(String(12), default='text')
+    file_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    source_url: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    published_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TripBudgetEstimate(Base):
+    """分类费用填报独立于方案版本，避免恢复旧安排时改写当前填报。"""
+    __tablename__ = 'trip_budget_estimates'
+
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), primary_key=True)
+    currency: Mapped[str] = mapped_column(String(8))
+    amounts: Mapped[dict] = mapped_column(JSON, default=dict)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+
+
+class TripBudgetProvenance(Base):
+    """独立保存费用出处；旧费用行不需要重建或增加列。"""
+    __tablename__ = 'trip_budget_provenance'
+
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), primary_key=True)
+    evidence: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class TripPreflightChecks(Base):
+    """人工核对状态独立保存；恢复旧方案不回退此记录。"""
+    __tablename__ = 'trip_preflight_checks'
+
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    checks: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class TripExecutionProgress(Base):
+    """自报完成进度不随历史安排恢复，也不改写活动事实。"""
+    __tablename__ = 'trip_execution_progress'
+
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    completions: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class TripExpenseLedger(Base):
+    """用户实付账本与复盘，独立于估算及方案历史。"""
+    __tablename__ = 'trip_expense_ledgers'
+
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    entries: Mapped[list] = mapped_column(JSON, default=list)
+    reflection: Mapped[str] = mapped_column(Text, default='')
+
+
+class TripReservationRegister(Base):
+    __tablename__ = 'trip_reservation_registers'
+
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    plan_timezone: Mapped[str | None] = mapped_column(String(80), nullable=True)
+
+
+class TripBackupImport(Base):
+    """导入幂等与来源元信息；不存外部认证或文件路径。"""
+    __tablename__ = 'trip_backup_imports'
+
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), primary_key=True)
+    import_key: Mapped[str] = mapped_column(String(32), unique=True)
+    checksum: Mapped[str] = mapped_column(String(64))
+    source_trip_id: Mapped[str] = mapped_column(String(64))
+    exported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    imported_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TripReservation(Base):
+    """手工预约安排；不提供证件、取票凭证或支付状态专用字段。"""
+    __tablename__ = 'trip_reservations'
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), index=True)
+    kind: Mapped[str] = mapped_column(String(20))
+    title: Mapped[str] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(20))
+    timezone: Mapped[str] = mapped_column(String(80))
+    starts_at: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    ends_at: Mapped[str | None] = mapped_column(String(16), nullable=True)
+    location: Mapped[str] = mapped_column(String(160), default='')
+    note: Mapped[str] = mapped_column(Text, default='')
+    day_index: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    activity_key: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WorkspaceAccount(Base):
+    __tablename__ = 'workspace_accounts'
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    username: Mapped[str] = mapped_column(String(60), unique=True)
+    password_hash: Mapped[str] = mapped_column(String(300))
+    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class WorkspaceSession(Base):
+    __tablename__ = 'workspace_sessions'
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey('workspace_accounts.id', ondelete='CASCADE'), index=True)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TripMember(Base):
+    __tablename__ = 'trip_members'
+    __table_args__ = (UniqueConstraint('trip_id', 'account_id'),)
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), index=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey('workspace_accounts.id', ondelete='CASCADE'), index=True)
+    role: Mapped[str] = mapped_column(String(10))
+
+
+class ExperienceOwner(Base):
+    __tablename__ = 'experience_owners'
+    experience_id: Mapped[str] = mapped_column(ForeignKey('imported_experiences.id', ondelete='CASCADE'), primary_key=True)
+    account_id: Mapped[str] = mapped_column(ForeignKey('workspace_accounts.id', ondelete='CASCADE'), index=True)
+
+
+class AgentConversation(Base):
+    __tablename__ = 'agent_conversations'
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), index=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    baseline: Mapped[str] = mapped_column(String(64))
+    messages: Mapped[list] = mapped_column(JSON, default=list)
+    draft: Mapped[dict] = mapped_column(JSON, default=dict)
+    answers: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class PlannerJob(Base):
+    __tablename__ = 'planner_jobs'
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), index=True)
+    state: Mapped[str] = mapped_column(String(20), default='queued')
+    payload: Mapped[dict] = mapped_column(JSON)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    phase: Mapped[str] = mapped_column(String(40), default='queued')
+    result_version: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    error_code: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    lease: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    lease_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class TripWorkspace(Base):
+    __tablename__ = 'trip_workspaces'
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), primary_key=True)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    sections: Mapped[dict] = mapped_column(JSON, default=dict)
+
+
+class TripJourney(Base):
+    __tablename__ = 'trip_journeys'
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey('workspace_accounts.id', ondelete='CASCADE'), nullable=True)
+    title: Mapped[str] = mapped_column(String(120))
+    stops: Mapped[list] = mapped_column(JSON)
+    transfers: Mapped[list] = mapped_column(JSON, default=list)
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+
+
+class PublicTripShare(Base):
+    __tablename__ = 'public_trip_shares'
+    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
+    id: Mapped[str] = mapped_column(String(32), default=_uuid, unique=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), index=True)
+    snapshot: Mapped[dict] = mapped_column(JSON)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
+
+
+class OfflineReceipt(Base):
+    __tablename__ = 'offline_receipts'
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), index=True)
+    digest: Mapped[str] = mapped_column(String(64))
+
+
+class WorkspaceArchiveReceipt(Base):
+    __tablename__ = 'workspace_archive_receipts'
+    id: Mapped[str] = mapped_column(String(64), primary_key=True)
+    checksum: Mapped[str] = mapped_column(String(64))
+    result: Mapped[dict] = mapped_column(JSON)

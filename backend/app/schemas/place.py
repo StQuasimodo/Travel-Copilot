@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from datetime import datetime
 from typing import Annotated
+from urllib.parse import urlsplit
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -211,6 +212,19 @@ class RouteLeg(BaseModel):
         return self.verified and self.duration_minutes is not None
 
 
+class ScheduleWindow(BaseModel):
+    """用户指定的计划时间窗，不代表营业或预约时间。"""
+    model_config = ConfigDict(extra='forbid')
+    start: str = Field(pattern=r'^(?:[01]\d|2[0-3]):[0-5]\d$', strict=True)
+    end: str = Field(pattern=r'^(?:[01]\d|2[0-3]):[0-5]\d$', strict=True)
+
+    @model_validator(mode='after')
+    def ordered(self) -> ScheduleWindow:
+        if self.start >= self.end:
+            raise ValueError('指定时段结束必须晚于开始，暂不支持跨午夜')
+        return self
+
+
 class Activity(BaseModel):
     """时间轴上的一个条目。"""
 
@@ -232,6 +246,7 @@ class Activity(BaseModel):
     locked: bool = False
     transit_from_previous: RouteLeg | None = None
     evidence: list["ExperienceEvidence"] = Field(default_factory=list)
+    schedule_window: ScheduleWindow | None = None
 
     @model_validator(mode="after")
     def _sightseeing_requires_place(self) -> Activity:
@@ -245,6 +260,8 @@ class ExperienceEvidence(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
+    note_id: str | None = Field(default=None, max_length=128)
+    provider_id: str | None = Field(default=None, max_length=80)
     summary: Annotated[str, Field(min_length=1, max_length=400)]
     source: DataSource
     source_label: str = Field(max_length=80, description="展示给用户的来源名称")
@@ -257,6 +274,27 @@ class ExperienceEvidence(BaseModel):
         default=False,
         description="true 表示这是示例数据，不是真实用户笔记",
     )
+
+    @field_validator("url")
+    @classmethod
+    def _safe_source_url(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        value = value.strip()
+        try:
+            parsed = urlsplit(value)
+            if parsed.scheme in {"http", "https"} and parsed.hostname and not parsed.username and not parsed.password:
+                return value
+        except ValueError:
+            pass
+        return None
+
+    @model_validator(mode="after")
+    def _sample_cannot_claim_independent_sources(self) -> ExperienceEvidence:
+        if self.source is DataSource.FIXTURE or self.is_sample_data:
+            self.is_sample_data = True
+            self.evidence_count = 0
+        return self
 
 
 class DaySummary(BaseModel):
@@ -275,7 +313,7 @@ class DayPlan(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     day_index: Annotated[int, Field(ge=0)]
-    date: str  # ISO 日期
+    date: str | None  # ISO 日期；日期未定时为空
     title: str
     theme: str | None = None
     activities: list[Activity] = Field(default_factory=list)

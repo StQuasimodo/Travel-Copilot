@@ -12,7 +12,7 @@ from fastapi import APIRouter, Query, status
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import (
-    AmapDep,
+    PlannerMapDep,
     LLMDep,
     NotesDep,
     SessionDep,
@@ -22,9 +22,12 @@ from app.core.config import get_settings
 from app.core.errors import AppError, ErrorCode, NotFoundError
 from app.core.logging import get_logger
 from app.repositories import trips as trips_repository
+from app.repositories import experiences as experience_repository
 from app.schemas.enums import PlanTrigger, RevisionAction
+from app.schemas.travel import TravelRequest
 from app.schemas.plan import (
     CreateTripRequest,
+    SetTripDatesRequest,
     LockActivityRequest,
     MoveActivityRequest,
     PlanRequest,
@@ -33,10 +36,23 @@ from app.schemas.plan import (
     RevisionRecord,
     TripDetail,
     UsageSummary,
+    PlanVersionDetail,
+    RestoreVersionRequest,
+    RequirementReview,
+    DegradedFeature,
 )
 from app.schemas.travel import TripSummary
-from app.services.planner.editor import InstructionApplier, TripEditor
+from app.services.planner.editor import TripEditor
+from app.services.planner.dates import set_trip_dates
 from app.services.planner.pipeline import plan_trip
+from app.services.planner.instructions import compile_instruction
+from app.services.planner.scoped_schedule import apply_schedule
+from app.schemas.schedule import ScheduleRequest
+from app.services.planner.requirements import revised_request
+from app.services.planner.runtime import planning_run, current_run, set_phase, mutation_guard
+from app.services.planner.versions import preview_version, restore_version, state_token
+from app.services.planner.clarifications import review_requirements
+from app.services.planner.budget import planning_context, report as budget_report
 
 logger = get_logger(__name__)
 router = APIRouter(prefix="/trips", tags=["trips"])
@@ -87,27 +103,52 @@ def delete_trip(trip_id: str, session: SessionDep) -> None:
     logger.info("trip.deleted", extra={"trip_id": trip_id})
 
 
+@router.post("/{trip_id}/dates", response_model=TripDetail, summary="确定或调整行程日期并进行本地校验")
+def update_dates(trip_id: str, payload: SetTripDatesRequest, session: SessionDep) -> TripDetail:
+    trip = _load_trip(session, trip_id)
+    set_trip_dates(session, trip, payload.start_date)
+    session.commit()
+    session.refresh(trip)
+    return trips_repository.build_trip_detail(session, trip)
+
+
 @router.post("/{trip_id}/plan", response_model=ReplanResponse, summary="生成或重新生成行程")
 async def plan(
     trip_id: str,
     payload: PlanRequest,
     session: SessionDep,
-    amap: AmapDep,
+    amap: PlannerMapDep,
     llm: LLMDep,
     notes: NotesDep,
 ) -> ReplanResponse:
+    async with planning_run(trip_id, get_settings()):
+        return await _execute_plan(trip_id, payload, session, amap, llm, notes)
+
+
+@router.get('/{trip_id}/requirements/review', response_model=RequirementReview, summary='检查待澄清需求，不调用外部服务')
+def requirement_review(trip_id: str, session: SessionDep) -> RequirementReview:
+    trip = _load_trip(session, trip_id)
+    return review_requirements(trips_repository.build_trip_detail(session, trip))
+
+
+async def _execute_plan(
+    trip_id: str, payload: PlanRequest, session: Session, amap: PlannerMapDep,
+    llm: LLMDep, notes: NotesDep,
+) -> ReplanResponse:
     settings = get_settings()
     trip = _load_trip(session, trip_id)
+    trigger = _resolve_trigger(trip, payload)
 
-    # 重复点击会真实烧掉 token 与地图配额，因此先节流
-    enforce_plan_rate_limit(trip_id, settings)
+    if payload.state_token is not None and (payload.expected_current_version != trip.current_version
+            or payload.state_token != state_token(trips_repository.build_trip_detail(session, trip))):
+        raise AppError(ErrorCode.VALIDATION_FAILED, '需求或行程已变化，请重新检查待澄清需求。', status_code=409)
 
-    if not settings.amap_configured:
+    if not amap.configured and not payload.instruction:
         raise AppError(
-            ErrorCode.AMAP_NOT_CONFIGURED,
-            "未配置高德 Web 服务 API Key，无法获取真实地点与路线。",
+            ErrorCode.MAP_PROVIDER_NOT_CONFIGURED,
+            "当前地图服务未启用地点检索，无法生成真实行程。",
             status_code=409,
-            details={"hint": "请在 .env 中设置 AMAP_WEB_SERVICE_KEY（类型为「Web服务」）后重启后端。"},
+            details={"hint": "请检查 MAP_PROVIDER 选择及对应服务端凭据。"},
         )
     if not settings.llm_configured:
         raise AppError(
@@ -117,77 +158,128 @@ async def plan(
             details={"hint": "请在 .env 中设置 DEEPSEEK_API_KEY 后重启后端。"},
         )
 
-    # 应用偏好覆盖
-    if payload.preference_overrides is not None:
-        overrides = payload.preference_overrides
-        updates: dict[str, object] = {}
-        if overrides.pace is not None:
-            updates["pace"] = overrides.pace.value
-        if overrides.walking_tolerance is not None:
-            updates["walking_tolerance"] = overrides.walking_tolerance.value
-        if overrides.interests is not None:
-            updates["interests"] = [item.value for item in overrides.interests]
-        if overrides.wake_up_time is not None:
-            updates["wake_up_time"] = overrides.wake_up_time
-        if overrides.notes is not None:
-            updates["notes"] = overrides.notes
-        trips_repository.update_preferences(session, trip, updates)
-        if overrides.total_budget is not None:
-            trips_repository.update_trip_fields(session, trip, {"total_budget": overrides.total_budget})
-        session.commit()
-
-    request = trips_repository.build_request(trip)
+    original_request = trips_repository.build_request(trip)
+    request = revised_request(original_request, payload.preference_overrides)
+    budget_context = None
+    if payload.use_budget_estimates:
+        assert payload.budget_state_token is not None
+        budget_context = planning_context(session, trip, request, payload.budget_state_token)
+    # 无效需求不消耗规划节流窗口；外部调用前仍拦截重复提交。
+    enforce_plan_rate_limit(trip_id, settings)
     existing_places = trips_repository.collect_existing_places(session, trip)
+    imported_notes = experience_repository.planning_notes(session, request.destination)
     locked_place_days = trips_repository.collect_locked_place_days(session, trip)
+    provider = getattr(amap, 'provider_id', None)
+    from app.repositories import workspace as workspace_repository
+    from app.services.travel_data import closed_ids
+    workspace_row = workspace_repository.get(session, trip_id)
+    closed_places = closed_ids(workspace_row.sections if workspace_row else {}, str(provider), request)
+    observation_baseline = (workspace_row.sections if workspace_row else {}).get('observations', [])
+    if closed_places.intersection(locked_place_days):
+        raise AppError(ErrorCode.VALIDATION_FAILED, '授权资料提示锁定地点在行程日关闭，请先核对并明确调整或解锁。', status_code=422)
+    original_detail = trips_repository.build_trip_detail(session, trip)
+    skeleton = _days_skeleton(session, trip) if payload.instruction else []
+    original_version = trip.current_version
 
     # 异步规划期间不能持有未提交的事务，因此先提交再进入流水线
     session.commit()
 
     apply_removals: list[str] = []
+    extra_keywords: list[str] = []
     if payload.instruction:
+        set_phase('instruction')
         parsed = await llm.parse_instruction(
             instruction=payload.instruction,
-            days=_days_skeleton(session, trip),
+            days=skeleton,
+            usage=current_run().usage,
         )
-        apply_removals = list(parsed.remove_poi_ids)
-        if parsed.pace is not None:
-            trips_repository.update_preferences(session, trip, {"pace": parsed.pace.value})
-            request = trips_repository.build_request(trip)
+        patch = compile_instruction(parsed, existing_places, original_detail.itinerary)
+        if patch.schedule:
+            if payload.preference_overrides is not None or payload.use_budget_estimates or payload.regenerate:
+                raise AppError(ErrorCode.INSTRUCTION_UNSUPPORTED, '局部日期/时段调整不能同时修改整趟偏好或按费用重规划，请分开操作。', status_code=422)
+            key, change = patch.schedule
+            scoped = ScheduleRequest(**change.model_dump(), expected_current_version=original_version, state_token=state_token(original_detail))
+            detail = apply_schedule(session, trip_id, key, scoped, trigger=trigger,
+                usage=current_run().usage.summary(cost_note='模型仅解析局部指令；日期/时段由代码排程与校验，未检索或刷新地图。'))
+            set_phase('saving')
+            from app.services.agent import complete_with_plan
+            complete_with_plan(session, detail.plan_version)
             session.commit()
+            return ReplanResponse(trip_id=trip_id, plan_version=detail.plan_version, trigger=trigger,
+                applied_summary='已按指定日期/时段调整已有活动，其他日期保留原安排。', detail=detail)
+        apply_removals = list(patch.remove_ids)
+        extra_keywords = list(patch.keywords)
+        if patch.pace is not None:
+            request = TravelRequest.model_validate({**request.model_dump(), 'pace': patch.pace})
 
+    if any(activity.schedule_window for day in original_detail.itinerary.days for activity in day.activities):
+        raise AppError(ErrorCode.VALIDATION_FAILED, '当前存在指定时间窗，请先在局部调整中明确清除，再重新规划整趟；不会静默丢弃时段要求。', status_code=422)
+    if not amap.configured:
+        raise AppError(ErrorCode.MAP_PROVIDER_NOT_CONFIGURED, '整趟重新规划需要可用的地图检索服务。', status_code=409)
+    if provider is not None and any(activity.place.provider != str(provider) for day in trip.days for activity in day.activities if activity.locked and activity.place is not None):
+        raise AppError(ErrorCode.VALIDATION_FAILED, '地图来源已切换，旧来源的锁定地点不能自动对应新来源，请先核实或解锁。', status_code=422)
     result = await plan_trip(
         trip_id=trip_id,
         request=request,
-        trigger=_resolve_trigger(trip, payload),
+        trigger=trigger,
         llm=llm,
         amap=amap,
         notes_provider=notes,
         existing_places=existing_places,
+        imported_notes=imported_notes,
+        budget_context=budget_context,
         locked_place_days=locked_place_days,
-        extra_keywords=None,
+        excluded_poi_ids=set(apply_removals) | closed_places,
+        extra_keywords=extra_keywords,
         settings=settings,
     )
+    if closed_places:
+        result.degraded.append(DegradedFeature(feature='authorized_closures', reason=f'授权资料显示 {len(closed_places)} 个地点在行程日有关闭记录，本次整趟规划保守排除这些地点。', hint='关闭资料有有效期；如改去其他日期请刷新资料并核对，天气与客流不自动当作关闭。'))
 
-    # 自然语言里要求移除的地点，在重新规划后按名称剔除，并记录到修改历史
+    # 在选点、排程和校验之前排除 POI，避免删旧行程后又被新结果覆盖。
     applied_summary = "已按新的约束重新规划行程"
     if payload.instruction:
-        editor = TripEditor(session, trip)
-        applier = InstructionApplier(editor)
-        deleted, unmatched = applier.apply(remove_names=apply_removals)
-        if deleted:
-            applied_summary = "已重新规划，并移除：" + "、".join(deleted)
-        elif unmatched:
-            applied_summary = "已重新规划；未找到要移除的地点：" + "、".join(unmatched[:3])
+        if apply_removals:
+            names = {place.provider_place_id: place.name for place in existing_places}
+            applied_summary = "已重新规划，并排除：" + "、".join(
+                names.get(poi_id, poi_id) for poi_id in apply_removals
+            )
         else:
             applied_summary = "已按你的要求重新规划行程"
 
+    set_phase('saving')
+    # 需求与规划结果在同一次事务提交；上游失败不会留下新需求配旧行程。
+    session.expire_all()
+    if not trips_repository.lock_current_version(session, trip_id, original_version):
+        raise AppError(ErrorCode.VALIDATION_FAILED, '规划期间行程已被修改，请刷新后重试。', status_code=409)
+    session.expire_all()
+    workspace_row = workspace_repository.get(session, trip_id)
+    if (workspace_row.sections if workspace_row else {}).get('observations', []) != observation_baseline:
+        raise AppError(ErrorCode.VALIDATION_FAILED, '规划期间授权运营资料已更新，请重新规划；原行程未替换。', status_code=409)
+    trip = _load_trip(session, trip_id)
+    if trip.current_version != original_version or trips_repository.build_request(trip) != original_request:
+        raise AppError(ErrorCode.VALIDATION_FAILED, '规划期间行程已被修改，请刷新后重试。', status_code=409)
+    if payload.use_budget_estimates and budget_report(session, trip).state_token != payload.budget_state_token:
+        raise AppError(ErrorCode.VALIDATION_FAILED, '规划期间分类费用已变化，请刷新后重试；原行程未替换。', status_code=409)
+    values = request.model_dump(mode='json')
+    values.update(wake_up_time=request.wake_up_time.strftime('%H:%M'),
+                  daily_end_time=request.daily_end_time.strftime('%H:%M'))
+    preference_fields = {
+        'pace', 'walking_tolerance', 'interests', 'wake_up_time', 'notes',
+        'daily_end_time', 'transport_modes', 'must_visit_places', 'excluded_places',
+        'travel_preferences', 'budget_scope', 'budget_per_person', 'budget_mode',
+    }
+    trips_repository.update_preferences(session, trip, {key: values[key] for key in preference_fields})
+    trips_repository.update_trip_fields(session, trip, {'total_budget': request.total_budget})
     trips_repository.save_plan(
         session,
         trip=trip,
         result=result,
-        trigger=_resolve_trigger(trip, payload),
+        trigger=trigger,
         instruction=payload.instruction,
     )
+    from app.services.agent import complete_with_plan
+    complete_with_plan(session, trip.current_version)
     session.commit()
     session.refresh(trip)
 
@@ -201,7 +293,7 @@ async def plan(
     return ReplanResponse(
         trip_id=trip.id,
         plan_version=trip.current_version,
-        trigger=_resolve_trigger(trip, payload),
+        trigger=trigger,
         applied_summary=applied_summary,
         detail=detail,
     )
@@ -244,7 +336,7 @@ def move_activity(
 ) -> ReplanResponse:
     trip = _load_trip(session, trip_id)
     editor = TripEditor(session, trip)
-    description = editor.move_activity(activity_key, payload.direction)
+    description = editor.move_activity(activity_key, payload.direction, payload.day_index)
     result = editor.rebuild(
         trigger=PlanTrigger.MANUAL_EDIT,
         description=description,
@@ -274,13 +366,9 @@ def lock_activity(
     trip = _load_trip(session, trip_id)
     editor = TripEditor(session, trip)
     description = editor.toggle_lock(activity_key, payload.locked)
-    trips_repository.add_revision(
-        session,
-        trip=trip,
-        action=RevisionAction.TOGGLE_LOCK,
-        description=description,
-        payload={"activity_key": activity_key, "locked": payload.locked},
-    )
+    if description is None:
+        return trips_repository.build_trip_detail(session, trip)
+    editor.rebuild(trigger=PlanTrigger.MANUAL_EDIT, description=description, action=RevisionAction.TOGGLE_LOCK)
     session.commit()
     session.refresh(trip)
     return trips_repository.build_trip_detail(session, trip)
@@ -329,6 +417,21 @@ def list_revisions(trip_id: str, session: SessionDep) -> list[RevisionRecord]:
     ]
 
 
+@router.get('/{trip_id}/versions/{version}', response_model=PlanVersionDetail, summary='预览历史版本及恢复前对比')
+def get_version(trip_id: str, version: int, session: SessionDep) -> PlanVersionDetail:
+    return preview_version(session, _load_trip(session, trip_id), version)
+
+
+@router.post('/{trip_id}/versions/{version}/restore', response_model=TripDetail, summary='恢复历史安排并另存为新版本')
+def restore(trip_id: str, version: int, payload: RestoreVersionRequest, session: SessionDep) -> TripDetail:
+    with mutation_guard(trip_id):
+        trip = _load_trip(session, trip_id)
+        restore_version(session, trip, version, payload)
+        session.commit()
+        session.refresh(trip)
+        return trips_repository.build_trip_detail(session, trip)
+
+
 def _resolve_trigger(trip, payload: PlanRequest) -> PlanTrigger:  # noqa: ANN001
     if payload.instruction:
         return PlanTrigger.NATURAL_LANGUAGE
@@ -352,8 +455,12 @@ def _days_skeleton(session: Session, trip) -> list[dict[str, object]]:  # noqa: 
                     {
                         "key": activity.key,
                         "title": activity.title,
+                        "provider_place_id": activity.place.provider_place_id if activity.place else None,
                         "kind": activity.kind.value,
                         "start_time": activity.start_time,
+                        "end_time": activity.end_time,
+                        "duration_minutes": activity.duration_minutes,
+                        "schedule_window": activity.schedule_window.model_dump() if activity.schedule_window else None,
                     }
                     for activity in day.activities
                     if activity.kind.value not in ("transit",)

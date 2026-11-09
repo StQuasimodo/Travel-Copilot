@@ -33,13 +33,15 @@ class Settings(BaseSettings):
     backend_port: int = 8000
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     database_url: str = "sqlite:///./travel.db"
+    accounts_enabled: bool = False
+    accounts_bootstrap_token: str = Field(default='',repr=False)
 
     # ── DeepSeek ──────────────────────────────────────────────
     deepseek_api_key: str = ""
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-flash"
-    deepseek_timeout_seconds: float = 60.0
-    deepseek_max_retries: int = 2
+    deepseek_timeout_seconds: float = Field(default=60.0, gt=0, le=120)
+    deepseek_max_retries: int = Field(default=2, ge=0, le=2)
     deepseek_max_tokens: int = 8192
     deepseek_thinking_enabled: bool = False
 
@@ -87,6 +89,9 @@ class Settings(BaseSettings):
     # 默认降到 2；追求速度可在 .env 调高，但要自己承担限流风险
     external_api_concurrency: int = Field(default=2, ge=1, le=16)
     plan_rate_limit_seconds: int = Field(default=60, ge=0, le=3600)
+    planner_timeout_seconds: float = Field(default=150, gt=0, le=170)
+    planner_max_map_requests: int = Field(default=200, ge=1, le=2000)
+    planner_max_llm_requests: int = Field(default=4, ge=1, le=12)
     cache_poi_ttl_seconds: int = Field(default=86400, ge=0)
     cache_route_ttl_seconds: int = Field(default=1800, ge=0)
 
@@ -103,9 +108,16 @@ class Settings(BaseSettings):
     travel_notes_provider: str = "fixture"
     travel_notes_api_key: str = ""
     travel_notes_api_base_url: str = ""
+    travel_notes_timeout_seconds: float = Field(default=10, gt=0, le=60)
+    travel_notes_total_timeout_seconds: float = Field(default=30, gt=0, le=120)
+    travel_notes_cache_ttl_seconds: float = Field(default=300, ge=0, le=3600)
 
     # ── 日志 ──────────────────────────────────────────────────
     log_level: str = "INFO"
+    travel_data_base_url: str = ''
+    travel_data_api_key: str = Field(default='', repr=False)
+    import_allowed_hosts: str = 'zh.wikipedia.org,en.wikipedia.org'
+    ocr_tessdata_dir: str = ''
     log_json: bool = False
 
     # ── 派生属性 ──────────────────────────────────────────────
@@ -161,7 +173,8 @@ class Settings(BaseSettings):
             "baidu_web_service": self.baidu_configured,
             "amap_js_api": bool(self.next_public_amap_js_key.strip()),
             "baidu_js_api": bool(self.next_public_baidu_map_ak.strip()),
-            "travel_notes": self.travel_notes_provider != "disabled",
+            "travel_notes": self.travel_notes_provider != "disabled" and (
+                self.travel_notes_provider != "xiaohongshu_mcp" or bool(self.travel_notes_api_base_url.strip())),
         }
 
 

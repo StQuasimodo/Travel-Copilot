@@ -76,6 +76,8 @@ class DataSource(StrEnum):
     RULE = "rule"
     USER = "user"
     FIXTURE = "fixture"
+    TRAVEL_NOTE = "travel_note"
+    BACKUP = "backup"
 
 
 class Confidence(StrEnum):
@@ -90,9 +92,11 @@ class CostSource(StrEnum):
     """费用估计来源。UNKNOWN 时 amount 必须为空。"""
 
     AMAP_POI = "amap_poi"
+    BAIDU_POI = "baidu_poi"
     LLM_ESTIMATE = "llm_estimate"
     RULE = "rule"
     UNKNOWN = "unknown"
+    BACKUP = "backup"
 
 
 class IssueSeverity(StrEnum):
@@ -135,6 +139,7 @@ class PlanTrigger(StrEnum):
     NATURAL_LANGUAGE = "natural_language"
     MANUAL_EDIT = "manual_edit"
     REGENERATE = "regenerate"
+    RESTORE_VERSION = "restore_version"
 
 
 class RevisionAction(StrEnum):
@@ -144,7 +149,11 @@ class RevisionAction(StrEnum):
     MOVE_ACTIVITY = "move_activity"
     TOGGLE_LOCK = "toggle_lock"
     REORDER_DAY = "reorder_day"
+    SCHEDULE_ACTIVITY = "schedule_activity"
+    REPLACE_ACTIVITY = "replace_activity"
     APPLY_INSTRUCTION = "apply_instruction"
+    SET_DATES = "set_dates"
+    RESTORE_VERSION = "restore_version"
 
 
 class TravelNotesProviderKind(StrEnum):
@@ -156,6 +165,7 @@ class TravelNotesProviderKind(StrEnum):
     DISABLED = "disabled"
     FIXTURE = "fixture"
     COMMERCIAL_API = "commercial_api"
+    XIAOHONGSHU_MCP = "xiaohongshu_mcp"
 
 
 class TransportMode(StrEnum):
@@ -173,6 +183,13 @@ class TransportMode(StrEnum):
     TAXI = "taxi"
     MIXED = "mixed"
     UNSURE = "unsure"
+
+
+class BudgetScope(StrEnum):
+    """金额覆盖整趟所有人，或每位旅客的整趟预算。"""
+
+    TOTAL = "total"
+    PER_PERSON = "per_person"
 
 
 class BudgetMode(StrEnum):

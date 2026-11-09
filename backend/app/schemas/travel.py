@@ -6,12 +6,14 @@
 from __future__ import annotations
 
 from datetime import date, time
+from decimal import Decimal
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from app.core.text import normalized_name
 
 from app.schemas.enums import Interest, Pace, Tolerance, WalkingTolerance
-from app.schemas.enums import BudgetMode, TransportMode, TravelPreference
+from app.schemas.enums import BudgetScope, BudgetMode, TransportMode, TravelPreference
 
 MAX_TRIP_DAYS = 14
 MIN_TRIP_DAYS = 1
@@ -24,8 +26,8 @@ class TravelRequest(BaseModel):
 
     # 目的地
     destination: Annotated[str, Field(min_length=1, max_length=40, description="城市或目的地名称")]
-    # 日期：start_date 必填；end_date 与 duration_days 至少有一个
-    start_date: date
+    # 日期未定时 start_date/end_date 均为空，必须给旅行天数。
+    start_date: date | None = None
     end_date: date | None = None
     duration_days: Annotated[int | None, Field(default=None, ge=MIN_TRIP_DAYS, le=MAX_TRIP_DAYS)] = None
 
@@ -35,6 +37,8 @@ class TravelRequest(BaseModel):
 
     # 预算
     total_budget: Annotated[float | None, Field(default=None, gt=0, le=1_000_000)] = None
+    budget_scope: BudgetScope = BudgetScope.TOTAL
+    budget_per_person: Annotated[float | None, Field(default=None, gt=0, le=1_000_000, multiple_of=0.01)] = None
     budget_includes_transport: bool = False
     budget_includes_lodging: bool = False
     currency: Annotated[str, Field(default="CNY", max_length=8)] = "CNY"
@@ -136,6 +140,19 @@ class TravelRequest(BaseModel):
         都会让下游的超支校验读到互相矛盾的输入 ——
         例如"不限预算"却传了 500 元，越支就会被谎报为超支。
         """
+        if self.budget_scope is BudgetScope.PER_PERSON:
+            if self.budget_per_person is None:
+                if self.total_budget is not None or self.budget_mode is BudgetMode.SPECIFIED:
+                    raise ValueError("人均预算必须填写每人金额，不能只提供总金额")
+            else:
+                total = float(Decimal(str(self.budget_per_person)) * self.traveler_count)
+                if total > 1_000_000:
+                    raise ValueError("按人数换算后的总预算不能超过 1000000")
+                if self.total_budget is not None and Decimal(str(self.total_budget)) != Decimal(str(total)):
+                    raise ValueError("总预算与人均金额乘以人数不一致")
+                object.__setattr__(self, "total_budget", total)
+        elif self.budget_per_person is not None:
+            raise ValueError("人均金额只能用于人均预算口径")
         mode = self.budget_mode
         if mode is BudgetMode.SPECIFIED:
             if self.total_budget is None:
@@ -160,7 +177,8 @@ class TravelRequest(BaseModel):
         用户可能在不同步骤里各填一次，静默保留其中一个会让规划行为
         与界面显示不一致 —— 必须明确报错让用户自己决定。
         """
-        overlap = set(self.must_visit_places) & set(self.excluded_places)
+        excluded = {normalized_name(name) for name in self.excluded_places}
+        overlap = {name for name in self.must_visit_places if normalized_name(name) in excluded}
         if overlap:
             names = "、".join(sorted(overlap))
             raise ValueError(f"这些地点同时出现在必去与排除中：{names}")
@@ -172,6 +190,8 @@ class TravelRequest(BaseModel):
         if self.end_date is None and self.duration_days is None:
             raise ValueError("必须提供返程日期或旅行天数")
         if self.end_date is not None:
+            if self.start_date is None:
+                raise ValueError("提供返程日期时必须同时提供出发日期")
             if self.end_date < self.start_date:
                 raise ValueError("返程日期不能早于出发日期")
             span = (self.end_date - self.start_date).days + 1
@@ -193,10 +213,10 @@ class TravelRequest(BaseModel):
         return self.duration_days
 
     @property
-    def resolved_end_date(self) -> date:
+    def resolved_end_date(self) -> date | None:
         from datetime import timedelta
 
-        return self.start_date + timedelta(days=self.resolved_days - 1)
+        return self.start_date + timedelta(days=self.resolved_days - 1) if self.start_date else None
 
     @property
     def has_lodging(self) -> bool:
@@ -210,8 +230,8 @@ class TripSummary(BaseModel):
 
     id: str
     destination: str
-    start_date: date
-    end_date: date
+    start_date: date | None
+    end_date: date | None
     duration_days: int
     traveler_count: int
     total_budget: float | None

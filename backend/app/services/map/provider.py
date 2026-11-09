@@ -76,6 +76,21 @@ class PlaceSearcher(Protocol):
 
 
 @runtime_checkable
+class PlannerMapTools(PlaceSearcher, Protocol):
+    """规划所需的完整工具边界，返回领域路线而非厂商响应。"""
+
+    @property
+    def configured(self) -> bool: ...
+
+    async def get_place_detail(self, provider_place_id: str) -> Place | None: ...
+
+    async def plan_route(
+        self, *, origin: GeoPoint, destination: GeoPoint, mode: TransitMode,
+        city: str | None = None, from_key: str = '', to_key: str = '',
+    ) -> RouteLeg: ...
+
+
+@runtime_checkable
 class PlaceSearchProvider(Protocol):
     """地点检索能力。"""
 

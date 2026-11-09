@@ -31,6 +31,9 @@ def build_travel_note_provider(settings: Settings | None = None) -> TravelNotePr
         )
         kind = TravelNotesProviderKind.FIXTURE
 
+    if kind is TravelNotesProviderKind.XIAOHONGSHU_MCP:
+        from app.services.travel_notes.xiaohongshu import XiaohongshuMcpProvider
+        return XiaohongshuMcpProvider(resolved)
     if kind is TravelNotesProviderKind.DISABLED:
         return DisabledNoteProvider()
     if kind is TravelNotesProviderKind.COMMERCIAL_API:

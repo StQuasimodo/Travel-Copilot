@@ -102,30 +102,21 @@ https 页面加载 http 图片会被浏览器当作混合内容拦截（且不�
 | 申请条件 | 需企业资质与场景审核，且开放类目与旅行内容检索无关 |
 | 风险 | 即使申请，也无法满足 `search_notes(keyword)` 这一核心需求 |
 
-### 2.2 GitHub 开源小红书项目（实测调研）
+### 2.2 小红书非官方项目（2026-10-25 更新核查）
 
-通过 GitHub API 实际检索，按 star 排序的代表项目：
+工程上已有可评估的成熟候选。代码许可、平台内容许可和稳定性需分别判断，不能以非官方为由直接判定所有项目不可接入。
 
-| 项目 | Star | 语言 | 最近更新 | 方式 | 许可 | 判定 |
-|---|---|---|---|---|---|---|
-| [xpzouying/xiaohongshu-mcp](https://github.com/xpzouying/xiaohongshu-mcp) | ~16.2k | Go | 2026-10 活跃 | **浏览器自动化**（需要用户登录态，含 `humanize` 人类化操作模块对抗风控） | 见仓库 LICENSE | **D** |
-| [JoeanAmier/XHS-Downloader](https://github.com/JoeanAmier/XHS-Downloader) | ~13.0k | JS/Python | 2026-10 活跃 | 链接提取/作品采集 | 见仓库 LICENSE | **D** |
-| [submato/xhscrawl](https://github.com/submato/xhscrawl) | — | Node | — | 逆向签名（xs/x-t 等） | **仓库无 LICENSE 文件** → 默认版权保留，**不可商用** | **D/X** |
-| [Panniantong/Agent-Reach](https://github.com/Panniantong/Agent-Reach) | ~95.6k | Python | 2026-10 活跃 | 多平台 CLI 抓取（含小红书） | 见仓库 LICENSE | **D** |
-| [yikart/AiToEarn](https://github.com/yikart/AiToEarn) | ~26.4k | TS | 2026-10 活跃 | 内容**发布**为主，非读取 | 见仓库 LICENSE | **X**（用途不符） |
+| 项目 | 本次 Star 快照 | 方式与适用方向 | 已读取许可 |
+|---|---|---|---|
+| [xpzouying/xiaohongshu-mcp](https://github.com/xpzouying/xiaohongshu-mcp) | 16,555 | 浏览器服务，MCP＋REST；首选用于按需搜索与详情试接 | Apache-2.0 |
+| [NanmiCoder/MediaCrawler](https://github.com/NanmiCoder/MediaCrawler) | 68,471 | 多平台采集、评论、存储及任务 API，偏离线研究 | 非商业学习使用许可证 1.1 |
+| [JoeanAmier/XHS-Downloader](https://github.com/JoeanAmier/XHS-Downloader) | 13,110 | 分享链接详情/下载 API，搜索列表提取另依赖浏览器脚本 | GPL-3.0，另见 README 声明 |
+| [Panniantong/Agent-Reach](https://github.com/Panniantong/Agent-Reach) | 102,164 | 多平台 CLI；当前小红书使用 OpenCLI＋Chrome，不是独立数据源 | MIT，底层依赖另查 |
 
-**对上述项目的实际评估（不依据 README 声称）**
-- `xiaohongshu-mcp` 需要**真实用户登录 Cookie**，且代码中专门维护 `humanize` 模块（移动轨迹限制、按下前复核落点）——这本身就是"平台存在主动风控"的**证据**，而非猜测。
-- 所有此类方案都依赖**未公开的私有接口或浏览器自动化**，随时可能因平台改版失效，维护成本由使用者承担。
-- `submato/xhscrawl` **连 LICENSE 文件都不存在**，法律上默认保留所有权利，**明确不可商用、不可再分发**。
-- 结论：**没有任何一个可以放心接入生产 MVP**。可作为个人研究用途，但不写入产品主链路。
-
-**非官方接口的通用风险（必须在决策时计入）**
-1. **登录依赖** — 需要真实账号 Cookie/扫码，账号被封风险由使用者承担。
-2. **风控对抗** — 平台持续升级检测，方案生命周期不可预期。
-3. **服务条款** — 自动化抓取通常违反平台用户协议；批量抓取、存储、再分发风险更高。
-4. **数据使用授权** — 用户生成内容（UGC）的著作权属于创作者，**公开可见 ≠ 可任意批量采集、存储与商用**。
-5. **合规** — 涉及个人信息（用户昵称、头像、评论）时还需考虑《个人信息保护法》要求。
+本轮核查了 GitHub 元数据、许可证、README 和关键代码，未登录或采集真实笔记。
+首选服务有登录状态、扫码、搜索与详情 REST 接口，已适配现有 TravelNoteProvider，无须引入 MCP 框架。
+详情需要 feed_id＋xsec_token；搜索结果不等于正文。登录过期与页面变化仍需在实际环境验证。
+完整对比、代码依据和接入方案见 [XHS_SOURCE_OPTIONS.md](XHS_SOURCE_OPTIONS.md)。
 
 ### 2.3 第三方商业数据 API
 
@@ -152,16 +143,16 @@ https 页面加载 http 图片会被浏览器当作混合内容拦截（且不�
 
 按「风险从低到高」排列，**建议按顺序推进**：
 
-1. **先做 Wikidata/Wikipedia 事实补充（B，零风险，立即可做）**
+1. **Wikidata/Wikipedia 可作事实补充（B）**
    为每个地点补充客观事实：简介、类型、建立年代、官方链接。这部分能明确标注"来源：Wikidata，CC0"，是**真正可追溯的真实数据**。
 2. **再用高德 POI 结构化字段（A，已在手）**
    评分、地址、电话、部分 POI 的营业时间、图片。可标注"来源：高德地图"。
 3. **最后考虑 UGC 经验数据（需用户决策）**
    - 若接受付费：走第三方商业 API（C），需用户询价并授权采购。
-   - 若接受非官方方案：`xiaohongshu-mcp` 自托管（D），仅个人自用、不商用、不批量存储；需在 UI 上标注来源不确定性。
+   - 若选择非官方技术方案：优先评估 `xiaohongshu-mcp` 独立服务＋REST 适配，先验证登录、少量搜索与详情。代码许可与内容使用授权分别确认；失败时明确降级。
    - 若两者都不接受：保持 fixture 模式（当前实现），UI 明确标注"示例数据"。
 
-**本项目当前状态**：已实现 §1、§2 的能力，游客经验层实现为 `TravelNoteProvider` 抽象 + `FixtureNoteProvider`，**fixture 数据在 API 响应与 UI 上均带 `is_sample_data: true` 标记**，不会被伪装成真实小红书数据。
+**本项目当前状态**：游客经验层已实现 `TravelNoteProvider` 抽象、fixture 与活动证据保存/展示链路，已实现小红书浏览器服务 REST 适配器；服务连接与真实二维码已验证，真实笔记结果仍待用户扫码后验收。**fixture 数据在 API 响应与 UI 上均带 `is_sample_data: true` 标记**，不会被伪装成真实小红书数据。
 
 ---
 
@@ -171,10 +162,51 @@ https 页面加载 http 图片会被浏览器当作混合内容拦截（且不�
 
 | 字段 | 取值 |
 |---|---|
-| `source` | `amap` / `wikidata` / `wikipedia` / `llm` / `rule` / `user` / `fixture` |
+| `source` | `amap` / `baidu` / `huawei` / `wikidata` / `wikipedia` / `llm` / `rule` / `user` / `fixture` / `travel_note` |
 | `confidence` | `verified`（外部权威源直接返回）/ `estimated`（由可靠数据推算）/ `unknown`（缺失） |
 | `fetched_at` | 获取时间（ISO 8601） |
 | `is_sample_data` | 仅 fixture 数据为 `true` |
 
 - 费用字段额外要求 `cost_source` ∈ {`amap_poi`, `llm_estimate`, `rule`, `unknown`}。
 - 缺失即 `unknown`，**不允许用模型生成的数字填充后标为 verified**。
+
+## 用户自有资料（2026-10-26）
+
+支持文本与 UTF-8 txt/md/markdown 导入，不自动访问链接。保留原文、城市/地点、标题、出处、导入时间和原文件名。
+每次规划只读同城最近 200 条、每候选最多引用 2 条，不做模糊地点认定，不创建地图地点。
+来源标记 user_import/user，独立核实来源数量保持 0；不把用户所述价格或营业时间写成 verified 地图事实。
+本功能不依赖小红书登录；真实小红书查询仍未新增验收。
+
+## 地图报价的预算使用边界（2026-10-26）
+
+当前 POI cost/ticket 字段未明确统一每人、儿童、套餐或整组口径。选点请求显示报价币种/provider，并显式标 basis=unknown。
+按费用规划只把同币种低报价作为候选排序和模型参考；不得把报价按人数扩展后视作核实的团体总价。
+整趟费用分配来自用户分类填报，仍标为 user_estimate。无新增付费价格数据源、自动抓取或汇率服务。
+
+## 报价读取与用户核对（2026-10-26）
+
+高德接口请求 show_fields=business,photos，费用现在优先从 business.cost/price 读取，并兼容旧 biz_ext。
+仅接受明确且合法的正数报价，过滤 NaN/Infinity/超过契约上限/区间等不可直接使用的数据，零不据此推断免费。
+百度 detail_info.price 使用 baidu_poi 来源，避免混作高德；上下游仍未对出行日期、售价及计价单位作独立核实。
+
+预算支持用户提供出处名称/链接/核对日期/备注，保存元数据和当时金额到选点快照。所有记录均 user_reported。
+不自动抓取引用网页、不把出处字符串当作模型指令，不新增真实票务/住宿/餐饮价格服务。
+
+## 用户计价口径与日期（2026-10-27）
+
+用户出处支持明确单位单价/数量与价格适用范围，仍统一 user_reported；计算正确不等于价格已核实。
+字段只描述该类填报金额，不反写地图 POI ticket，不认定地图 cost 等于成人门票，也不从用户备注自动提取儿童折扣/房型/政策。
+适用性按整趟旅行比较；未填、单侧或日期未定保留待核对状态，已知不覆盖时阻止显式预算选点。核对日期不能代替有效期。
+不引入价格源、网页抓取、外汇或自动核价；真实来源授权与厂商数据验收仍待完成。
+
+## 人工费用明细来源（2026-10-27）
+
+分类支持逐笔来源、单价/数量及使用期；来源均继承 user_reported、未独立核价，不接受每笔伪造 verification。
+明细同币种，禁止跨币种直接相加；每笔使用期由用户明确填写，用于避免单日门票/分段住宿误套整趟有效期，但不证明票务或酒店政策已核验。
+一笔未知不等于免费；报告保留已知小计、分类总额未知。预算选点预留固定明细的已知部分，同时保留未报价费用提醒。
+所有引用只保存、不抓取；细项名称/链接/备注不额外发送模型，不写入地图 POI 事实。无新增外部数据源或真实厂商验收。
+
+
+## 用户实付与人工复盘（2026-10-28）
+
+新增独立账本 source=user_reported：整笔实付、已收退款、可空发生日期、用户备注与复盘内容，均为用户自报，不来自支付平台/票据 OCR/地图报价，不标 verified，不自动作为到访或预约证据。退款不会自动关联原支付，各币种分开汇总，不做汇率和最小货币单位判断。未录金额不补零；报价/分类估算不会自动转成实付。这些内容只有明确选择时进入只读 HTML，默认不附；记账备注和整趟复盘可能含个人信息，不自动匿名化。仍不调用外部网页或模型分析。

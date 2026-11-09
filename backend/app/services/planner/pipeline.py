@@ -30,18 +30,26 @@ from app.schemas.plan import (
     ValidationIssue,
 )
 from app.schemas.travel import TravelRequest
+from app.schemas.budget import PlanningBudgetContext
+from app.services.planner.budget_allocation import rank_budget_candidates
 from app.services.llm.prompts import INTEREST_LABELS, PACE_DAILY_ACTIVITY_TARGET
 from app.services.llm.service import LLMService, validate_selection_against_candidates
 from app.services.llm.usage import UsageTracker
-from app.services.map.provider import PlaceSearcher
+from app.services.map.provider import PlaceSearcher, PlannerMapTools
 from app.services.planner.normalize import (
     DEFAULT_DURATION_MINUTES,
     PlanningConstraints,
     normalize_request,
 )
 from app.services.planner.scheduler import ScheduledDay, build_days
-from app.services.planner.validators import PlanValidator, summarise_issues
-from app.services.travel_notes.base import NoteSearchFilters, TravelNoteProvider
+from app.services.planner.evidence import attach_evidence, contains_sample_evidence, note_payload
+from app.services.planner.policies import is_excluded, preference_queries, unconfirmed_dates_notice
+from app.services.planner.place_resolution import resolve_named_place
+from app.services.planner.map_tools import RouteMemoTools
+from app.services.planner.repair import repair_once, validate_days
+from app.services.planner.runtime import current_run, CONTROL_ERRORS, gather_tools, set_phase
+from app.services.planner.validators import summarise_issues
+from app.services.travel_notes.base import ExperienceNote, NoteSearchFilters, TravelNoteProvider
 
 logger = get_logger(__name__)
 
@@ -69,6 +77,7 @@ class PlanResult:
     is_sample_notes: bool = False
     model: str | None = None
     duration_ms: float = 0.0
+    planning_budget: PlanningBudgetContext | None = None
 
     @property
     def issue_summary(self) -> dict[str, int]:
@@ -85,6 +94,7 @@ class PlanResult:
             "rejected_selection_ids": self.rejected_selection_ids,
             "is_sample_notes": self.is_sample_notes,
             "model": self.model,
+            "planning_budget": self.planning_budget.model_dump(mode='json') if self.planning_budget else None,
         }
 
 
@@ -95,6 +105,8 @@ async def gather_candidates(
     usage: UsageTracker | None = None,
     notes_provider: TravelNoteProvider | None = None,
     max_candidates: int | None = None,
+    extra_keywords: list[str] | None = None,
+    notes_timeout_seconds: float | None = None,
 ) -> tuple[list[Place], list[dict[str, object]], list[DegradedFeature]]:
     """按兴趣检索真实候选地点。
 
@@ -151,21 +163,24 @@ async def gather_candidates(
         """
         if not places:
             return
-        if usage is not None:
+        if usage is not None and current_run() is None:
             providers = {place.provider.value for place in places}
             for provider in providers:
                 usage.record(provider=provider, operation="place_search", calls=1)
         for place in places:
             collected.setdefault(place.ref.composite_id, place)
 
+    queries.extend((None, keyword) for keyword in preference_queries(request.travel_preferences))
+    queries.extend((None, keyword) for keyword in (extra_keywords or [])[:10])
+    queries = list(dict.fromkeys(queries))
     if queries:
-        results = await asyncio.gather(*(run_query(code, kw) for code, kw in queries))
+        results = await gather_tools(*(run_query(code, kw) for code, kw in queries))
         for places in results:
             merge(places)
 
     # 候选不足时用通用关键词兜底，避免"因为兴趣太窄导致无行程"
     if len(collected) < max(6, limit // 3):
-        fallback_results = await asyncio.gather(
+        fallback_results = await gather_tools(
             *(run_query(None, keyword) for keyword in FALLBACK_QUERIES)
         )
         for places in fallback_results:
@@ -190,33 +205,38 @@ async def gather_candidates(
             continue
         if not found:
             continue
-        # 名称完全一致优先，其次取长度最接近的（"西湖"优先于"西湖文化广场"）
-        exact = [place for place in found if place.name == name]
-        best = exact[0] if exact else min(found, key=lambda place: abs(len(place.name) - len(name)))
+        best = resolve_named_place(name, found)
+        if best is None:
+            continue
         collected.setdefault(best.ref.composite_id, best)
         must_visit_resolved[name] = best.provider_place_id
 
-    candidates = list(collected.values())[:limit]
+    available = [place for place in collected.values() if not is_excluded(place.name, request.excluded_places)]
+    mandatory = set(must_visit_resolved.values())
+    required = [place for place in available if place.provider_place_id in mandatory]
+    others = [place for place in available if place.provider_place_id not in mandatory]
+    candidates = required + others[:max(0, limit - len(required))]
 
     # 游客经验：数据源不可用时不阻塞规划，但要在响应中说明
     experience_notes: list[dict[str, object]] = []
     if notes_provider is not None and notes_provider.supports_search:
         try:
-            for place in candidates[:12]:
-                notes = await notes_provider.search_notes(
-                    place.name, NoteSearchFilters(city=constraints.destination, limit=NOTES_PER_PLACE)
-                )
-                for note in notes:
-                    experience_notes.append(_note_payload(note, place))
-        except Exception as exc:  # noqa: BLE001 - 经验数据是增强项，不能拖垮主流程
-            logger.warning("planner.notes_failed", extra={"error": str(exc)[:200]})
-            degraded.append(
-                DegradedFeature(
-                    feature="travel_notes",
-                    reason=f"游客经验数据获取失败：{exc}",
-                    hint="该数据源为增强项，行程仍按真实地图数据生成。",
-                )
-            )
+            async with asyncio.timeout(notes_timeout_seconds or settings.travel_notes_total_timeout_seconds):
+                for place in candidates[:12]:
+                    notes = await notes_provider.search_notes(
+                        place.name, NoteSearchFilters(city=constraints.destination, limit=NOTES_PER_PLACE)
+                    )
+                    for note in notes[:NOTES_PER_PLACE]:
+                        experience_notes.append(note_payload(note, place, notes_provider))
+        except Exception as exc:  # 经验是增强项；取消或进程退出仍按 BaseException 正常传播。
+            code = exc.code.value if isinstance(exc, AppError) else (
+                'UPSTREAM_TIMEOUT' if isinstance(exc, TimeoutError) else 'UPSTREAM_UNAVAILABLE')
+            logger.warning('planner.notes_failed', extra={'code': code})
+            degraded.append(DegradedFeature(
+                feature='travel_notes',
+                reason=f'游客经验获取未完成（{code}），已保留此前成功获取的记录。',
+                hint='请到经验页检查来源连接和登录状态；本次仍按地图数据完成规划。',
+            ))
 
     if not candidates:
         raise AppError(
@@ -235,7 +255,7 @@ async def enrich_selected_places(
     *,
     selected_ids: list[str],
     candidates: list[Place],
-    client: PlaceSearcher,
+    client: PlannerMapTools,
     usage: UsageTracker | None = None,
 ) -> dict[str, Place]:
     """对选中的地点补全详情（营业时间、电话等）。
@@ -260,19 +280,22 @@ async def enrich_selected_places(
                     "planner.detail_failed", extra={"poi_id": poi_id, "error": str(exc)[:200]}
                 )
                 return
-            if usage is not None:
-                usage.record(provider="amap", operation="place_detail", calls=1)
+            if usage is not None and current_run() is None:
+                usage.record(provider=by_id[poi_id].provider.value, operation="place_detail", calls=1)
             if detail is not None:
+                if detail.ref != by_id[poi_id].ref:
+                    raise AppError(ErrorCode.UPSTREAM_INVALID_RESPONSE, '地点详情身份与候选不一致。', status_code=502)
                 by_id[poi_id] = detail
 
     results = await asyncio.gather(*(fetch(poi_id) for poi_id in targets), return_exceptions=True)
     for result in results:
         if isinstance(result, AppError):
             # 配额/鉴权类错误需要上抛，让用户看到明确原因
-            if result.code in (
+            if result.code in CONTROL_ERRORS or result.code in (
                 ErrorCode.UPSTREAM_QUOTA_EXCEEDED,
                 ErrorCode.UPSTREAM_AUTH_FAILED,
                 ErrorCode.AMAP_NOT_CONFIGURED,
+                ErrorCode.UPSTREAM_INVALID_RESPONSE,
             ):
                 raise result
     return by_id
@@ -284,9 +307,11 @@ async def plan_trip(
     request: TravelRequest,
     trigger: PlanTrigger = PlanTrigger.INITIAL,
     llm: LLMService,
-    amap: PlaceSearcher,
+    amap: PlannerMapTools,
     notes_provider: TravelNoteProvider | None = None,
     existing_places: list[Place] | None = None,
+    imported_notes: list[ExperienceNote] | None = None,
+    budget_context: PlanningBudgetContext | None = None,
     locked_place_days: dict[str, int] | None = None,
     excluded_poi_ids: set[str] | None = None,
     extra_keywords: list[str] | None = None,
@@ -299,12 +324,13 @@ async def plan_trip(
     """
     resolved_settings = settings or get_settings()
     started = datetime.now(timezone.utc)
-    usage = UsageTracker()
+    usage = current_run().usage if current_run() is not None else UsageTracker()
     constraints = normalize_request(trip_id, request)
     excluded = excluded_poi_ids or set()
     locked_days = locked_place_days or {}
 
     with timed(logger, "planner.plan_trip", trip_id=trip_id, trigger=trigger.value) as context:
+        set_phase('retrieval')
         # 1) 候选地点
         candidates, experience_notes, degraded = await gather_candidates(
             constraints=constraints,
@@ -312,9 +338,30 @@ async def plan_trip(
             usage=usage,
             notes_provider=notes_provider,
             max_candidates=resolved_settings.planner_max_candidates,
+            notes_timeout_seconds=resolved_settings.travel_notes_total_timeout_seconds,
+            extra_keywords=extra_keywords,
         )
-        if excluded:
-            candidates = [place for place in candidates if place.provider_place_id not in excluded]
+        # 自有资料独立于外部来源；只关联已有真实候选，不据此新建 POI 或改写票价/营业事实。
+        from app.services.travel_notes.imported import imported_payloads
+        local_payloads = imported_payloads(candidates, imported_notes or [])
+        experience_notes.extend(local_payloads)
+        if local_payloads:
+            degraded.append(DegradedFeature(feature='user_imported_notes',
+                reason='本次参考了用户导入资料，内容未经独立核实，不会据此改写营业时间、路线或票价。',
+                hint='请核对原文出处与日期；删除导入记录只影响之后的规划，不抹除历史版本。'))
+        candidates = [place for place in candidates
+                      if place.provider_place_id not in excluded
+                      and not is_excluded(place.name, request.excluded_places)]
+        if not candidates:
+            raise AppError(ErrorCode.NO_CANDIDATE_PLACES, "排除条件过滤后没有可用地点，请调整需求。", status_code=422)
+        if len({place.provider for place in candidates}) > 1:
+            raise AppError(ErrorCode.UPSTREAM_INVALID_RESPONSE, '单次规划不能混合多个地图服务的地点。', status_code=502)
+        candidate_ids = {place.provider_place_id for place in candidates}
+        missing = [key for key, day in locked_days.items()
+                   if key not in candidate_ids or not 0 <= day < constraints.duration_days]
+        if missing:
+            raise AppError(ErrorCode.VALIDATION_FAILED, '部分锁定地点无法在当前检索结果中保留，请先核实或解锁。',
+                           status_code=422, details={'locked_place_ids': missing})
 
         # ── 必去地点：反查候选中对应的 POI，回填到约束里供校验器使用 ──
         # 用 replace 而不是直接赋值：PlanningConstraints 是 frozen dataclass，
@@ -323,24 +370,8 @@ async def plan_trip(
         # 否则后面的名字会整体错位，校验器就会拿着 A 的 ID 去检查 B。
         resolved_must_visit: list[str] = []
         for name in constraints.must_visit_names:
-            exact = [
-                place
-                for place in candidates
-                if place.name == name and place.provider_place_id not in resolved_must_visit
-            ]
-            if exact:
-                resolved_must_visit.append(exact[0].provider_place_id)
-                continue
-            near = [
-                place
-                for place in candidates
-                if name in place.name and place.provider_place_id not in resolved_must_visit
-            ]
-            resolved_must_visit.append(
-                min(near, key=lambda place: abs(len(place.name) - len(name))).provider_place_id
-                if near
-                else ""
-            )
+            place = resolve_named_place(name, candidates)
+            resolved_must_visit.append(place.provider_place_id if place is not None else '')
         constraints = replace(constraints, must_visit_poi_ids=tuple(resolved_must_visit))
 
         # 复用上一次已经取到的地点数据，避免重复检索与重复计费
@@ -348,7 +379,7 @@ async def plan_trip(
         if existing_places:
             merged = {place.provider_place_id: place for place in candidates}
             for place in existing_places:
-                if place.provider_place_id in merged:
+                if place.provider_place_id in merged and merged[place.provider_place_id].ref == place.ref:
                     merged[place.provider_place_id] = place
                     reused_ids.add(place.provider_place_id)
             candidates = list(merged.values())
@@ -360,15 +391,23 @@ async def plan_trip(
                     "notes": _merge_notes(request.notes, "补充要求：" + "、".join(extra_keywords))
                 }
             )
-            constraints = normalize_request(trip_id, constrained_request)
+            constraints = replace(constraints, request=constrained_request)
         else:
             constrained_request = request
 
+        set_phase('selection')
+        if budget_context is not None:
+            candidates = rank_budget_candidates(candidates, budget_context)
+            degraded.append(DegradedFeature(feature='budget_allocation_applied',
+                reason=f'选点时按用户填报预留固定费用 {budget_context.fixed_known_total:.2f} {budget_context.currency}，'
+                    f'游玩购物参考上限为 {budget_context.activity_limit:.2f} {budget_context.currency}。',
+                hint='优先参考同币种低报价候选，必去与锁定仍优先。未填费用和报价口径仍需核实，不保证实际总支出。'))
         draft = await llm.select_places(
             request=constrained_request,
             candidates=candidates,
             experience_notes=experience_notes or None,
             usage=usage,
+            **({'budget_context': budget_context} if budget_context is not None else {}),
         )
 
         # 3) 严格校验：模型不得发明候选集之外的地点
@@ -386,6 +425,20 @@ async def plan_trip(
                     hint="这些地点不会被写入行程。行程中的地点全部来自高德地图检索。",
                 )
             )
+
+        # 必去地点在模型遗漏时按负载补入；不能依赖模型自行遵守硬约束。
+        selected_ids = {item.provider_place_id for item in draft.selections}
+        required_added: set[str] = set()
+        for poi_id in constraints.must_visit_poi_ids:
+            if not poi_id or poi_id in selected_ids:
+                continue
+            day_index = min(range(constraints.duration_days), key=lambda day: sum(
+                item.day_index == day for item in draft.selections))
+            draft.selections.append(LLMPlaceSelection(
+                provider_place_id=poi_id, day_index=day_index,
+                reason="按你的必去要求纳入候选行程", suggested_duration_minutes=90))
+            selected_ids.add(poi_id)
+            required_added.add(poi_id)
 
         # 用户锁定的地点必须保留：锁定的意义就是"这次重排不要动它"
         if locked_place_days:
@@ -413,6 +466,17 @@ async def plan_trip(
             candidates=candidates,
         )
 
+        rule_filled_ids |= required_added | set(locked_days)
+        protected_ids = set(constraints.must_visit_poi_ids) | set(locked_days)
+        selections = []
+        for day_index in range(constraints.duration_days):
+            daily = [item for item in draft.selections if item.day_index == day_index]
+            required = [item for item in daily if item.provider_place_id in protected_ids]
+            optional = [item for item in daily if item.provider_place_id not in protected_ids]
+            selections.extend(required + optional[:max(0, constraints.daily_activity_max - len(required))])
+        draft = draft.model_copy(update={"selections": selections})
+
+        set_phase('details')
         # 4) 补全详情
         selected_ids = [selection.provider_place_id for selection in draft.selections]
         places_by_id = await enrich_selected_places(
@@ -422,35 +486,69 @@ async def plan_trip(
             usage=usage,
         )
 
+        set_phase('scheduling')
+        route_tools = RouteMemoTools(amap, usage)
         # 5) 确定性排程
         scheduled_days = await build_days(
             constraints=constraints,
             draft=draft,
             places_by_id=places_by_id,
-            client=amap,
+            client=route_tools,
             usage=usage,
             rule_filled_poi_ids=rule_filled_ids,
+            protected_poi_ids=protected_ids,
         )
 
-        # 6) 约束校验
-        validator = PlanValidator(constraints=constraints)
-        issues = validator.run(
-            days=[
-                (day.day_index, day.activities, day.route_legs) for day in scheduled_days
-            ]
+        set_phase('validation')
+        issues = validate_days(scheduled_days, constraints)
+        repair = await repair_once(draft=draft, days=scheduled_days, issues=issues,
+            constraints=constraints, places=places_by_id, client=route_tools, usage=usage,
+            locked=locked_days, rule_ids=rule_filled_ids, protected=protected_ids)
+        scheduled_days, issues = repair.days, repair.issues
+        if repair.notice is not None:
+            degraded.append(repair.notice)
+
+        attach_evidence(
+            (activity for day in scheduled_days for activity in day.activities), experience_notes,
         )
+
+        # 锁定是最终行程的不变量；候选保护不能代替排程后的核实。
+        retained = {(day.day_index, activity.place.provider_place_id)
+                    for day in scheduled_days for activity in day.activities if activity.place}
+        missing_locks = [poi_id for poi_id, day in locked_days.items() if (day, poi_id) not in retained]
+        if missing_locks:
+            raise AppError(ErrorCode.VALIDATION_FAILED,
+                '当前条件无法保留全部锁定地点，请延长时间、调整排除条件或先解锁。',
+                status_code=422, details={'locked_place_ids': missing_locks})
+        for day in scheduled_days:
+            for activity in day.activities:
+                if activity.place and locked_days.get(activity.place.provider_place_id) == day.day_index:
+                    activity.locked = True
+
+        if request.start_date is None:
+            degraded.append(unconfirmed_dates_notice())
+
+        scheduled_ids = {activity.place.provider_place_id for day in scheduled_days
+                         for activity in day.activities if activity.place}
+        omitted = set(selected_ids) - scheduled_ids
+        if omitted:
+            degraded.append(DegradedFeature(
+                feature="schedule_time_limited",
+                reason="以下地点未能在每日可用时间内排入：" + "、".join(
+                    places_by_id[poi_id].name for poi_id in sorted(omitted)),
+                hint="请增加旅行天数、延长每日时间窗或减少必去地点。"))
 
         itinerary = _assemble_itinerary(
             constraints=constraints,
             scheduled_days=scheduled_days,
-            overall_advice=draft.overall_advice,
+            overall_advice=None if repair.applied else draft.overall_advice,
         )
 
         if reused_ids:
             degraded.append(
                 DegradedFeature(
                     feature="place_data_reused",
-                    reason=f"复用了 {len(reused_ids)} 个已获取的地点数据，未重复调用地图接口。",
+                    reason=f"合并了 {len(reused_ids)} 个同来源的既有地点记录；本次仍可能检索和补全详情。",
                 )
             )
 
@@ -465,8 +563,9 @@ async def plan_trip(
         degraded=degraded,
         rejected_selection_ids=rejected,
         candidate_count=len(candidates),
-        is_sample_notes=bool(experience_notes) and bool(notes_provider and notes_provider.is_sample_data),
+        is_sample_notes=contains_sample_evidence(activity for day in itinerary.days for activity in day.activities),
         model=llm.model_name,
+        planning_budget=budget_context,
         duration_ms=round(duration_ms, 1),
     )
 
@@ -480,24 +579,6 @@ def _interest_queries(interest: Interest) -> list[tuple[str, str]]:
     from app.services.amap.client import INTEREST_QUERIES
 
     return [(code, keyword) for code, keyword in INTEREST_QUERIES.get(interest.value, [])][:2]
-
-
-def _note_payload(note, place: Place) -> dict[str, object]:  # noqa: ANN001 - 避免引入循环类型依赖
-    """把经验数据压缩成提示词可用的小对象。"""
-    return {
-        "place_name": place.name,
-        "provider_place_id": place.provider_place_id,
-        "summary": note.summary[:300],
-        "suggested_time_slot": note.suggested_time_slot,
-        "cautions": note.cautions[:3],
-        "suitable_for": note.suitable_for[:3],
-        "seasonal_hint": note.seasonal_hint,
-        "evidence_count": note.evidence_count,
-        "contradictory": note.contradictory,
-        "source_label": note.source_label,
-        # 明确告诉模型这不是事实，避免它把示例数据当成真实依据
-        "is_sample_data": note.is_sample_data,
-    }
 
 
 def _ensure_minimum_selection(
@@ -631,7 +712,7 @@ def _assemble_itinerary(
         days.append(
             DayPlan(
                 day_index=day.day_index,
-                date=day.date.isoformat(),
+                date=day.date.isoformat() if day.date else None,
                 title=day.title,
                 theme=day.theme,
                 activities=day.activities,
@@ -641,8 +722,8 @@ def _assemble_itinerary(
     return Itinerary(
         trip_id=constraints.trip_id,
         destination=constraints.destination,
-        start_date=constraints.start_date.isoformat(),
-        end_date=constraints.date_for_day(constraints.duration_days - 1).isoformat(),
+        start_date=constraints.start_date.isoformat() if constraints.start_date else None,
+        end_date=constraints.date_for_day(constraints.duration_days - 1).isoformat() if constraints.start_date else None,
         duration_days=constraints.duration_days,
         days=days,
         overall_advice=overall_advice,

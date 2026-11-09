@@ -23,6 +23,25 @@ from app.api.routes import map as map_routes, images as image_routes
 from app.api.routes import places as place_routes
 from app.api.routes import routes as route_routes
 from app.api.routes import trips as trip_routes
+from app.api.routes import travel_notes as travel_notes_routes
+from app.api.routes import experiences as experience_routes
+from app.api.routes import budgets as budget_routes
+from app.api.routes import exports as export_routes
+from app.api.routes import preflight as preflight_routes
+from app.api.routes import execution as execution_routes
+from app.api.routes import expenses as expense_routes
+from app.api.routes import schedule as schedule_routes
+from app.api.routes import reservations as reservation_routes
+from app.api.routes import backups as backup_routes
+from app.api.routes import accounts as account_routes
+from app.api.routes import workspace as workspace_routes
+from app.api.routes import journeys as journey_routes, shares as share_routes
+from app.api.routes import agent as agent_routes
+from app.api.routes import replacement as replacement_routes
+from app.api.routes import extraction as extraction_routes
+from app.api.routes import offline as offline_routes
+from app.api.routes import workspace_archive as workspace_archive_routes
+from app.services.accounts import AccountMiddleware
 from app.core.config import get_settings
 from app.core.errors import AppError, ErrorCode
 from app.core.logging import configure_logging, get_logger
@@ -77,10 +96,11 @@ def create_app() -> FastAPI:
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
-        allow_credentials=False,
-        allow_methods=["GET", "POST", "DELETE", "OPTIONS"],
-        allow_headers=["Content-Type", "Accept"],
+        allow_credentials=settings.accounts_enabled,
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Content-Type", "Accept", "X-Backup-Preview", "X-Import-Key", "X-Offline-Preview"],
     )
+    app.add_middleware(AccountMiddleware)
 
     @app.middleware("http")
     async def attach_request_id(request: Request, call_next):  # noqa: ANN001, ANN202
@@ -130,7 +150,26 @@ def create_app() -> FastAPI:
         )
 
     app.include_router(health_routes.router, prefix="/api")
+    app.include_router(account_routes.router, prefix="/api")
+    app.include_router(workspace_routes.router, prefix="/api")
+    app.include_router(journey_routes.router, prefix="/api")
+    app.include_router(share_routes.router, prefix="/api")
+    app.include_router(agent_routes.router, prefix="/api")
+    app.include_router(replacement_routes.router, prefix="/api")
+    app.include_router(extraction_routes.router, prefix="/api")
+    app.include_router(offline_routes.router, prefix="/api")
+    app.include_router(workspace_archive_routes.router, prefix="/api")
     app.include_router(trip_routes.router, prefix="/api")
+    app.include_router(travel_notes_routes.router, prefix="/api")
+    app.include_router(experience_routes.router, prefix="/api")
+    app.include_router(budget_routes.router, prefix="/api")
+    app.include_router(export_routes.router, prefix="/api")
+    app.include_router(preflight_routes.router, prefix="/api")
+    app.include_router(execution_routes.router, prefix="/api")
+    app.include_router(expense_routes.router, prefix="/api")
+    app.include_router(schedule_routes.router, prefix="/api")
+    app.include_router(reservation_routes.router, prefix="/api")
+    app.include_router(backup_routes.router, prefix="/api")
     app.include_router(place_routes.router, prefix="/api")
     app.include_router(route_routes.router, prefix="/api")
     app.include_router(config_routes.router, prefix="/api")

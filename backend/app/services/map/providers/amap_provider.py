@@ -237,7 +237,7 @@ class AmapProvider:
                 error_message=(
                     "高德未返回可用的路线方案（可能是两点间无通行方案、超出规划范围或配额受限）。"
                 ),
-                fetched_at=fetched_at,
+                fetched_at=leg.fetched_at or fetched_at,
             )
 
         return RouteResult(
@@ -254,7 +254,7 @@ class AmapProvider:
                     instruction=leg.instruction,
                 )
             ],
-            fetched_at=fetched_at,
+            fetched_at=leg.fetched_at or fetched_at,
         )
 
     async def plan_route(

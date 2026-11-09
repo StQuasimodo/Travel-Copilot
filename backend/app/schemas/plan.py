@@ -5,7 +5,8 @@ LLM 返回的内容一律先当作不可信输入，用这里的模型校验后�
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import date, datetime
+from re import fullmatch
 from typing import Annotated, Literal
 
 from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -20,9 +21,12 @@ from app.schemas.enums import (
     Pace,
     PlanTrigger,
     RevisionAction,
+    TransportMode,
+    TravelPreference,
     WalkingTolerance,
 )
-from app.schemas.place import Activity, DayPlan, GeoPoint, Place
+from app.schemas.place import Activity, DayPlan, GeoPoint, Place, ScheduleWindow
+from app.schemas.budget import PlanningBudgetContext
 from app.schemas.travel import TravelRequest, TripSummary
 
 # ─────────────────────────────────────────────────────────────
@@ -100,15 +104,27 @@ class LLMPlanDraft(BaseModel):
 class LLMInstructionResult(BaseModel):
     """自然语言修改指令的解析结果。"""
 
-    model_config = ConfigDict(extra="ignore")
+    model_config = ConfigDict(extra="forbid")
 
     intent: Annotated[str, Field(min_length=1, max_length=60)]
     summary: Annotated[str, Field(min_length=1, max_length=300)]
     remove_poi_ids: list[str] = Field(default_factory=list, max_length=20)
     add_keywords: list[str] = Field(default_factory=list, max_length=10)
     pace: Pace | None = None
-    day_index: int | None = None
+    day_index: int | None = Field(default=None, ge=0, lt=14, strict=True)
+    source_day_index: int | None = Field(default=None, ge=0, lt=14, strict=True)
+    activity_key: str | None = Field(default=None, min_length=1, max_length=64, strict=True)
+    time_window: ScheduleWindow | None = None
+    start_at: str | None = Field(default=None, pattern=r'^(?:[01]\d|2[0-3]):[0-5]\d$', strict=True)
+    clear_window: bool = Field(default=False, strict=True)
     notes: str | None = Field(default=None, max_length=300)
+    unsupported_reason: str | None = Field(default=None, max_length=300)
+
+    @model_validator(mode='after')
+    def one_schedule_mode(self) -> LLMInstructionResult:
+        if sum([self.time_window is not None, self.start_at is not None, self.clear_window]) > 1:
+            raise ValueError('局部指令只能指定一种时间模式')
+        return self
 
 
 # ─────────────────────────────────────────────────────────────
@@ -164,7 +180,7 @@ class UsageSummary(BaseModel):
 
 
 class DegradedFeature(BaseModel):
-    """明确告知用户哪些能力因缺少配置或上游失败而不可用。"""
+    """规划说明：降级、数据限制与规则调整；前端按 feature 区分语气。"""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -183,8 +199,8 @@ class Itinerary(BaseModel):
 
     trip_id: str
     destination: str
-    start_date: str
-    end_date: str
+    start_date: str | None
+    end_date: str | None
     duration_days: int
     days: list[DayPlan] = Field(default_factory=list)
     overall_advice: str | None = None
@@ -221,6 +237,7 @@ class TripDetail(BaseModel):
     generated_at: datetime | None = None
     degraded: list[DegradedFeature] = Field(default_factory=list)
     usage: UsageSummary | None = None
+    planning_budget: PlanningBudgetContext | None = None
     is_sample_notes: bool = False
 
 
@@ -236,12 +253,64 @@ class CreateTripRequest(BaseModel):
     auto_plan: bool = Field(default=False, description="创建后立即尝试规划（需要已配置全部 Key）")
 
 
+class SetTripDatesRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", strict=True)
+
+    start_date: date
+
+    @field_validator("start_date", mode="before")
+    @classmethod
+    def parse_date(cls, value: object) -> date:
+        # JSON 日期严格限定为 YYYY-MM-DD，不接受数字时间戳或日期时间。
+        if type(value) is date:
+            return value
+        if not isinstance(value, str) or not fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", value):
+            raise ValueError("出发日期格式必须为 YYYY-MM-DD")
+        return date.fromisoformat(value)
+
+
 class PlanRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     instruction: str | None = Field(default=None, max_length=500)
     preference_overrides: PreferenceOverrides | None = None
     regenerate: bool = False
+    expected_current_version: int | None = Field(default=None, ge=0)
+    state_token: str | None = Field(default=None, pattern=r'^[a-f0-9]{64}$')
+    use_budget_estimates: bool = False
+    budget_state_token: str | None = Field(default=None, pattern=r'^[a-f0-9]{64}$')
+
+    @model_validator(mode='after')
+    def paired_review_guards(self) -> PlanRequest:
+        if (self.expected_current_version is None) != (self.state_token is None):
+            raise ValueError('需求澄清必须同时提供预览版本与状态摘要')
+        if self.use_budget_estimates != (self.budget_state_token is not None):
+            raise ValueError('按费用规划必须同时提供预算状态摘要和启用标志')
+        return self
+
+
+class RequirementOption(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    key: str
+    label: str
+    overrides: PreferenceOverrides | None = None
+    accepts_budget: bool = False
+
+
+class RequirementQuestion(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    key: str
+    title: str
+    reason: str
+    options: list[RequirementOption]
+
+
+class RequirementReview(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    current_version: int
+    state_token: str
+    questions: list[RequirementQuestion]
+    notices: list[str] = Field(default_factory=list)
 
 
 class PreferenceOverrides(BaseModel):
@@ -251,10 +320,15 @@ class PreferenceOverrides(BaseModel):
 
     pace: Pace | None = None
     walking_tolerance: WalkingTolerance | None = None
-    interests: Annotated[list[Interest] | None, Field(default=None, max_length=5)] = None
+    interests: Annotated[list[Interest] | None, Field(default=None, min_length=1, max_length=5)] = None
     wake_up_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
     total_budget: Annotated[float | None, Field(default=None, gt=0, le=1_000_000)] = None
     notes: Annotated[str | None, Field(default=None, max_length=500)] = None
+    daily_end_time: str | None = Field(default=None, pattern=r"^\d{2}:\d{2}$")
+    transport_modes: Annotated[list[TransportMode] | None, Field(default=None, max_length=6)] = None
+    must_visit_places: Annotated[list[str] | None, Field(default=None, max_length=10)] = None
+    excluded_places: Annotated[list[str] | None, Field(default=None, max_length=10)] = None
+    travel_preferences: Annotated[list[TravelPreference] | None, Field(default=None, max_length=6)] = None
 
 
 class MoveActivityRequest(BaseModel):
@@ -307,6 +381,55 @@ class PlanVersionRecord(BaseModel):
     duration_ms: float
     created_at: datetime
     issue_count: int
+
+
+class VersionActivity(BaseModel):
+    day_index: int
+    key: str
+    title: str
+    start_time: str
+    end_time: str
+    duration_minutes: int
+    locked: bool
+    schedule_window: ScheduleWindow | None = None
+
+
+class VersionActivityChange(BaseModel):
+    before: VersionActivity
+    after: VersionActivity
+
+
+class VersionRequirementChange(BaseModel):
+    field: str
+    label: str
+    before: str
+    after: str
+
+
+class VersionComparison(BaseModel):
+    added: list[VersionActivity] = Field(default_factory=list)
+    removed: list[VersionActivity] = Field(default_factory=list)
+    changed: list[VersionActivityChange] = Field(default_factory=list)
+    requirements: list[VersionRequirementChange] = Field(default_factory=list)
+
+
+class PlanVersionDetail(BaseModel):
+    record: PlanVersionRecord
+    current_version: int
+    state_token: str
+    request: TravelRequest | None = None
+    itinerary: Itinerary | None = None
+    comparison: VersionComparison = Field(default_factory=VersionComparison)
+    warnings: list[str] = Field(default_factory=list)
+    restorable: bool = False
+    is_sample_notes: bool = False
+    planning_budget: PlanningBudgetContext | None = None
+
+
+class RestoreVersionRequest(BaseModel):
+    model_config = ConfigDict(extra='forbid')
+    expected_current_version: int = Field(ge=1)
+    state_token: str = Field(pattern=r'^[a-f0-9]{64}$')
 
 
 # ─────────────────────────────────────────────────────────────

@@ -13,7 +13,18 @@ from app.services.map.provider import (
     RouteProvider,
     TrafficProvider,
 )
-from app.services.map.registry import MapProviderRegistry
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from app.services.map.registry import MapProviderRegistry
+
+
+def __getattr__(name: str) -> object:
+    # 客户端先导入 map.resources 时不能提前加载回头依赖客户端的厂商注册表。
+    if name == 'MapProviderRegistry':
+        from app.services.map.registry import MapProviderRegistry
+        return MapProviderRegistry
+    raise AttributeError(f'module {__name__!r} has no attribute {name!r}')
 
 __all__ = [
     "GeocodingProvider",

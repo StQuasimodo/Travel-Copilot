@@ -18,10 +18,11 @@ from typing import Any
 
 import httpx
 
-from app.core.cache import TtlCache
+from app.services.map.resources import map_caches, map_semaphore
 from app.core.config import Settings, get_settings
 from app.core.errors import ErrorCode, NotConfiguredError, UpstreamError
 from app.core.logging import get_logger, timed
+from app.services.planner.runtime import external_map_attempt, record_cache_hit
 from app.schemas.enums import ActivityKind, Confidence, CostSource, DataSource, TransitMode
 from app.schemas.map import CoordSystem, MapProviderId
 from app.schemas.place import CostEstimate, GeoPoint, OpeningHours, Place, RouteLeg
@@ -128,6 +129,26 @@ class AmapResponseError(UpstreamError):
         self.info_code = info_code
 
 
+
+def _poi_reference_cost(raw: dict[str, Any]) -> CostEstimate:
+    for container_name in ('business', 'biz_ext'):
+        fields = raw.get(container_name)
+        if not isinstance(fields, dict):
+            continue
+        for name in ('cost', 'price'):
+            value = fields.get(name)
+            if value is None or isinstance(value, bool):
+                continue
+            try:
+                amount = float(value)
+            except (TypeError, ValueError, OverflowError):
+                continue
+            if 0 < amount <= 1_000_000:
+                return CostEstimate(amount=round(amount, 2), source=CostSource.AMAP_POI,
+                    note=f'高德 POI {container_name}.{name} 报价参考；计价口径未核实')
+    return CostEstimate(source=CostSource.UNKNOWN)
+
+
 class AmapClient:
     """高德 Web 服务 API 的异步客户端。
 
@@ -146,16 +167,10 @@ class AmapClient:
         self._owns_client = client is None
         # 允许指向本地 mock 服务器，便于在不消耗真实配额的前提下做集成测试
         self._base_url = (base_url or AMAP_REST_BASE).rstrip("/")
-        self._semaphore = asyncio.Semaphore(self._settings.external_api_concurrency)
-        self._place_cache: TtlCache[str, Place] = TtlCache(
-            maxsize=1024, ttl_seconds=self._settings.cache_poi_ttl_seconds, name="amap_place"
-        )
-        self._route_cache: TtlCache[str, dict[str, Any]] = TtlCache(
-            maxsize=512, ttl_seconds=self._settings.cache_route_ttl_seconds, name="amap_route"
-        )
-        self._geocode_cache: TtlCache[str, GeoPoint] = TtlCache(
-            maxsize=256, ttl_seconds=self._settings.cache_poi_ttl_seconds, name="amap_geocode"
-        )
+        caches = map_caches(self._settings, 'amap', self._base_url, shared=client is None)
+        self._place_cache = caches['place']
+        self._route_cache = caches['route']
+        self._geocode_cache = caches['geocode']
 
     # ── 生命周期 ──────────────────────────────────────────────
 
@@ -224,9 +239,9 @@ class AmapClient:
         last_error: Exception | None = None
 
         for attempt in range(1, max_attempts + 1):
-            async with self._semaphore:
+            async with map_semaphore(self._settings, 'amap', self._base_url):
                 try:
-                    with timed(
+                    with external_map_attempt('amap', operation), timed(
                         logger, "amap.request", provider="amap", endpoint=path, attempt=attempt
                     ):
                         response = await client.get(url, params=cleaned)
@@ -315,24 +330,8 @@ class AmapClient:
                     source=DataSource.AMAP,
                 )
 
-        # 门票/人均消费：只有高德明确返回时才记录，否则保持 unknown
-        ticket = CostEstimate(source=CostSource.UNKNOWN)
-        if isinstance(biz_ext, dict):
-            for field_name in ("cost", "price"):
-                raw_cost = biz_ext.get(field_name)
-                if raw_cost in (None, "", "[]"):
-                    continue
-                try:
-                    amount = float(raw_cost)
-                except (TypeError, ValueError):
-                    continue
-                if amount > 0:
-                    ticket = CostEstimate(
-                        amount=round(amount, 2),
-                        source=CostSource.AMAP_POI,
-                        note=f"高德 POI 字段 {field_name}",
-                    )
-                    break
+        # v5 按 show_fields=business 返回；兼容旧 biz_ext，仅保存明确的参考数值。
+        ticket = _poi_reference_cost(raw)
 
         raw_rating = raw.get("rating") if isinstance(raw.get("rating"), str) else None
         rating: float | None = None
@@ -419,7 +418,7 @@ class AmapClient:
             place = self._parse_place(raw)
             if place is not None:
                 places.append(place)
-                self._place_cache.set(place.provider_place_id, place)
+                self._place_cache.set(place.provider_place_id, place.model_copy(deep=True))
         return places
 
     async def search_around(
@@ -454,14 +453,15 @@ class AmapClient:
             place = self._parse_place(raw)
             if place is not None:
                 places.append(place)
-                self._place_cache.set(place.provider_place_id, place)
+                self._place_cache.set(place.provider_place_id, place.model_copy(deep=True))
         return places
 
     async def get_place_detail(self, poi_id: str) -> Place | None:
         """按 POI ID 获取详情，带缓存。"""
         cached = self._place_cache.get(poi_id)
         if cached is not None:
-            return cached
+            record_cache_hit('amap', '地点详情')
+            return cached.model_copy(deep=True)
 
         payload = await self._request(
             "/v5/place/detail",
@@ -473,7 +473,7 @@ class AmapClient:
             return None
         place = self._parse_place(pois[0])
         if place is not None:
-            self._place_cache.set(poi_id, place)
+            self._place_cache.set(poi_id, place.model_copy(deep=True))
         return place
 
     # ── 地理编码 ──────────────────────────────────────────────
@@ -544,6 +544,7 @@ class AmapClient:
         cache_key = f"{mode}|{origin.location_string()}|{destination.location_string()}|{city or ''}"
         cached = self._route_cache.get(cache_key)
         if cached is not None:
+            record_cache_hit('amap', '路径规划')
             return RouteLeg(
                 from_key=from_key,
                 to_key=to_key,
@@ -554,7 +555,7 @@ class AmapClient:
                 confidence=Confidence.VERIFIED,
                 polyline=[GeoPoint(**p) for p in cached.get("polyline", [])],
                 instruction=cached.get("instruction"),
-                fetched_at=datetime.now(timezone.utc),
+                fetched_at=cached.get('fetched_at'),
             )
 
         params: dict[str, Any] = {
@@ -605,6 +606,7 @@ class AmapClient:
                 error_code="NO_ROUTE_IN_RESPONSE",
             )
 
+        parsed['fetched_at'] = datetime.now(timezone.utc)
         self._route_cache.set(cache_key, parsed)
         return RouteLeg(
             from_key=from_key,
@@ -616,7 +618,7 @@ class AmapClient:
             confidence=Confidence.VERIFIED,
             polyline=[GeoPoint(**p) for p in parsed["polyline"]],
             instruction=parsed.get("instruction"),
-            fetched_at=datetime.now(timezone.utc),
+            fetched_at=parsed['fetched_at'],
         )
 
     @staticmethod

@@ -10,6 +10,8 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+
 import threading
 import time
 from typing import Annotated
@@ -24,6 +26,8 @@ from app.db.session import get_db
 from app.services.amap.client import AmapClient
 from app.services.llm.service import LLMService
 from app.services.map.registry import MapProviderRegistry
+from app.services.map.provider import PlannerMapTools
+from app.services.planner.map_tools import RegistryPlannerTools
 from app.services.travel_notes.base import TravelNoteProvider
 from app.services.travel_notes.factory import build_travel_note_provider
 
@@ -35,36 +39,57 @@ _plan_guard = TtlCache[str, float](maxsize=2048, ttl_seconds=3600, name="plan_ra
 _plan_lock = threading.Lock()
 
 
-def get_amap_client(settings: SettingsDep) -> AmapClient:
-    """每个请求一个客户端实例。
-
-    客户端内部持有共享的 TTL 缓存（按地点/路线 key 索引，与请求无关），
-    因此跨请求复用缓存结果，直接减少高德调用量。
-    """
-    return AmapClient(settings)
-
-
-def get_llm_service(settings: SettingsDep) -> LLMService:
-    return LLMService(settings)
+async def get_amap_client(settings: SettingsDep) -> AsyncIterator[AmapClient]:
+    """请求级客户端，凭据隔离的共享缓存；响应结束或异常时关闭连接。"""
+    client = AmapClient(settings)
+    try:
+        yield client
+    finally:
+        await client.aclose()
 
 
-def get_notes_provider(settings: SettingsDep) -> TravelNoteProvider:
-    return build_travel_note_provider(settings)
+async def get_llm_service(settings: SettingsDep) -> AsyncIterator[LLMService]:
+    client = LLMService(settings)
+    try:
+        yield client
+    finally:
+        await client.aclose()
 
 
-def get_map_registry(settings: SettingsDep) -> MapProviderRegistry:
+async def get_notes_provider(settings: SettingsDep) -> AsyncIterator[TravelNoteProvider]:
+    provider = build_travel_note_provider(settings)
+    try:
+        yield provider
+    finally:
+        close = getattr(provider, 'aclose', None)
+        if close is not None:
+            await close()
+
+
+async def get_map_registry(settings: SettingsDep) -> AsyncIterator[MapProviderRegistry]:
     """请求级的地图注册表。
 
     为什么按请求创建而不是全局单例：Provider 内部持有 httpx 客户端与 TTL 缓存，
     按请求创建让连接池与缓存的生命周期清晰，同时注册表本身几乎无构建成本。
     """
-    return MapProviderRegistry(settings)
+    registry = MapProviderRegistry(settings)
+    try:
+        yield registry
+    finally:
+        await registry.aclose()
 
 
 AmapDep = Annotated[AmapClient, Depends(get_amap_client)]
 LLMDep = Annotated[LLMService, Depends(get_llm_service)]
 NotesDep = Annotated[TravelNoteProvider, Depends(get_notes_provider)]
 MapRegistryDep = Annotated[MapProviderRegistry, Depends(get_map_registry)]
+
+
+def get_planner_map_tools(registry: MapRegistryDep) -> PlannerMapTools:
+    return RegistryPlannerTools(registry)
+
+
+PlannerMapDep = Annotated[PlannerMapTools, Depends(get_planner_map_tools)]
 
 
 def enforce_plan_rate_limit(trip_id: str, settings: Settings) -> None:

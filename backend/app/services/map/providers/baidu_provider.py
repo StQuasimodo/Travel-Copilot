@@ -20,7 +20,8 @@ from typing import Any
 
 import httpx
 
-from app.core.cache import TtlCache
+from app.services.map.resources import map_caches, map_semaphore
+from app.services.planner.runtime import record_cache_hit
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError, ErrorCode, UpstreamError
 from app.core.logging import get_logger, timed
@@ -120,12 +121,9 @@ class BaiduProvider:
         self._client = client
         self._owns_client = client is None
         self._base_url = (base_url or BAIDU_REST_BASE).rstrip("/")
-        self._place_cache: TtlCache[str, Place] = TtlCache(
-            maxsize=512, ttl_seconds=self._settings.cache_poi_ttl_seconds, name="baidu_place"
-        )
-        self._route_cache: TtlCache[str, dict[str, Any]] = TtlCache(
-            maxsize=256, ttl_seconds=self._settings.cache_route_ttl_seconds, name="baidu_route"
-        )
+        caches = map_caches(self._settings, 'baidu', self._base_url, shared=client is None)
+        self._place_cache = caches['place']
+        self._route_cache = caches['route']
 
     # ── 能力申报 ──────────────────────────────────────────────
 
@@ -198,8 +196,10 @@ class BaiduProvider:
         url = f"{self._base_url}{path}"
         client = await self._get_client()
         try:
-            with timed(logger, "baidu.request", provider="baidu", endpoint=path):
-                response = await client.get(url, params=cleaned)
+            from app.services.planner.runtime import external_map_attempt
+            async with map_semaphore(self._settings, 'baidu', self._base_url):
+                with external_map_attempt('baidu', operation), timed(logger, "baidu.request", provider="baidu", endpoint=path):
+                    response = await client.get(url, params=cleaned)
             response.raise_for_status()
             payload = response.json()
         except httpx.TimeoutException as exc:
@@ -304,10 +304,10 @@ class BaiduProvider:
         if isinstance(raw_price, str) and raw_price.strip():
             try:
                 amount = float(raw_price)
-                if amount > 0:
+                if 0 < amount <= 1_000_000:
                     ticket = CostEstimate(
                         amount=round(amount, 2),
-                        source=CostSource.AMAP_POI,
+                        source=CostSource.BAIDU_POI,
                         note="百度 POI detail_info.price",
                     )
             except ValueError:
@@ -360,7 +360,7 @@ class BaiduProvider:
             place = self._parse_place(raw)
             if place is not None:
                 places.append(place)
-                self._place_cache.set(place.provider_place_id, place)
+                self._place_cache.set(place.provider_place_id, place.model_copy(deep=True))
         return places
 
     async def search_around(
@@ -392,13 +392,14 @@ class BaiduProvider:
             place = self._parse_place(raw)
             if place is not None:
                 places.append(place)
-                self._place_cache.set(place.provider_place_id, place)
+                self._place_cache.set(place.provider_place_id, place.model_copy(deep=True))
         return places
 
     async def get_place_detail(self, provider_place_id: str) -> Place | None:
         cached = self._place_cache.get(provider_place_id)
         if cached is not None:
-            return cached
+            record_cache_hit('baidu', '地点详情')
+            return cached.model_copy(deep=True)
         payload = await self._request(
             PATH_PLACE_SEARCH,
             {"query": provider_place_id, "scope": 2},
@@ -408,7 +409,7 @@ class BaiduProvider:
             if isinstance(raw, dict) and str(raw.get("uid")) == provider_place_id:
                 place = self._parse_place(raw)
                 if place is not None:
-                    self._place_cache.set(provider_place_id, place)
+                    self._place_cache.set(provider_place_id, place.model_copy(deep=True))
                     return place
         return None
 
@@ -467,6 +468,8 @@ class BaiduProvider:
 
         cache_key = f"{mode.value}|{origin.lng:.6f},{origin.lat:.6f}|{destination.lng:.6f},{destination.lat:.6f}"
         cached = self._route_cache.get(cache_key)
+        if cached is not None:
+            record_cache_hit('baidu', '路径规划')
 
         if cached is None:
             params: dict[str, Any] = {
@@ -509,6 +512,7 @@ class BaiduProvider:
                     error_message="百度未返回可用的路线方案。",
                     fetched_at=fetched_at,
                 )
+            parsed['fetched_at'] = fetched_at
             self._route_cache.set(cache_key, parsed)
             cached = parsed
 
@@ -525,7 +529,7 @@ class BaiduProvider:
                     polyline=[tuple(point) for point in cached.get("polyline", [])],
                 )
             ],
-            fetched_at=fetched_at,
+            fetched_at=cached.get('fetched_at', fetched_at),
         )
 
     @staticmethod

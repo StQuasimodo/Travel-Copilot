@@ -158,7 +158,7 @@ def test_plan_without_keys_returns_actionable_error(client: TestClient) -> None:
     assert response.status_code == 409
 
     error = response.json()["error"]
-    assert error["code"] in ("AMAP_NOT_CONFIGURED", "LLM_NOT_CONFIGURED")
+    assert error["code"] in ("MAP_PROVIDER_NOT_CONFIGURED", "LLM_NOT_CONFIGURED")
     assert error["details"]["hint"]
 
 
@@ -271,3 +271,51 @@ def test_settings_used_by_app_do_not_expose_secrets() -> None:
     status = get_settings().dependency_status()
     for value in status.values():
         assert isinstance(value, bool)
+
+
+@pytest.mark.parametrize("instruction", [None, "不要去P1，并增加公园"])
+@pytest.mark.parametrize("remove_reference", ["P1", "景点一"])
+def test_plan_preserves_trigger_and_applies_instruction_before_scheduling(
+    client: TestClient, monkeypatch: pytest.MonkeyPatch, instruction: str | None, remove_reference: str,
+) -> None:
+    from unittest.mock import AsyncMock
+
+    from app.api.dependencies import get_planner_map_tools, get_llm_service
+    from app.api.routes import trips as routes
+    from app.core.config import Settings
+    from app.schemas.plan import LLMInstructionResult
+    from tests.test_pipeline import StubAmap, StubLLM, _catalog, _draft
+
+    llm = StubLLM(_draft([("P1", 0), ("P2", 1)]))
+    llm.select_places = AsyncMock(wraps=llm.select_places)
+    llm.parse_instruction = AsyncMock(return_value=LLMInstructionResult(
+        intent="modify", summary="删除并补充要求", remove_poi_ids=[remove_reference],
+        add_keywords=["公园"],
+    ))
+    settings = Settings(amap_web_service_key="test", deepseek_api_key="test",
+                        plan_rate_limit_seconds=0)
+    monkeypatch.setattr(routes, "get_settings", lambda: settings)
+    client.app.dependency_overrides[get_planner_map_tools] = lambda: StubAmap(places=_catalog())
+    client.app.dependency_overrides[get_llm_service] = lambda: llm
+    try:
+        trip_id = client.post("/api/trips", json=VALID_PAYLOAD).json()["summary"]["id"]
+        if instruction:
+            initial = client.post(f"/api/trips/{trip_id}/plan", json={})
+            assert initial.status_code == 200
+        response = client.post(f"/api/trips/{trip_id}/plan", json={"instruction": instruction})
+        assert response.status_code == 200, response.text
+        body = response.json()
+        expected_trigger = "natural_language" if instruction else "initial"
+        assert body["trigger"] == expected_trigger
+        versions = client.get(f"/api/trips/{trip_id}/versions").json()
+        assert versions[0]["trigger"] == expected_trigger
+        if instruction:
+            assert "公园" in llm.select_places.call_args.kwargs["request"].notes
+            assert "P1" not in {place.provider_place_id for place in llm.received_candidates}
+            for day in body["detail"]["itinerary"]["days"]:
+                assert all(activity["place"] is None or
+                           activity["place"]["provider_place_id"] != "P1"
+                           for activity in day["activities"])
+            assert "排除" in body["applied_summary"]
+    finally:
+        client.app.dependency_overrides.clear()

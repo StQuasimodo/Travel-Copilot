@@ -75,6 +75,10 @@ class TextFormatter(logging.Formatter):
 
     _EXTRA_KEYS = (
         "request_id",
+        "run_id",
+        "phase",
+        "map_requests",
+        "llm_requests",
         "provider",
         "endpoint",
         "duration_ms",

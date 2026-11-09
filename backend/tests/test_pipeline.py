@@ -61,6 +61,7 @@ class StubLLM:
         candidates: list[Place],
         experience_notes: list[dict[str, Any]] | None = None,
         usage=None,
+        budget_context=None,
     ) -> LLMPlanDraft:
         self.calls += 1
         self.received_candidates = list(candidates)
@@ -469,3 +470,23 @@ def test_usage_summary_does_not_invent_cost() -> None:
     assert summary.total_tokens == 150
     assert summary.estimated_cost is None
     assert summary.cost_note and "单价" in summary.cost_note
+
+
+@pytest.mark.asyncio
+async def test_extra_keywords_preserve_resolved_must_visit_constraints(base_request) -> None:
+    request = base_request.model_copy(update={"must_visit_places": ["景点三"]})
+    result = await plan_trip(
+        trip_id="extra-must-visit",
+        request=request,
+        llm=StubLLM(_draft([("P1", 0)])),
+        amap=StubAmap(places=_catalog()),
+        extra_keywords=["公园"],
+        settings=Settings(plan_rate_limit_seconds=0),
+    )
+    selected_ids = {
+        activity.place.provider_place_id
+        for day in result.itinerary.days
+        for activity in day.activities
+        if activity.place is not None
+    }
+    assert "P3" in selected_ids, "补充关键词不能清空已经解析好的必去地点约束"

@@ -100,7 +100,7 @@ class PlanningConstraints:
     trip_id: str
     request: TravelRequest
     destination: str
-    start_date: date
+    start_date: date | None
     duration_days: int
     traveler_count: int
     interest_labels: tuple[str, ...]
@@ -125,8 +125,8 @@ class PlanningConstraints:
     # 检索成功后回填的 POI ID，供校验器检查是否真的进了行程。
     must_visit_poi_ids: tuple[str, ...] = ()
 
-    def date_for_day(self, day_index: int) -> date:
-        return self.start_date + timedelta(days=day_index)
+    def date_for_day(self, day_index: int) -> date | None:
+        return self.start_date + timedelta(days=day_index) if self.start_date else None
 
 
 def normalize_request(trip_id: str, request: TravelRequest) -> PlanningConstraints:

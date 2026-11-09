@@ -45,7 +45,7 @@ class UsageTracker:
         record.errors += errors
         if provider == "deepseek":
             self._llm_call_count += calls
-        elif provider == "amap":
+        elif provider in {"amap", "baidu"}:
             self._map_call_count += calls
 
     @property

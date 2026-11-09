@@ -8,6 +8,8 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode, NotFoundError
@@ -17,14 +19,19 @@ from app.db.models import Trip
 from app.repositories import trips as trips_repository
 from app.schemas.enums import (
     ActivityKind,
+    DataSource,
     PlanTrigger,
     RevisionAction,
     TransitMode,
 )
 from app.schemas.place import Activity, DayPlan, DaySummary, RouteLeg
-from app.schemas.plan import Itinerary, UsageSummary
+from app.schemas.plan import DegradedFeature, Itinerary, UsageSummary
 from app.services.planner.normalize import normalize_request
+from app.services.planner.evidence import contains_sample_evidence
 from app.services.planner.pipeline import PlanResult
+from app.services.planner.policies import unconfirmed_dates_notice
+from app.services.planner.place_resolution import resolve_named_place
+from app.services.planner.reschedule import reschedule_day
 from app.services.planner.validators import PlanValidator, summarise_issues
 
 logger = get_logger(__name__)
@@ -36,6 +43,10 @@ class TripEditor:
     def __init__(self, session: Session, trip: Trip) -> None:
         self._session = session
         self._trip = trip
+        detail = trips_repository.build_trip_detail(session, trip)
+        self._original = detail.itinerary
+        self._retained_notices = [item for item in detail.degraded if item.feature == "dates_need_verification"]
+        self._changed_days: set[int] = set()
 
     @property
     def trip(self) -> Trip:
@@ -46,14 +57,23 @@ class TripEditor:
     def delete_activity(self, activity_key: str) -> str:
         day_row, activity_row = self._find_activity(activity_key)
         title = activity_row.title
-        self._session.delete(activity_row)
+        # 分段游览属于同一地点：删除地点时一并移除后半段。
+        targets = [item for item in day_row.activities
+                   if item is activity_row or (activity_row.place_id is not None
+                                              and item.place_id == activity_row.place_id)]
+        for item in targets:
+            day_row.activities.remove(item)
         self._session.flush()
         self._renumber(day_row)
+        self._changed_days.add(day_row.day_index)
         return f"删除活动「{title}」"
 
-    def move_activity(self, activity_key: str, direction: int) -> str:
+    def move_activity(self, activity_key: str, direction: int, day_index: int | None = None) -> str:
         day_row, activity_row = self._find_activity(activity_key)
-        ordered = sorted(day_row.activities, key=lambda item: item.order_index)
+        if direction not in (-1, 1) or (day_index is not None and day_index != day_row.day_index):
+            raise AppError(ErrorCode.VALIDATION_FAILED, "活动日期或移动方向不正确。", status_code=422)
+        ordered = sorted((item for item in day_row.activities if item.kind != ActivityKind.TRANSIT.value),
+                         key=lambda item: item.order_index)
         index = next(
             (position for position, item in enumerate(ordered) if item.id == activity_row.id), None
         )
@@ -70,10 +90,13 @@ class TripEditor:
         for position, item in enumerate(ordered):
             item.order_index = position
         self._session.flush()
+        self._changed_days.add(day_row.day_index)
         return f"调整活动「{activity_row.title}」的顺序"
 
-    def toggle_lock(self, activity_key: str, locked: bool) -> str:
+    def toggle_lock(self, activity_key: str, locked: bool) -> str | None:
         _day_row, activity_row = self._find_activity(activity_key)
+        if activity_row.locked == locked:
+            return None
         activity_row.locked = locked
         self._session.flush()
         return f"{'锁定' if locked else '解锁'}活动「{activity_row.title}」"
@@ -91,6 +114,7 @@ class TripEditor:
         for position, key in enumerate(ordered_keys):
             by_key[key].order_index = position
         self._session.flush()
+        self._changed_days.add(day_index)
         return f"重排第 {day_index + 1} 天的顺序"
 
     # ── 重新排程与校验 ────────────────────────────────────────
@@ -111,11 +135,21 @@ class TripEditor:
     def _build_result_from_db(self) -> PlanResult:
         itinerary = trips_repository.build_itinerary(self._session, self._trip)
 
-        # 重新计算每日汇总（用户增删活动后原本的汇总已失效）
-        itinerary = _recompute_summaries(itinerary)
-
         request = trips_repository.build_request(self._trip)
         constraints = normalize_request(self._trip.id, request)
+        old_days = {day.day_index: day for day in self._original.days}
+        days = []
+        for day in itinerary.days:
+            cached = [activity.transit_from_previous for activity in old_days[day.day_index].activities
+                      if activity.transit_from_previous is not None]
+            days.append(reschedule_day(day, constraints, cached)
+                        if day.day_index in self._changed_days else day)
+        itinerary = _recompute_summaries(itinerary.model_copy(update={"days": days}), request.currency)
+        # 检索不属于本地编辑；从当前已有地点解析必去要求用于缺失校验。
+        places = [activity.place for day in self._original.days for activity in day.activities if activity.place]
+        constraints = replace(constraints, must_visit_poi_ids=tuple(
+            place.provider_place_id if (place := resolve_named_place(name, places)) else ''
+            for name in constraints.must_visit_names))
 
         days_payload: list[tuple[int, list[Activity], list[RouteLeg]]] = []
         for day in itinerary.days:
@@ -139,6 +173,7 @@ class TripEditor:
 
         return PlanResult(
             itinerary=itinerary,
+            is_sample_notes=contains_sample_evidence(a for day in itinerary.days for a in day.activities),
             issues=issues,
             usage=UsageSummary(
                 records=[],
@@ -146,9 +181,13 @@ class TripEditor:
                 total_llm_calls=0,
                 total_map_calls=0,
                 total_duration_ms=0.0,
-                cost_note="本次为本地编辑后的重新校验，未调用任何外部接口。",
+                cost_note="本次已按编辑顺序重新排程与校验，未调用任何外部接口；未知路段未估算耗时。",
             ),
-            degraded=[],
+            degraded=self._retained_notices + ([unconfirmed_dates_notice()] if request.start_date is None else []) + ([DegradedFeature(
+                feature="local_edit_unknown_routes",
+                reason="编辑后的部分新路段没有已验证路线，耗时未知，当前时间轴未计入这些路段。",
+                hint="请重新规划以获取真实路线；本次本地编辑未调用外部 API。",
+            )] if any(not leg.is_usable for _, _, legs in days_payload for leg in legs) else []),
             model=None,
             duration_ms=0.0,
         )
@@ -177,7 +216,7 @@ class TripEditor:
             item.order_index = position
 
 
-def _recompute_summaries(itinerary: Itinerary) -> Itinerary:
+def _recompute_summaries(itinerary: Itinerary, currency: str = 'CNY') -> Itinerary:
     """用户编辑后重新计算每日时长与费用。
 
     只累加"来源已知"的费用；未验证的步行路段不计入步行量 —— 与排程器保持同一口径。
@@ -193,7 +232,8 @@ def _recompute_summaries(itinerary: Itinerary) -> Itinerary:
         known_cost = 0.0
         has_known_cost = False
         for activity in place_activities:
-            if activity.cost.is_known and activity.cost.amount is not None:
+            if (activity.cost.is_known and activity.cost.amount is not None
+                    and activity.cost.currency.upper() == currency.upper()):
                 known_cost += activity.cost.amount
                 has_known_cost = True
 
@@ -212,7 +252,7 @@ def _recompute_summaries(itinerary: Itinerary) -> Itinerary:
                             activity.duration_minutes for activity in place_activities
                         ),
                         total_transit_minutes=sum(
-                            activity.duration_minutes for activity in transit_activities
+                            activity.duration_minutes for activity in transit_activities if activity.reason_source is not DataSource.BACKUP
                         ),
                         estimated_cost=round(known_cost, 2) if has_known_cost else None,
                         estimated_walking_meters=walking_meters,

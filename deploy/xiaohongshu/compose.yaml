@@ -1,0 +1,16 @@
+services:
+  xiaohongshu-mcp:
+    # 固定本轮验证镜像；升级后需重新验证 REST 响应契约。
+    image: xpzouying/xiaohongshu-mcp@sha256:5bc690d0c7907f069886ddeb6b37abbe4bdd37bd431975b914c7c27435b1b602
+    init: true
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:18060:18060"
+    environment:
+      AUTH_TOKEN: ${XHS_MCP_AUTH_TOKEN:?请通过环境变量提供服务鉴权令牌}
+      COOKIES_PATH: /app/data/cookies.json
+    volumes:
+      - ./data:/app/data
+    shm_size: 256mb
+    security_opt:
+      - no-new-privileges:true

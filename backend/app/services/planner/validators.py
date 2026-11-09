@@ -11,6 +11,8 @@
 
 from __future__ import annotations
 
+from decimal import Decimal
+
 from app.schemas.enums import (
     ActivityKind,
     CostSource,
@@ -30,8 +32,6 @@ from app.services.planner.normalize import (
 
 # 单日人均活动数量与节奏的容许偏差
 PACE_TOLERANCE = 1
-# 预算超出多少比例才提示（避免 1 元误差造成噪音）
-BUDGET_TOLERANCE_RATIO = 0.02
 
 
 def _haversine_meters(a_lng: float, a_lat: float, b_lng: float, b_lat: float) -> float:
@@ -202,6 +202,14 @@ class PlanValidator:
             if place is None or place.opening_hours is None:
                 continue
             hours = place.opening_hours
+            visit_date = self._constraints.date_for_day(day_index)
+            if hours.verified and visit_date and visit_date.weekday() in hours.closed_days:
+                issues.append(ValidationIssue(
+                    code=IssueCode.OPENING_HOURS_CONFLICT, severity=IssueSeverity.ERROR,
+                    message=f"「{place.name}」在 {visit_date.isoformat()} 对应的星期已知休息。",
+                    day_index=day_index, activity_key=activity.key, place_name=place.name,
+                    suggestion="请调整出发日期或将该地点移到开放日，并核实预约。"))
+                continue
             if not hours.is_usable:
                 continue  # 未核实的营业时间不作为判定依据
             open_minutes = _clock_to_minutes(hours.open_time)
@@ -349,29 +357,30 @@ class PlanValidator:
         if budget is None:
             return []
 
-        known_total = 0.0
+        known_total = Decimal('0')
         unknown_count = 0
         for _day_index, activities, _legs in days:
             for activity in activities:
                 if activity.kind == ActivityKind.TRANSIT:
                     continue
-                if activity.cost.is_known and activity.cost.amount is not None:
-                    known_total += activity.cost.amount
+                if (activity.cost.is_known and activity.cost.amount is not None
+                        and activity.cost.currency.upper() == self._constraints.request.currency.upper()):
+                    known_total += Decimal(str(activity.cost.amount))
                 elif activity.place is not None:
                     unknown_count += 1
 
         issues: list[ValidationIssue] = []
-        if known_total > budget * (1 + BUDGET_TOLERANCE_RATIO):
+        if known_total.quantize(Decimal('0.01')) > Decimal(str(budget)).quantize(Decimal('0.01')):
             issues.append(
                 ValidationIssue(
                     code=IssueCode.BUDGET_EXCEEDED,
                     severity=IssueSeverity.WARNING,
                     message=(
-                        f"已知费用合计约 {known_total:.0f} 元，超过总预算 {budget:.0f} 元。"
+                        f"已知同币种费用小计 {known_total:.2f} {self._constraints.request.currency}，超过总预算 {budget:.2f}。"
                     ),
                     suggestion="可以减少收费景点，或把预算上限调高后重新规划。",
                     details={
-                        "known_cost": round(known_total, 2),
+                        "known_cost": float(round(known_total, 2)),
                         "budget": budget,
                         "unknown_cost_items": unknown_count,
                     },
@@ -383,7 +392,7 @@ class PlanValidator:
                     code=IssueCode.UNVERIFIED_DATA,
                     severity=IssueSeverity.INFO,
                     message=(
-                        f"有 {unknown_count} 个地点的费用无法从高德获取，未计入预算比较。"
+                        f"有 {unknown_count} 个地点缺少可用的同币种费用，未计入预算比较。"
                     ),
                     suggestion="这些地点的实际花费可能高于估算，请预留余量。",
                     details={"unknown_cost_items": unknown_count},
@@ -534,7 +543,7 @@ class PlanValidator:
                     ValidationIssue(
                         code=IssueCode.MUST_VISIT_NOT_FOUND,
                         severity=IssueSeverity.WARNING,
-                        message=f"没有找到「{name}」对应的真实地点，请检查名称或换个说法。",
+                        message=f"未能唯一匹配「{name}」对应的真实地点，请补充完整名称。",
                         place_name=name,
                     )
                 )
