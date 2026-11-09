@@ -1,0 +1,788 @@
+{
+  "notice": "全部为测试替身/示例显示数据，非真实POI、价格或小红书内容",
+  "snapshot": {
+    "schema_version": 1,
+    "exported_at": "2026-10-27T02:00:00Z",
+    "detail": {
+      "summary": {
+        "id": "49733a0961ad415398b4910f196e21d8",
+        "destination": "杭州",
+        "start_date": "2026-11-01",
+        "end_date": "2026-11-02",
+        "duration_days": 2,
+        "traveler_count": 3,
+        "total_budget": 1500.0,
+        "estimated_total_cost": null,
+        "currency": "CNY",
+        "pace": "moderate",
+        "interests": [
+          "history_culture"
+        ],
+        "status": "planned",
+        "current_version": 2,
+        "created_at": "2026-10-27T02:58:00.613995"
+      },
+      "request": {
+        "destination": "杭州",
+        "start_date": "2026-11-01",
+        "end_date": "2026-11-02",
+        "duration_days": 2,
+        "adults": 2,
+        "children": 1,
+        "total_budget": 1500.0,
+        "budget_scope": "total",
+        "budget_per_person": null,
+        "budget_includes_transport": false,
+        "budget_includes_lodging": false,
+        "currency": "CNY",
+        "lodging_name": null,
+        "lodging_area": null,
+        "lodging_lng": null,
+        "lodging_lat": null,
+        "interests": [
+          "history_culture"
+        ],
+        "pace": "moderate",
+        "walking_tolerance": "medium",
+        "wake_up_time": "08:00:00",
+        "queue_tolerance": "medium",
+        "crowd_tolerance": "medium",
+        "transfer_tolerance": "medium",
+        "departure_location": null,
+        "transport_modes": [],
+        "must_visit_places": [],
+        "excluded_places": [],
+        "daily_end_time": "21:00:00",
+        "dietary_preferences": null,
+        "budget_mode": "specified",
+        "travel_preferences": [],
+        "notes": "未勾选时不应导出的私人补充说明"
+      },
+      "preferences": {
+        "interests": [
+          "history_culture"
+        ],
+        "pace": "moderate",
+        "walking_tolerance": "medium",
+        "wake_up_time": "08:00",
+        "queue_tolerance": "medium",
+        "crowd_tolerance": "medium",
+        "transfer_tolerance": "medium",
+        "notes": "未勾选时不应导出的私人补充说明",
+        "lodging_label": null,
+        "lodging_location": null
+      },
+      "itinerary": {
+        "trip_id": "49733a0961ad415398b4910f196e21d8",
+        "destination": "杭州",
+        "start_date": "2026-11-01",
+        "end_date": "2026-11-02",
+        "duration_days": 2,
+        "days": [
+          {
+            "day_index": 0,
+            "date": "2026-11-01",
+            "title": "第 1 天 · 杭州",
+            "theme": "第一天主题",
+            "activities": [
+              {
+                "key": "P1",
+                "day_index": 0,
+                "order_index": 0,
+                "kind": "sightseeing",
+                "title": "示例景点一",
+                "place": {
+                  "provider": "none",
+                  "coordinate_system": "gcj02",
+                  "provider_place_id": "P1",
+                  "name": "示例景点一",
+                  "kind": "sightseeing",
+                  "category": "110000",
+                  "location": {
+                    "lng": 120.151,
+                    "lat": 30.281
+                  },
+                  "address": "景点一地址",
+                  "city": "杭州市",
+                  "tel": null,
+                  "rating": 4.5,
+                  "opening_hours": null,
+                  "ticket": {
+                    "amount": null,
+                    "currency": "CNY",
+                    "source": "unknown",
+                    "note": null
+                  },
+                  "source": "fixture",
+                  "confidence": "unknown",
+                  "fetched_at": "2026-10-27T02:58:00.988722Z",
+                  "raw_tags": [],
+                  "photo_urls": []
+                },
+                "start_time": "08:00",
+                "end_time": "09:30",
+                "duration_minutes": 90,
+                "reason": "P1 与你的历史文化偏好匹配",
+                "reason_source": "llm",
+                "tips": [
+                  "建议上午前往"
+                ],
+                "cost": {
+                  "amount": null,
+                  "currency": "CNY",
+                  "source": "unknown",
+                  "note": null
+                },
+                "locked": false,
+                "transit_from_previous": null,
+                "evidence": [
+                  {
+                    "summary": "示例经验正文，仅供界面测试",
+                    "source": "fixture",
+                    "source_label": "示例经验来源",
+                    "published_at": null,
+                    "fetched_at": "2026-10-27T02:58:02.167035Z",
+                    "url": "https://example.com/source",
+                    "evidence_count": 0,
+                    "contradictory": true,
+                    "is_sample_data": true
+                  }
+                ]
+              },
+              {
+                "key": "transit-P1-P2",
+                "day_index": 0,
+                "order_index": 1,
+                "kind": "transit",
+                "title": "步行前往 景点二",
+                "place": null,
+                "start_time": "09:30",
+                "end_time": "09:45",
+                "duration_minutes": 15,
+                "reason": "从 景点一 出发，约 1200 米",
+                "reason_source": "amap",
+                "tips": [],
+                "cost": {
+                  "amount": null,
+                  "currency": "CNY",
+                  "source": "unknown",
+                  "note": null
+                },
+                "locked": false,
+                "transit_from_previous": null,
+                "evidence": []
+              },
+              {
+                "key": "P2",
+                "day_index": 0,
+                "order_index": 2,
+                "kind": "sightseeing",
+                "title": "示例景点二",
+                "place": {
+                  "provider": "none",
+                  "coordinate_system": "gcj02",
+                  "provider_place_id": "P2",
+                  "name": "示例景点二",
+                  "kind": "sightseeing",
+                  "category": "110000",
+                  "location": {
+                    "lng": 120.152,
+                    "lat": 30.282
+                  },
+                  "address": "景点二地址",
+                  "city": "杭州市",
+                  "tel": null,
+                  "rating": 4.5,
+                  "opening_hours": null,
+                  "ticket": {
+                    "amount": null,
+                    "currency": "CNY",
+                    "source": "unknown",
+                    "note": null
+                  },
+                  "source": "fixture",
+                  "confidence": "unknown",
+                  "fetched_at": "2026-10-27T02:58:00.988769Z",
+                  "raw_tags": [],
+                  "photo_urls": []
+                },
+                "start_time": "09:45",
+                "end_time": "11:15",
+                "duration_minutes": 90,
+                "reason": "P2 与你的历史文化偏好匹配",
+                "reason_source": "llm",
+                "tips": [
+                  "建议上午前往"
+                ],
+                "cost": {
+                  "amount": null,
+                  "currency": "CNY",
+                  "source": "unknown",
+                  "note": null
+                },
+                "locked": false,
+                "transit_from_previous": {
+                  "from_key": "P1",
+                  "to_key": "P2",
+                  "mode": "walking",
+                  "distance_meters": 1200,
+                  "duration_minutes": null,
+                  "verified": false,
+                  "provider": "amap",
+                  "coordinate_system": "gcj02",
+                  "source": "amap",
+                  "confidence": "verified",
+                  "polyline": [
+                    {
+                      "lng": 120.151,
+                      "lat": 30.281
+                    },
+                    {
+                      "lng": 120.152,
+                      "lat": 30.282
+                    }
+                  ],
+                  "instruction": null,
+                  "error_code": null,
+                  "fetched_at": "2026-10-27T02:58:02.043900Z"
+                },
+                "evidence": [
+                  {
+                    "note_id": "sample-0001-0",
+                    "provider_id": "fixture",
+                    "summary": "示例数据。真实数据源接入前，这里用于演示「建议游览时段」字段的展示方式。",
+                    "source": "fixture",
+                    "source_label": "示例数据（非真实笔记）",
+                    "published_at": null,
+                    "fetched_at": "2026-10-27T02:58:02.026978Z",
+                    "url": null,
+                    "evidence_count": 0,
+                    "contradictory": false,
+                    "is_sample_data": true
+                  },
+                  {
+                    "note_id": "sample-0002-1",
+                    "provider_id": "fixture",
+                    "summary": "示例数据。用于演示「常见问题」与「适合人群」字段的展示方式，无真实统计依据。",
+                    "source": "fixture",
+                    "source_label": "示例数据（非真实笔记）",
+                    "published_at": null,
+                    "fetched_at": "2026-10-27T02:58:02.026978Z",
+                    "url": null,
+                    "evidence_count": 0,
+                    "contradictory": false,
+                    "is_sample_data": true
+                  }
+                ]
+              }
+            ],
+            "summary": {
+              "total_activity_minutes": 180,
+              "total_transit_minutes": 0,
+              "estimated_cost": null,
+              "estimated_walking_meters": 1200,
+              "activity_count": 2,
+              "start_time": "08:00",
+              "end_time": "11:15"
+            }
+          },
+          {
+            "day_index": 1,
+            "date": "2026-11-02",
+            "title": "第 2 天 · 杭州",
+            "theme": null,
+            "activities": [
+              {
+                "key": "P3",
+                "day_index": 1,
+                "order_index": 0,
+                "kind": "sightseeing",
+                "title": "示例景点三",
+                "place": {
+                  "provider": "none",
+                  "coordinate_system": "gcj02",
+                  "provider_place_id": "P3",
+                  "name": "示例景点三",
+                  "kind": "sightseeing",
+                  "category": "110000",
+                  "location": {
+                    "lng": 120.153,
+                    "lat": 30.283
+                  },
+                  "address": "景点三地址",
+                  "city": "杭州市",
+                  "tel": null,
+                  "rating": 4.5,
+                  "opening_hours": null,
+                  "ticket": {
+                    "amount": null,
+                    "currency": "CNY",
+                    "source": "unknown",
+                    "note": null
+                  },
+                  "source": "fixture",
+                  "confidence": "unknown",
+                  "fetched_at": "2026-10-27T02:58:00.988784Z",
+                  "raw_tags": [],
+                  "photo_urls": []
+                },
+                "start_time": "08:00",
+                "end_time": "09:30",
+                "duration_minutes": 90,
+                "reason": "P3 与你的历史文化偏好匹配",
+                "reason_source": "llm",
+                "tips": [
+                  "建议上午前往"
+                ],
+                "cost": {
+                  "amount": null,
+                  "currency": "CNY",
+                  "source": "unknown",
+                  "note": null
+                },
+                "locked": false,
+                "transit_from_previous": null,
+                "evidence": [
+                  {
+                    "note_id": "sample-0001-0",
+                    "provider_id": "fixture",
+                    "summary": "示例数据。真实数据源接入前，这里用于演示「建议游览时段」字段的展示方式。",
+                    "source": "fixture",
+                    "source_label": "示例数据（非真实笔记）",
+                    "published_at": null,
+                    "fetched_at": "2026-10-27T02:58:02.026978Z",
+                    "url": null,
+                    "evidence_count": 0,
+                    "contradictory": false,
+                    "is_sample_data": true
+                  },
+                  {
+                    "note_id": "sample-0002-1",
+                    "provider_id": "fixture",
+                    "summary": "示例数据。用于演示「常见问题」与「适合人群」字段的展示方式，无真实统计依据。",
+                    "source": "fixture",
+                    "source_label": "示例数据（非真实笔记）",
+                    "published_at": null,
+                    "fetched_at": "2026-10-27T02:58:02.026978Z",
+                    "url": null,
+                    "evidence_count": 0,
+                    "contradictory": false,
+                    "is_sample_data": true
+                  }
+                ]
+              }
+            ],
+            "summary": {
+              "total_activity_minutes": 90,
+              "total_transit_minutes": 0,
+              "estimated_cost": null,
+              "estimated_walking_meters": null,
+              "activity_count": 1,
+              "start_time": "08:00",
+              "end_time": "09:30"
+            }
+          }
+        ],
+        "overall_advice": "总体建议"
+      },
+      "issues": [
+        {
+          "code": "MEAL_TIME_MISSING",
+          "severity": "info",
+          "message": "当天中午 11:30–13:30 之间没有安排用餐时间。",
+          "day_index": 0,
+          "activity_key": null,
+          "place_name": null,
+          "suggestion": "建议在午餐时段留出 1 小时，避免体力透支。",
+          "details": {}
+        },
+        {
+          "code": "UNVERIFIED_DATA",
+          "severity": "info",
+          "message": "有 3 个地点缺少可用的同币种费用，未计入预算比较。",
+          "day_index": null,
+          "activity_key": null,
+          "place_name": null,
+          "suggestion": "这些地点的实际花费可能高于估算，请预留余量。",
+          "details": {
+            "unknown_cost_items": 3
+          }
+        },
+        {
+          "code": "UNVERIFIED_DATA",
+          "severity": "info",
+          "message": "有 3 个地点未能获取可靠营业时间，行程未按其营业时间约束。",
+          "day_index": null,
+          "activity_key": null,
+          "place_name": null,
+          "suggestion": "出行前请自行确认这些地点的开放时间。",
+          "details": {
+            "count": 3,
+            "field": "opening_hours"
+          }
+        },
+        {
+          "code": "PACE_MISMATCH",
+          "severity": "info",
+          "message": "当天只安排了 1 个活动，少于「moderate」节奏建议的 3–4 个。",
+          "day_index": 1,
+          "activity_key": null,
+          "place_name": null,
+          "suggestion": "可以补充候选地点，或保持轻松的节奏。",
+          "details": {
+            "activity_count": 1
+          }
+        },
+        {
+          "code": "MEAL_TIME_MISSING",
+          "severity": "info",
+          "message": "当天中午 11:30–13:30 之间没有安排用餐时间。",
+          "day_index": 1,
+          "activity_key": null,
+          "place_name": null,
+          "suggestion": "建议在午餐时段留出 1 小时，避免体力透支。",
+          "details": {}
+        }
+      ],
+      "plan_version": 2,
+      "generated_at": "2026-10-27T01:30:00Z",
+      "degraded": [
+        {
+          "feature": "budget_allocation_applied",
+          "reason": "选点时按用户填报预留固定费用 100.00 CNY，游玩购物参考上限为 1400.00 CNY。",
+          "hint": "优先参考同币种低报价候选，必去与锁定仍优先。未填费用和报价口径仍需核实，不保证实际总支出。"
+        },
+        {
+          "feature": "place_data_reused",
+          "reason": "合并了 3 个同来源的既有地点记录；本次仍可能检索和补全详情。",
+          "hint": null
+        }
+      ],
+      "usage": {
+        "records": [
+          {
+            "provider": "deepseek",
+            "operation": "select_places",
+            "calls": 1,
+            "cache_hits": 0,
+            "duration_ms": 0.0,
+            "prompt_tokens": 500,
+            "completion_tokens": 200,
+            "total_tokens": 700,
+            "estimated_cost": null,
+            "errors": 0
+          }
+        ],
+        "total_tokens": 700,
+        "total_llm_calls": 1,
+        "total_map_calls": 0,
+        "total_duration_ms": 0.0,
+        "estimated_cost": null,
+        "cost_note": "未内置任何模型单价（价格会变动）。Token 用量为 API 实际返回，费用请按当前官方定价自行换算。"
+      },
+      "planning_budget": {
+        "currency": "CNY",
+        "total_budget": 1500.0,
+        "fixed_known_total": 100.0,
+        "fixed_unknown_categories": [
+          "其他支出"
+        ],
+        "fixed_partial_categories": [],
+        "activity_limit": 1400.0,
+        "requested_activity_limit": null,
+        "fixed_excess": 0.0,
+        "expense_revision": 1,
+        "source": "user_estimate",
+        "quote_basis": "unknown",
+        "evidence": {
+          "activities": {
+            "source_label": "当时的混合票价参考",
+            "source_url": null,
+            "checked_on": null,
+            "note": null,
+            "pricing": null,
+            "valid_from": null,
+            "valid_until": null,
+            "line_items": [
+              {
+                "source_label": "成人票用户询价",
+                "source_url": null,
+                "checked_on": null,
+                "note": null,
+                "pricing": {
+                  "unit": "person",
+                  "unit_price": 100.0,
+                  "quantity": 2.0
+                },
+                "valid_from": null,
+                "valid_until": null,
+                "label": "成人票",
+                "usage_start": null,
+                "usage_end": null
+              },
+              {
+                "source_label": "儿童票待询价用户询价",
+                "source_url": null,
+                "checked_on": null,
+                "note": null,
+                "pricing": null,
+                "valid_from": null,
+                "valid_until": null,
+                "label": "儿童票待询价",
+                "usage_start": null,
+                "usage_end": null
+              }
+            ],
+            "recorded_at": "2026-10-27T02:58:02.015308Z",
+            "verification": "user_reported"
+          }
+        },
+        "amounts": {
+          "activities": null,
+          "meals": 100.0,
+          "transport": null,
+          "lodging": null,
+          "other": null
+        }
+      },
+      "is_sample_notes": true
+    },
+    "budget": {
+      "currency": "CNY",
+      "state_token": "9bdc4f33aad87d029330d6bd5150e0b800f8ce7d657a3b9662e8bf9457a1c762",
+      "revision": 2,
+      "categories": [
+        {
+          "category": "activities",
+          "label": "游玩与购物",
+          "included": true,
+          "amount": 250.0,
+          "source": "user_estimate",
+          "evidence": {
+            "source_label": "当前已补价的分类记录",
+            "source_url": null,
+            "checked_on": null,
+            "note": null,
+            "pricing": null,
+            "valid_from": null,
+            "valid_until": null,
+            "line_items": [
+              {
+                "source_label": "成人票用户询价",
+                "source_url": null,
+                "checked_on": null,
+                "note": null,
+                "pricing": {
+                  "unit": "person",
+                  "unit_price": 100.0,
+                  "quantity": 2.0
+                },
+                "valid_from": null,
+                "valid_until": null,
+                "label": "成人票",
+                "usage_start": null,
+                "usage_end": null
+              },
+              {
+                "source_label": "儿童票用户询价",
+                "source_url": null,
+                "checked_on": null,
+                "note": null,
+                "pricing": {
+                  "unit": "person",
+                  "unit_price": 50.0,
+                  "quantity": 1.0
+                },
+                "valid_from": null,
+                "valid_until": null,
+                "label": "儿童票",
+                "usage_start": null,
+                "usage_end": null
+              }
+            ],
+            "recorded_at": "2026-10-27T02:58:02.129108Z",
+            "verification": "user_reported"
+          },
+          "applicability": "unknown",
+          "line_items_known_total": 250.0,
+          "line_items_complete": true
+        },
+        {
+          "category": "meals",
+          "label": "餐饮",
+          "included": true,
+          "amount": 100.0,
+          "source": "user_estimate",
+          "evidence": null,
+          "applicability": "unknown",
+          "line_items_known_total": null,
+          "line_items_complete": null
+        },
+        {
+          "category": "transport",
+          "label": "交通",
+          "included": false,
+          "amount": null,
+          "source": "unknown",
+          "evidence": null,
+          "applicability": "unknown",
+          "line_items_known_total": null,
+          "line_items_complete": null
+        },
+        {
+          "category": "lodging",
+          "label": "住宿",
+          "included": false,
+          "amount": null,
+          "source": "unknown",
+          "evidence": null,
+          "applicability": "unknown",
+          "line_items_known_total": null,
+          "line_items_complete": null
+        },
+        {
+          "category": "other",
+          "label": "其他支出",
+          "included": true,
+          "amount": null,
+          "source": "unknown",
+          "evidence": null,
+          "applicability": "unknown",
+          "line_items_known_total": null,
+          "line_items_complete": null
+        }
+      ],
+      "known_total": 350.0,
+      "budget": 1500.0,
+      "excess": 0.0,
+      "difference": null,
+      "complete": false,
+      "missing_categories": [
+        "其他支出"
+      ],
+      "saved_currency": "CNY",
+      "saved_amounts": {
+        "activities": 250.0,
+        "meals": 100.0,
+        "transport": null,
+        "lodging": null,
+        "other": null
+      },
+      "notices": [
+        "填写整趟所有人的分类总金额。空白表示未填报，明确无需支出才填 0；所有金额均为用户填报、未经独立核实。",
+        "分类填报独立保存。恢复方案不会回退这些记录；日期、人数或安排改变后请重新核对金额。",
+        "本报告只汇总分类填报，不叠加地图活动金额，避免把整类总价与单项费用重复计算。",
+        "可为每类金额记录出处、核对日期和备注；来源均为用户填写，链接不自动抓取，也不代表已独立核实。",
+        "单价换算使用手填数量，不自动推断儿童优惠、房间或住宿晚数；适用日期按整趟旅行检查，核对日期不代表价格有效期。",
+        "多笔明细先逐笔舍入到分再汇总；任一笔价格未知时分类总额仍未知，不将已知小计当作全部费用。明细使用日期可单独填写。",
+        "总额未知类别的已知明细计入已知费用小计；预算选点会预留固定类别的已知部分，未报价部分仍未扣除，不推算实际余额。",
+        "仍有费用类别未填报，已填报小计不能当作完整预算，也不能据此推算实际余额。"
+      ],
+      "planning_blockers": [],
+      "planning_budget": {
+        "currency": "CNY",
+        "total_budget": 1500.0,
+        "fixed_known_total": 100.0,
+        "fixed_unknown_categories": [
+          "其他支出"
+        ],
+        "fixed_partial_categories": [],
+        "activity_limit": 250.0,
+        "requested_activity_limit": 250.0,
+        "fixed_excess": 0.0,
+        "expense_revision": 2,
+        "source": "user_estimate",
+        "quote_basis": "unknown",
+        "evidence": {
+          "activities": {
+            "source_label": "当前已补价的分类记录",
+            "source_url": null,
+            "checked_on": null,
+            "note": null,
+            "pricing": null,
+            "valid_from": null,
+            "valid_until": null,
+            "line_items": [
+              {
+                "source_label": "成人票用户询价",
+                "source_url": null,
+                "checked_on": null,
+                "note": null,
+                "pricing": {
+                  "unit": "person",
+                  "unit_price": 100.0,
+                  "quantity": 2.0
+                },
+                "valid_from": null,
+                "valid_until": null,
+                "label": "成人票",
+                "usage_start": null,
+                "usage_end": null
+              },
+              {
+                "source_label": "儿童票用户询价",
+                "source_url": null,
+                "checked_on": null,
+                "note": null,
+                "pricing": {
+                  "unit": "person",
+                  "unit_price": 50.0,
+                  "quantity": 1.0
+                },
+                "valid_from": null,
+                "valid_until": null,
+                "label": "儿童票",
+                "usage_start": null,
+                "usage_end": null
+              }
+            ],
+            "recorded_at": "2026-10-27T02:58:02.129108Z",
+            "verification": "user_reported"
+          }
+        },
+        "amounts": {
+          "activities": 250.0,
+          "meals": 100.0,
+          "transport": null,
+          "lodging": null,
+          "other": null
+        }
+      }
+    }
+  },
+  "map_config": {
+    "provider": "none",
+    "display_name": "未配置地图服务",
+    "coordinate_system": "wgs84",
+    "capabilities": {
+      "provider": "none",
+      "display_name": "未配置地图服务",
+      "server_configured": false,
+      "browser_configured": false,
+      "auth_mode": "none",
+      "coordinate_system": "wgs84",
+      "supported": [],
+      "enabled": [],
+      "traffic_requires_upgrade": false,
+      "notes": [
+        "未配置任何地图服务商 Key，因此不提供地点检索、地理编码与真实路线规划。",
+        "底图仍可显示（使用开放瓦片），已有坐标的地点可以正常标注。",
+        "没有真实路线数据时，地点之间只会画明确标注的示意连线，不会伪装成道路导航路线。"
+      ]
+    },
+    "browser_config": {
+      "renderer": "maplibre",
+      "tile_id": "openfreemap",
+      "tile_url_template": "https://tiles.openfreemap.org/styles/liberty",
+      "tile_attribution": "OpenFreeMap © OpenMapTiles Data from OpenStreetMap",
+      "tile_max_zoom": 20,
+      "tile_requires_key": false,
+      "tile_usage_note": "OpenFreeMap 公共实例声明无请求数上限、无需 Key，官方 FAQ 明确允许商业使用。仍建议在上线前核对其最新条款；高流量或合规要求高的部署可改为自建瓦片。",
+      "coordinate_system": "wgs84",
+      "default_center": "116.397428,39.90923",
+      "default_zoom": 11
+    },
+    "degraded": true,
+    "hint": "未配置地图服务商 Key：底图与已有坐标可以正常显示，但没有真实地点检索、地理编码与路线规划。地点之间只显示明确标注的示意连线。在 .env 中配置 AMAP_WEB_SERVICE_KEY 或 BAIDU_MAP_AK 即可启用。"
+  }
+}

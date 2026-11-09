@@ -1,0 +1,38 @@
+{
+  "method": "Chromium offline context + setContent(生成的完整HTML)，未关闭file://策略；检查所有内嵌图解码、展开锚点和视口宽度。",
+  "views": [
+    {
+      "width": 1536,
+      "initial": {
+        "images": 14,
+        "allEmbedded": true,
+        "overflow": 0,
+        "width": 734
+      },
+      "expanded": {
+        "target": "#desktop-light",
+        "overflow": 0,
+        "width": 1488
+      },
+      "credits": 4
+    },
+    {
+      "width": 390,
+      "initial": {
+        "images": 14,
+        "allEmbedded": true,
+        "overflow": 0,
+        "width": 366
+      },
+      "expanded": {
+        "target": "#desktop-light",
+        "overflow": 0,
+        "width": 366
+      },
+      "credits": 4
+    }
+  ],
+  "requests": [],
+  "errors": [],
+  "passed": true
+}

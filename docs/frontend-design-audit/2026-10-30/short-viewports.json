@@ -1,0 +1,1118 @@
+[
+  {
+    "mode": {
+      "width": 1536,
+      "height": 864,
+      "theme": "light"
+    },
+    "initial": {
+      "viewport": {
+        "width": 1536,
+        "height": 864
+      },
+      "theme": "light",
+      "overflow": 0,
+      "documentHeight": 864,
+      "windowScrollY": 0,
+      "panel": {
+        "x": 80,
+        "y": 76,
+        "width": 416,
+        "height": 768,
+        "top": 76,
+        "right": 496,
+        "bottom": 844,
+        "left": 80
+      },
+      "panelClientHeight": 766,
+      "panelScrollHeight": 4534,
+      "panelRadius": "6px",
+      "canvas": {
+        "x": 65,
+        "y": 152.125,
+        "width": 1470,
+        "height": 547,
+        "top": 152.125,
+        "right": 1535,
+        "bottom": 699.125,
+        "left": 65
+      },
+      "mapContainer": {
+        "x": 65,
+        "y": 152.125,
+        "width": 1470,
+        "height": 546.875,
+        "top": 152.125,
+        "right": 1535,
+        "bottom": 699,
+        "left": 65
+      },
+      "canvasFilter": "none",
+      "canvasContainerFilter": "none",
+      "firstCard": {
+        "x": 97,
+        "y": 1900.75,
+        "width": 382,
+        "height": 122.5,
+        "top": 1900.75,
+        "right": 479,
+        "bottom": 2023.25,
+        "left": 97
+      },
+      "markers": [
+        {
+          "label": "1. 示例景点一",
+          "rect": {
+            "x": 589,
+            "y": 635.125,
+            "width": 32,
+            "height": 32,
+            "top": 635.125,
+            "right": 621,
+            "bottom": 667.125,
+            "left": 589
+          },
+          "unobscured": true,
+          "background": "rgb(37, 99, 235)",
+          "color": "rgb(255, 255, 255)"
+        },
+        {
+          "label": "2. 示例景点二",
+          "rect": {
+            "x": 638,
+            "y": 579.125,
+            "width": 32,
+            "height": 32,
+            "top": 579.125,
+            "right": 670,
+            "bottom": 611.125,
+            "left": 638
+          },
+          "unobscured": true,
+          "background": "rgb(37, 99, 235)",
+          "color": "rgb(255, 255, 255)"
+        },
+        {
+          "label": "3. 示例餐厅（审查模拟）",
+          "rect": {
+            "x": 979,
+            "y": 184.125,
+            "width": 32,
+            "height": 32,
+            "top": 184.125,
+            "right": 1011,
+            "bottom": 216.125,
+            "left": 979
+          },
+          "unobscured": true,
+          "background": "rgb(24, 182, 164)",
+          "color": "rgb(255, 255, 255)"
+        }
+      ],
+      "details": null,
+      "searchInputs": 0,
+      "controls": [
+        {
+          "label": "查看依据",
+          "rect": {
+            "x": 173,
+            "y": 3419.625,
+            "width": 44,
+            "height": 16.5,
+            "top": 3419.625,
+            "right": 217,
+            "bottom": 3436.125,
+            "left": 173
+          }
+        }
+      ],
+      "mapFailure": false,
+      "buttonCount": 40,
+      "overflowing": []
+    },
+    "selected": {
+      "viewport": {
+        "width": 1536,
+        "height": 864
+      },
+      "theme": "light",
+      "overflow": 0,
+      "documentHeight": 864,
+      "windowScrollY": 0,
+      "panel": {
+        "x": 80,
+        "y": 76,
+        "width": 416,
+        "height": 768,
+        "top": 76,
+        "right": 496,
+        "bottom": 844,
+        "left": 80
+      },
+      "panelClientHeight": 766,
+      "panelScrollHeight": 4534,
+      "panelRadius": "6px",
+      "canvas": {
+        "x": 65,
+        "y": 152.125,
+        "width": 1470,
+        "height": 547,
+        "top": 152.125,
+        "right": 1535,
+        "bottom": 699.125,
+        "left": 65
+      },
+      "mapContainer": {
+        "x": 65,
+        "y": 152.125,
+        "width": 1470,
+        "height": 546.875,
+        "top": 152.125,
+        "right": 1535,
+        "bottom": 699,
+        "left": 65
+      },
+      "canvasFilter": "none",
+      "canvasContainerFilter": "none",
+      "firstCard": {
+        "x": 97,
+        "y": 398.75,
+        "width": 382,
+        "height": 122.5,
+        "top": 398.75,
+        "right": 479,
+        "bottom": 521.25,
+        "left": 97
+      },
+      "markers": [
+        {
+          "label": "1. 示例景点一",
+          "rect": {
+            "x": 587,
+            "y": 633.125,
+            "width": 36,
+            "height": 36,
+            "top": 633.125,
+            "right": 623,
+            "bottom": 669.125,
+            "left": 587
+          },
+          "unobscured": true,
+          "background": "rgb(37, 99, 235)",
+          "color": "rgb(255, 255, 255)"
+        },
+        {
+          "label": "2. 示例景点二",
+          "rect": {
+            "x": 638,
+            "y": 579.125,
+            "width": 32,
+            "height": 32,
+            "top": 579.125,
+            "right": 670,
+            "bottom": 611.125,
+            "left": 638
+          },
+          "unobscured": true,
+          "background": "rgb(37, 99, 235)",
+          "color": "rgb(255, 255, 255)"
+        },
+        {
+          "label": "3. 示例餐厅（审查模拟）",
+          "rect": {
+            "x": 979,
+            "y": 184.125,
+            "width": 32,
+            "height": 32,
+            "top": 184.125,
+            "right": 1011,
+            "bottom": 216.125,
+            "left": 979
+          },
+          "unobscured": true,
+          "background": "rgb(24, 182, 164)",
+          "color": "rgb(255, 255, 255)"
+        }
+      ],
+      "details": {
+        "x": 1165.280029296875,
+        "y": 88.96624755859375,
+        "width": 341.43994140625,
+        "height": 587.5775146484375,
+        "top": 88.96624755859375,
+        "right": 1506.719970703125,
+        "bottom": 676.5437622070312,
+        "left": 1165.280029296875
+      },
+      "searchInputs": 0,
+      "controls": [
+        {
+          "label": "关闭地点详情",
+          "rect": {
+            "x": 1466.949951171875,
+            "y": 97.69624328613281,
+            "width": 31.0400390625,
+            "height": 31.040008544921875,
+            "top": 97.69624328613281,
+            "right": 1497.989990234375,
+            "bottom": 128.7362518310547,
+            "left": 1466.949951171875
+          }
+        },
+        {
+          "label": "查看依据",
+          "rect": {
+            "x": 173,
+            "y": 1917.625,
+            "width": 44,
+            "height": 16.5,
+            "top": 1917.625,
+            "right": 217,
+            "bottom": 1934.125,
+            "left": 173
+          }
+        }
+      ],
+      "mapFailure": false,
+      "buttonCount": 42,
+      "overflowing": []
+    }
+  },
+  {
+    "mode": {
+      "width": 1280,
+      "height": 800,
+      "theme": "light"
+    },
+    "initial": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "theme": "light",
+      "overflow": 0,
+      "documentHeight": 800,
+      "windowScrollY": 0,
+      "panel": {
+        "x": 80,
+        "y": 76,
+        "width": 416,
+        "height": 704,
+        "top": 76,
+        "right": 496,
+        "bottom": 780,
+        "left": 80
+      },
+      "panelClientHeight": 702,
+      "panelScrollHeight": 4534,
+      "panelRadius": "6px",
+      "canvas": {
+        "x": 65,
+        "y": 173.25,
+        "width": 1214,
+        "height": 462,
+        "top": 173.25,
+        "right": 1279,
+        "bottom": 635.25,
+        "left": 65
+      },
+      "mapContainer": {
+        "x": 65,
+        "y": 173.25,
+        "width": 1214,
+        "height": 461.75,
+        "top": 173.25,
+        "right": 1279,
+        "bottom": 635,
+        "left": 65
+      },
+      "canvasFilter": "none",
+      "canvasContainerFilter": "none",
+      "firstCard": {
+        "x": 97,
+        "y": 1900.75,
+        "width": 382,
+        "height": 122.5,
+        "top": 1900.75,
+        "right": 479,
+        "bottom": 2023.25,
+        "left": 97
+      },
+      "markers": [
+        {
+          "label": "1. 示例景点一",
+          "rect": {
+            "x": 498,
+            "y": 571.25,
+            "width": 32,
+            "height": 32,
+            "top": 571.25,
+            "right": 530,
+            "bottom": 603.25,
+            "left": 498
+          },
+          "unobscured": true,
+          "background": "rgb(37, 99, 235)",
+          "color": "rgb(255, 255, 255)"
+        },
+        {
+          "label": "2. 示例景点二",
+          "rect": {
+            "x": 537,
+            "y": 525.25,
+            "width": 32,
+            "height": 32,
+            "top": 525.25,
+            "right": 569,
+            "bottom": 557.25,
+            "left": 537
+          },
+          "unobscured": true,
+          "background": "rgb(37, 99, 235)",
+          "color": "rgb(255, 255, 255)"
+        },
+        {
+          "label": "3. 示例餐厅（审查模拟）",
+          "rect": {
+            "x": 814,
+            "y": 205.25,
+            "width": 32,
+            "height": 32,
+            "top": 205.25,
+            "right": 846,
+            "bottom": 237.25,
+            "left": 814
+          },
+          "unobscured": true,
+          "background": "rgb(24, 182, 164)",
+          "color": "rgb(255, 255, 255)"
+        }
+      ],
+      "details": null,
+      "searchInputs": 0,
+      "controls": [
+        {
+          "label": "查看依据",
+          "rect": {
+            "x": 173,
+            "y": 3419.625,
+            "width": 44,
+            "height": 16.5,
+            "top": 3419.625,
+            "right": 217,
+            "bottom": 3436.125,
+            "left": 173
+          }
+        }
+      ],
+      "mapFailure": false,
+      "buttonCount": 40,
+      "overflowing": []
+    },
+    "selected": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "theme": "light",
+      "overflow": 0,
+      "documentHeight": 800,
+      "windowScrollY": 0,
+      "panel": {
+        "x": 80,
+        "y": 76,
+        "width": 416,
+        "height": 704,
+        "top": 76,
+        "right": 496,
+        "bottom": 780,
+        "left": 80
+      },
+      "panelClientHeight": 702,
+      "panelScrollHeight": 4534,
+      "panelRadius": "6px",
+      "canvas": {
+        "x": 65,
+        "y": 173.25,
+        "width": 1214,
+        "height": 462,
+        "top": 173.25,
+        "right": 1279,
+        "bottom": 635.25,
+        "left": 65
+      },
+      "mapContainer": {
+        "x": 65,
+        "y": 173.25,
+        "width": 1214,
+        "height": 461.75,
+        "top": 173.25,
+        "right": 1279,
+        "bottom": 635,
+        "left": 65
+      },
+      "canvasFilter": "none",
+      "canvasContainerFilter": "none",
+      "firstCard": {
+        "x": 97,
+        "y": 366.75,
+        "width": 382,
+        "height": 122.5,
+        "top": 366.75,
+        "right": 479,
+        "bottom": 489.25,
+        "left": 97
+      },
+      "markers": [
+        {
+          "label": "1. 示例景点一",
+          "rect": {
+            "x": 496,
+            "y": 569.25,
+            "width": 36,
+            "height": 36,
+            "top": 569.25,
+            "right": 532,
+            "bottom": 605.25,
+            "left": 496
+          },
+          "unobscured": true,
+          "background": "rgb(37, 99, 235)",
+          "color": "rgb(255, 255, 255)"
+        },
+        {
+          "label": "2. 示例景点二",
+          "rect": {
+            "x": 537,
+            "y": 525.25,
+            "width": 32,
+            "height": 32,
+            "top": 525.25,
+            "right": 569,
+            "bottom": 557.25,
+            "left": 537
+          },
+          "unobscured": true,
+          "background": "rgb(37, 99, 235)",
+          "color": "rgb(255, 255, 255)"
+        },
+        {
+          "label": "3. 示例餐厅（审查模拟）",
+          "rect": {
+            "x": 814,
+            "y": 205.25,
+            "width": 32,
+            "height": 32,
+            "top": 205.25,
+            "right": 846,
+            "bottom": 237.25,
+            "left": 814
+          },
+          "unobscured": true,
+          "background": "rgb(24, 182, 164)",
+          "color": "rgb(255, 255, 255)"
+        }
+      ],
+      "details": {
+        "x": 909.280029296875,
+        "y": 88.96624755859375,
+        "width": 341.43994140625,
+        "height": 587.5775146484375,
+        "top": 88.96624755859375,
+        "right": 1250.719970703125,
+        "bottom": 676.5437622070312,
+        "left": 909.280029296875
+      },
+      "searchInputs": 0,
+      "controls": [
+        {
+          "label": "关闭地点详情",
+          "rect": {
+            "x": 1210.949951171875,
+            "y": 97.69624328613281,
+            "width": 31.0400390625,
+            "height": 31.040008544921875,
+            "top": 97.69624328613281,
+            "right": 1241.989990234375,
+            "bottom": 128.7362518310547,
+            "left": 1210.949951171875
+          }
+        },
+        {
+          "label": "查看依据",
+          "rect": {
+            "x": 173,
+            "y": 1885.625,
+            "width": 44,
+            "height": 16.5,
+            "top": 1885.625,
+            "right": 217,
+            "bottom": 1902.125,
+            "left": 173
+          }
+        }
+      ],
+      "mapFailure": false,
+      "buttonCount": 42,
+      "overflowing": []
+    }
+  },
+  {
+    "mode": {
+      "width": 1280,
+      "height": 800,
+      "theme": "dark"
+    },
+    "initial": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "theme": "dark",
+      "overflow": 0,
+      "documentHeight": 800,
+      "windowScrollY": 0,
+      "panel": {
+        "x": 80,
+        "y": 76,
+        "width": 416,
+        "height": 704,
+        "top": 76,
+        "right": 496,
+        "bottom": 780,
+        "left": 80
+      },
+      "panelClientHeight": 702,
+      "panelScrollHeight": 4534,
+      "panelRadius": "6px",
+      "canvas": {
+        "x": 65,
+        "y": 173.25,
+        "width": 1214,
+        "height": 462,
+        "top": 173.25,
+        "right": 1279,
+        "bottom": 635.25,
+        "left": 65
+      },
+      "mapContainer": {
+        "x": 65,
+        "y": 173.25,
+        "width": 1214,
+        "height": 461.75,
+        "top": 173.25,
+        "right": 1279,
+        "bottom": 635,
+        "left": 65
+      },
+      "canvasFilter": "brightness(0.42) saturate(0.5) contrast(1.22)",
+      "canvasContainerFilter": "none",
+      "firstCard": {
+        "x": 97,
+        "y": 1900.75,
+        "width": 382,
+        "height": 122.5,
+        "top": 1900.75,
+        "right": 479,
+        "bottom": 2023.25,
+        "left": 97
+      },
+      "markers": [
+        {
+          "label": "1. 示例景点一",
+          "rect": {
+            "x": 498,
+            "y": 571.25,
+            "width": 32,
+            "height": 32,
+            "top": 571.25,
+            "right": 530,
+            "bottom": 603.25,
+            "left": 498
+          },
+          "unobscured": true,
+          "background": "rgb(122, 167, 255)",
+          "color": "rgb(11, 17, 32)"
+        },
+        {
+          "label": "2. 示例景点二",
+          "rect": {
+            "x": 537,
+            "y": 525.25,
+            "width": 32,
+            "height": 32,
+            "top": 525.25,
+            "right": 569,
+            "bottom": 557.25,
+            "left": 537
+          },
+          "unobscured": true,
+          "background": "rgb(122, 167, 255)",
+          "color": "rgb(11, 17, 32)"
+        },
+        {
+          "label": "3. 示例餐厅（审查模拟）",
+          "rect": {
+            "x": 814,
+            "y": 205.25,
+            "width": 32,
+            "height": 32,
+            "top": 205.25,
+            "right": 846,
+            "bottom": 237.25,
+            "left": 814
+          },
+          "unobscured": true,
+          "background": "rgb(66, 217, 195)",
+          "color": "rgb(11, 17, 32)"
+        }
+      ],
+      "details": null,
+      "searchInputs": 0,
+      "controls": [
+        {
+          "label": "查看依据",
+          "rect": {
+            "x": 173,
+            "y": 3419.625,
+            "width": 44,
+            "height": 16.5,
+            "top": 3419.625,
+            "right": 217,
+            "bottom": 3436.125,
+            "left": 173
+          }
+        }
+      ],
+      "mapFailure": false,
+      "buttonCount": 40,
+      "overflowing": []
+    },
+    "selected": {
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "theme": "dark",
+      "overflow": 0,
+      "documentHeight": 800,
+      "windowScrollY": 0,
+      "panel": {
+        "x": 80,
+        "y": 76,
+        "width": 416,
+        "height": 704,
+        "top": 76,
+        "right": 496,
+        "bottom": 780,
+        "left": 80
+      },
+      "panelClientHeight": 702,
+      "panelScrollHeight": 4534,
+      "panelRadius": "6px",
+      "canvas": {
+        "x": 65,
+        "y": 173.25,
+        "width": 1214,
+        "height": 462,
+        "top": 173.25,
+        "right": 1279,
+        "bottom": 635.25,
+        "left": 65
+      },
+      "mapContainer": {
+        "x": 65,
+        "y": 173.25,
+        "width": 1214,
+        "height": 461.75,
+        "top": 173.25,
+        "right": 1279,
+        "bottom": 635,
+        "left": 65
+      },
+      "canvasFilter": "brightness(0.42) saturate(0.5) contrast(1.22)",
+      "canvasContainerFilter": "none",
+      "firstCard": {
+        "x": 97,
+        "y": 366.75,
+        "width": 382,
+        "height": 122.5,
+        "top": 366.75,
+        "right": 479,
+        "bottom": 489.25,
+        "left": 97
+      },
+      "markers": [
+        {
+          "label": "1. 示例景点一",
+          "rect": {
+            "x": 496,
+            "y": 569.25,
+            "width": 36,
+            "height": 36,
+            "top": 569.25,
+            "right": 532,
+            "bottom": 605.25,
+            "left": 496
+          },
+          "unobscured": true,
+          "background": "rgb(122, 167, 255)",
+          "color": "rgb(11, 17, 32)"
+        },
+        {
+          "label": "2. 示例景点二",
+          "rect": {
+            "x": 537,
+            "y": 525.25,
+            "width": 32,
+            "height": 32,
+            "top": 525.25,
+            "right": 569,
+            "bottom": 557.25,
+            "left": 537
+          },
+          "unobscured": true,
+          "background": "rgb(122, 167, 255)",
+          "color": "rgb(11, 17, 32)"
+        },
+        {
+          "label": "3. 示例餐厅（审查模拟）",
+          "rect": {
+            "x": 814,
+            "y": 205.25,
+            "width": 32,
+            "height": 32,
+            "top": 205.25,
+            "right": 846,
+            "bottom": 237.25,
+            "left": 814
+          },
+          "unobscured": true,
+          "background": "rgb(66, 217, 195)",
+          "color": "rgb(11, 17, 32)"
+        }
+      ],
+      "details": {
+        "x": 909.280029296875,
+        "y": 88.96624755859375,
+        "width": 341.43994140625,
+        "height": 587.5775146484375,
+        "top": 88.96624755859375,
+        "right": 1250.719970703125,
+        "bottom": 676.5437622070312,
+        "left": 909.280029296875
+      },
+      "searchInputs": 0,
+      "controls": [
+        {
+          "label": "关闭地点详情",
+          "rect": {
+            "x": 1210.949951171875,
+            "y": 97.69624328613281,
+            "width": 31.0400390625,
+            "height": 31.040008544921875,
+            "top": 97.69624328613281,
+            "right": 1241.989990234375,
+            "bottom": 128.7362518310547,
+            "left": 1210.949951171875
+          }
+        },
+        {
+          "label": "查看依据",
+          "rect": {
+            "x": 173,
+            "y": 1885.625,
+            "width": 44,
+            "height": 16.5,
+            "top": 1885.625,
+            "right": 217,
+            "bottom": 1902.125,
+            "left": 173
+          }
+        }
+      ],
+      "mapFailure": false,
+      "buttonCount": 42,
+      "overflowing": []
+    }
+  },
+  {
+    "mode": {
+      "width": 1024,
+      "height": 800,
+      "theme": "light"
+    },
+    "initial": {
+      "viewport": {
+        "width": 1024,
+        "height": 800
+      },
+      "theme": "light",
+      "overflow": 0,
+      "documentHeight": 800,
+      "windowScrollY": 0,
+      "panel": {
+        "x": 80,
+        "y": 76,
+        "width": 384,
+        "height": 704,
+        "top": 76,
+        "right": 464,
+        "bottom": 780,
+        "left": 80
+      },
+      "panelClientHeight": 702,
+      "panelScrollHeight": 4677,
+      "panelRadius": "6px",
+      "canvas": {
+        "x": 65,
+        "y": 173.25,
+        "width": 958,
+        "height": 462,
+        "top": 173.25,
+        "right": 1023,
+        "bottom": 635.25,
+        "left": 65
+      },
+      "mapContainer": {
+        "x": 65,
+        "y": 173.25,
+        "width": 958,
+        "height": 461.75,
+        "top": 173.25,
+        "right": 1023,
+        "bottom": 635,
+        "left": 65
+      },
+      "canvasFilter": "none",
+      "canvasContainerFilter": "none",
+      "firstCard": {
+        "x": 97,
+        "y": 1965.875,
+        "width": 350,
+        "height": 122.5,
+        "top": 1965.875,
+        "right": 447,
+        "bottom": 2088.375,
+        "left": 97
+      },
+      "markers": [
+        {
+          "label": "1. 示例景点一",
+          "rect": {
+            "x": 370,
+            "y": 571.25,
+            "width": 32,
+            "height": 32,
+            "top": 571.25,
+            "right": 402,
+            "bottom": 603.25,
+            "left": 370
+          },
+          "unobscured": false,
+          "background": "rgb(37, 99, 235)",
+          "color": "rgb(255, 255, 255)"
+        },
+        {
+          "label": "2. 示例景点二",
+          "rect": {
+            "x": 409,
+            "y": 525.25,
+            "width": 32,
+            "height": 32,
+            "top": 525.25,
+            "right": 441,
+            "bottom": 557.25,
+            "left": 409
+          },
+          "unobscured": false,
+          "background": "rgb(37, 99, 235)",
+          "color": "rgb(255, 255, 255)"
+        },
+        {
+          "label": "3. 示例餐厅（审查模拟）",
+          "rect": {
+            "x": 686,
+            "y": 205.25,
+            "width": 32,
+            "height": 32,
+            "top": 205.25,
+            "right": 718,
+            "bottom": 237.25,
+            "left": 686
+          },
+          "unobscured": true,
+          "background": "rgb(24, 182, 164)",
+          "color": "rgb(255, 255, 255)"
+        }
+      ],
+      "details": null,
+      "searchInputs": 0,
+      "controls": [
+        {
+          "label": "查看依据",
+          "rect": {
+            "x": 173,
+            "y": 3522.125,
+            "width": 44,
+            "height": 16.5,
+            "top": 3522.125,
+            "right": 217,
+            "bottom": 3538.625,
+            "left": 173
+          }
+        }
+      ],
+      "mapFailure": false,
+      "buttonCount": 40,
+      "overflowing": []
+    },
+    "selected": {
+      "viewport": {
+        "width": 1024,
+        "height": 800
+      },
+      "theme": "light",
+      "overflow": 0,
+      "documentHeight": 800,
+      "windowScrollY": 0,
+      "panel": {
+        "x": 80,
+        "y": 76,
+        "width": 384,
+        "height": 704,
+        "top": 76,
+        "right": 464,
+        "bottom": 780,
+        "left": 80
+      },
+      "panelClientHeight": 702,
+      "panelScrollHeight": 4677,
+      "panelRadius": "6px",
+      "canvas": {
+        "x": 65,
+        "y": 173.25,
+        "width": 958,
+        "height": 462,
+        "top": 173.25,
+        "right": 1023,
+        "bottom": 635.25,
+        "left": 65
+      },
+      "mapContainer": {
+        "x": 65,
+        "y": 173.25,
+        "width": 958,
+        "height": 461.75,
+        "top": 173.25,
+        "right": 1023,
+        "bottom": 635,
+        "left": 65
+      },
+      "canvasFilter": "none",
+      "canvasContainerFilter": "none",
+      "firstCard": {
+        "x": 97,
+        "y": 366.875,
+        "width": 350,
+        "height": 122.5,
+        "top": 366.875,
+        "right": 447,
+        "bottom": 489.375,
+        "left": 97
+      },
+      "markers": [
+        {
+          "label": "1. 示例景点一",
+          "rect": {
+            "x": 368,
+            "y": 569.25,
+            "width": 36,
+            "height": 36,
+            "top": 569.25,
+            "right": 404,
+            "bottom": 605.25,
+            "left": 368
+          },
+          "unobscured": false,
+          "background": "rgb(37, 99, 235)",
+          "color": "rgb(255, 255, 255)"
+        },
+        {
+          "label": "2. 示例景点二",
+          "rect": {
+            "x": 409,
+            "y": 525.25,
+            "width": 32,
+            "height": 32,
+            "top": 525.25,
+            "right": 441,
+            "bottom": 557.25,
+            "left": 409
+          },
+          "unobscured": false,
+          "background": "rgb(37, 99, 235)",
+          "color": "rgb(255, 255, 255)"
+        },
+        {
+          "label": "3. 示例餐厅（审查模拟）",
+          "rect": {
+            "x": 686,
+            "y": 205.25,
+            "width": 32,
+            "height": 32,
+            "top": 205.25,
+            "right": 718,
+            "bottom": 237.25,
+            "left": 686
+          },
+          "unobscured": false,
+          "background": "rgb(24, 182, 164)",
+          "color": "rgb(255, 255, 255)"
+        }
+      ],
+      "details": {
+        "x": 653.280029296875,
+        "y": 88.96624755859375,
+        "width": 341.43994140625,
+        "height": 587.5775146484375,
+        "top": 88.96624755859375,
+        "right": 994.719970703125,
+        "bottom": 676.5437622070312,
+        "left": 653.280029296875
+      },
+      "searchInputs": 0,
+      "controls": [
+        {
+          "label": "关闭地点详情",
+          "rect": {
+            "x": 954.9500122070312,
+            "y": 97.69624328613281,
+            "width": 31.03997802734375,
+            "height": 31.040008544921875,
+            "top": 97.69624328613281,
+            "right": 985.989990234375,
+            "bottom": 128.7362518310547,
+            "left": 954.9500122070312
+          }
+        },
+        {
+          "label": "查看依据",
+          "rect": {
+            "x": 173,
+            "y": 1923.125,
+            "width": 44,
+            "height": 16.5,
+            "top": 1923.125,
+            "right": 217,
+            "bottom": 1939.625,
+            "left": 173
+          }
+        }
+      ],
+      "mapFailure": false,
+      "buttonCount": 42,
+      "overflowing": []
+    }
+  }
+]

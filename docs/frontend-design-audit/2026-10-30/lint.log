@@ -1,0 +1,6 @@
+> travel-copilot-frontend@0.1.0 lint
+> next lint
+
+`next lint` is deprecated and will be removed in Next.js 16.
+✔ No ESLint warnings or errors
+Exit code: 0

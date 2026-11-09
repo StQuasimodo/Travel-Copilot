@@ -1,0 +1,2667 @@
+{
+  "notice": "所有行程、POI身份、评分、预算与配置都是受控Mock；未连接真实高德/模型。照片来自Commons，仅作有署名参考图，不证明示例活动实拍。",
+  "views": [
+    {
+      "mode": {
+        "width": 1536,
+        "height": 566,
+        "theme": "light"
+      },
+      "initial": {
+        "width": 1536,
+        "height": 566,
+        "overflow": 0,
+        "theme": "light",
+        "firstCard": {
+          "x": 294,
+          "y": 265.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 265.4375,
+          "right": 359.015625,
+          "bottom": 283.3125,
+          "left": 294
+        },
+        "scroller": {
+          "x": 149,
+          "y": 197,
+          "width": 428,
+          "height": 302.5,
+          "top": 197,
+          "right": 577,
+          "bottom": 499.5,
+          "left": 149
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 129,
+          "y": 57,
+          "width": 1406,
+          "height": 508,
+          "top": 57,
+          "right": 1535,
+          "bottom": 565,
+          "left": 129
+        },
+        "canvasFilter": "none",
+        "details": null,
+        "detailsVisible": false,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": false,
+            "rect": {
+              "x": 917,
+              "y": 383,
+              "width": 36,
+              "height": 36,
+              "top": 383,
+              "right": 953,
+              "bottom": 419,
+              "left": 917
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 940,
+              "y": 356,
+              "width": 36,
+              "height": 36,
+              "top": 356,
+              "right": 976,
+              "bottom": 392,
+              "left": 940
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 1104,
+              "y": 167,
+              "width": 36,
+              "height": 36,
+              "top": 167,
+              "right": 1140,
+              "bottom": 203,
+              "left": 1104
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(217, 138, 50)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 1010,
+              "y": 221,
+              "width": 36,
+              "height": 36,
+              "top": 221,
+              "right": 1046,
+              "bottom": 257,
+              "left": 1010
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(28, 125, 107)"
+          }
+        ],
+        "toolButtons": [
+          "放大地图",
+          "缩小地图",
+          "查看当日全部地点"
+        ]
+      },
+      "metrics": {
+        "rail": {
+          "x": 0,
+          "y": 56,
+          "width": 128,
+          "height": 510,
+          "top": 56,
+          "right": 128,
+          "bottom": 566,
+          "left": 0
+        },
+        "panel": {
+          "x": 148,
+          "y": 56,
+          "width": 430,
+          "height": 502,
+          "top": 56,
+          "right": 578,
+          "bottom": 558,
+          "left": 148
+        },
+        "composer": {
+          "x": 149,
+          "y": 499.5,
+          "width": 428,
+          "height": 57.5,
+          "top": 499.5,
+          "right": 577,
+          "bottom": 557,
+          "left": 149
+        },
+        "visibleCards": [
+          "示例景点一",
+          "示例景点二",
+          "模拟餐厅（受控回归）",
+          "示例休闲点"
+        ],
+        "loadedImages": 5,
+        "fullyVisibleThumbnails": 4
+      },
+      "selected": {
+        "width": 1536,
+        "height": 566,
+        "overflow": 0,
+        "theme": "light",
+        "firstCard": {
+          "x": 294,
+          "y": 265.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 265.4375,
+          "right": 359.015625,
+          "bottom": 283.3125,
+          "left": 294
+        },
+        "scroller": {
+          "x": 149,
+          "y": 197,
+          "width": 428,
+          "height": 302.5,
+          "top": 197,
+          "right": 577,
+          "bottom": 499.5,
+          "left": 149
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 129,
+          "y": 57,
+          "width": 1406,
+          "height": 508,
+          "top": 57,
+          "right": 1535,
+          "bottom": 565,
+          "left": 129
+        },
+        "canvasFilter": "none",
+        "details": {
+          "x": 1200,
+          "y": 136,
+          "width": 312,
+          "height": 406,
+          "top": 136,
+          "right": 1512,
+          "bottom": 542,
+          "left": 1200
+        },
+        "detailsVisible": true,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": true,
+            "rect": {
+              "x": 845,
+              "y": 275,
+              "width": 36,
+              "height": 36,
+              "top": 275,
+              "right": 881,
+              "bottom": 311,
+              "left": 845
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 868,
+              "y": 248,
+              "width": 36,
+              "height": 36,
+              "top": 248,
+              "right": 904,
+              "bottom": 284,
+              "left": 868
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 1032,
+              "y": 59,
+              "width": 36,
+              "height": 36,
+              "top": 59,
+              "right": 1068,
+              "bottom": 95,
+              "left": 1032
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(217, 138, 50)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 938,
+              "y": 113,
+              "width": 36,
+              "height": 36,
+              "top": 113,
+              "right": 974,
+              "bottom": 149,
+              "left": 938
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(28, 125, 107)"
+          }
+        ],
+        "toolButtons": [
+          "放大地图",
+          "缩小地图",
+          "查看当日全部地点"
+        ]
+      }
+    },
+    {
+      "mode": {
+        "width": 1536,
+        "height": 566,
+        "theme": "dark"
+      },
+      "initial": {
+        "width": 1536,
+        "height": 566,
+        "overflow": 0,
+        "theme": "dark",
+        "firstCard": {
+          "x": 294,
+          "y": 265.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 265.4375,
+          "right": 359.015625,
+          "bottom": 283.3125,
+          "left": 294
+        },
+        "scroller": {
+          "x": 149,
+          "y": 197,
+          "width": 428,
+          "height": 302.5,
+          "top": 197,
+          "right": 577,
+          "bottom": 499.5,
+          "left": 149
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 129,
+          "y": 57,
+          "width": 1406,
+          "height": 508,
+          "top": 57,
+          "right": 1535,
+          "bottom": 565,
+          "left": 129
+        },
+        "canvasFilter": "none",
+        "details": null,
+        "detailsVisible": false,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": false,
+            "rect": {
+              "x": 917,
+              "y": 383,
+              "width": 36,
+              "height": 36,
+              "top": 383,
+              "right": 953,
+              "bottom": 419,
+              "left": 917
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 940,
+              "y": 356,
+              "width": 36,
+              "height": 36,
+              "top": 356,
+              "right": 976,
+              "bottom": 392,
+              "left": 940
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 1104,
+              "y": 167,
+              "width": 36,
+              "height": 36,
+              "top": 167,
+              "right": 1140,
+              "bottom": 203,
+              "left": 1104
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(234, 162, 91)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 1010,
+              "y": 221,
+              "width": 36,
+              "height": 36,
+              "top": 221,
+              "right": 1046,
+              "bottom": 257,
+              "left": 1010
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(98, 182, 168)"
+          }
+        ],
+        "toolButtons": [
+          "放大地图",
+          "缩小地图",
+          "查看当日全部地点"
+        ]
+      },
+      "metrics": {
+        "rail": {
+          "x": 0,
+          "y": 56,
+          "width": 128,
+          "height": 510,
+          "top": 56,
+          "right": 128,
+          "bottom": 566,
+          "left": 0
+        },
+        "panel": {
+          "x": 148,
+          "y": 56,
+          "width": 430,
+          "height": 502,
+          "top": 56,
+          "right": 578,
+          "bottom": 558,
+          "left": 148
+        },
+        "composer": {
+          "x": 149,
+          "y": 499.5,
+          "width": 428,
+          "height": 57.5,
+          "top": 499.5,
+          "right": 577,
+          "bottom": 557,
+          "left": 149
+        },
+        "visibleCards": [
+          "示例景点一",
+          "示例景点二",
+          "模拟餐厅（受控回归）",
+          "示例休闲点"
+        ],
+        "loadedImages": 5,
+        "fullyVisibleThumbnails": 4
+      },
+      "selected": {
+        "width": 1536,
+        "height": 566,
+        "overflow": 0,
+        "theme": "dark",
+        "firstCard": {
+          "x": 294,
+          "y": 265.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 265.4375,
+          "right": 359.015625,
+          "bottom": 283.3125,
+          "left": 294
+        },
+        "scroller": {
+          "x": 149,
+          "y": 197,
+          "width": 428,
+          "height": 302.5,
+          "top": 197,
+          "right": 577,
+          "bottom": 499.5,
+          "left": 149
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 129,
+          "y": 57,
+          "width": 1406,
+          "height": 508,
+          "top": 57,
+          "right": 1535,
+          "bottom": 565,
+          "left": 129
+        },
+        "canvasFilter": "none",
+        "details": {
+          "x": 1200,
+          "y": 136,
+          "width": 312,
+          "height": 406,
+          "top": 136,
+          "right": 1512,
+          "bottom": 542,
+          "left": 1200
+        },
+        "detailsVisible": true,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": true,
+            "rect": {
+              "x": 845,
+              "y": 275,
+              "width": 36,
+              "height": 36,
+              "top": 275,
+              "right": 881,
+              "bottom": 311,
+              "left": 845
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 868,
+              "y": 248,
+              "width": 36,
+              "height": 36,
+              "top": 248,
+              "right": 904,
+              "bottom": 284,
+              "left": 868
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 1032,
+              "y": 59,
+              "width": 36,
+              "height": 36,
+              "top": 59,
+              "right": 1068,
+              "bottom": 95,
+              "left": 1032
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(234, 162, 91)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 938,
+              "y": 113,
+              "width": 36,
+              "height": 36,
+              "top": 113,
+              "right": 974,
+              "bottom": 149,
+              "left": 938
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(98, 182, 168)"
+          }
+        ],
+        "toolButtons": [
+          "放大地图",
+          "缩小地图",
+          "查看当日全部地点"
+        ]
+      }
+    },
+    {
+      "mode": {
+        "width": 1536,
+        "height": 900,
+        "theme": "light"
+      },
+      "initial": {
+        "width": 1536,
+        "height": 900,
+        "overflow": 0,
+        "theme": "light",
+        "firstCard": {
+          "x": 294,
+          "y": 265.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 265.4375,
+          "right": 359.015625,
+          "bottom": 283.3125,
+          "left": 294
+        },
+        "scroller": {
+          "x": 149,
+          "y": 197,
+          "width": 428,
+          "height": 636.5,
+          "top": 197,
+          "right": 577,
+          "bottom": 833.5,
+          "left": 149
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 129,
+          "y": 57,
+          "width": 1406,
+          "height": 842,
+          "top": 57,
+          "right": 1535,
+          "bottom": 899,
+          "left": 129
+        },
+        "canvasFilter": "none",
+        "details": null,
+        "detailsVisible": false,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": false,
+            "rect": {
+              "x": 917,
+              "y": 550,
+              "width": 36,
+              "height": 36,
+              "top": 550,
+              "right": 953,
+              "bottom": 586,
+              "left": 917
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 940,
+              "y": 523,
+              "width": 36,
+              "height": 36,
+              "top": 523,
+              "right": 976,
+              "bottom": 559,
+              "left": 940
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 1104,
+              "y": 334,
+              "width": 36,
+              "height": 36,
+              "top": 334,
+              "right": 1140,
+              "bottom": 370,
+              "left": 1104
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(217, 138, 50)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 1010,
+              "y": 388,
+              "width": 36,
+              "height": 36,
+              "top": 388,
+              "right": 1046,
+              "bottom": 424,
+              "left": 1010
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(28, 125, 107)"
+          }
+        ],
+        "toolButtons": [
+          "放大地图",
+          "缩小地图",
+          "查看当日全部地点"
+        ]
+      },
+      "metrics": {
+        "rail": {
+          "x": 0,
+          "y": 56,
+          "width": 128,
+          "height": 844,
+          "top": 56,
+          "right": 128,
+          "bottom": 900,
+          "left": 0
+        },
+        "panel": {
+          "x": 148,
+          "y": 56,
+          "width": 430,
+          "height": 836,
+          "top": 56,
+          "right": 578,
+          "bottom": 892,
+          "left": 148
+        },
+        "composer": {
+          "x": 149,
+          "y": 833.5,
+          "width": 428,
+          "height": 57.5,
+          "top": 833.5,
+          "right": 577,
+          "bottom": 891,
+          "left": 149
+        },
+        "visibleCards": [
+          "示例景点一",
+          "示例景点二",
+          "模拟餐厅（受控回归）",
+          "示例休闲点"
+        ],
+        "loadedImages": 5,
+        "fullyVisibleThumbnails": 4
+      },
+      "selected": {
+        "width": 1536,
+        "height": 900,
+        "overflow": 0,
+        "theme": "light",
+        "firstCard": {
+          "x": 294,
+          "y": 265.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 265.4375,
+          "right": 359.015625,
+          "bottom": 283.3125,
+          "left": 294
+        },
+        "scroller": {
+          "x": 149,
+          "y": 197,
+          "width": 428,
+          "height": 636.5,
+          "top": 197,
+          "right": 577,
+          "bottom": 833.5,
+          "left": 149
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 129,
+          "y": 57,
+          "width": 1406,
+          "height": 842,
+          "top": 57,
+          "right": 1535,
+          "bottom": 899,
+          "left": 129
+        },
+        "canvasFilter": "none",
+        "details": {
+          "x": 1200,
+          "y": 136,
+          "width": 312,
+          "height": 478.375,
+          "top": 136,
+          "right": 1512,
+          "bottom": 614.375,
+          "left": 1200
+        },
+        "detailsVisible": true,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": true,
+            "rect": {
+              "x": 845,
+              "y": 442,
+              "width": 36,
+              "height": 36,
+              "top": 442,
+              "right": 881,
+              "bottom": 478,
+              "left": 845
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 868,
+              "y": 415,
+              "width": 36,
+              "height": 36,
+              "top": 415,
+              "right": 904,
+              "bottom": 451,
+              "left": 868
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 1032,
+              "y": 226,
+              "width": 36,
+              "height": 36,
+              "top": 226,
+              "right": 1068,
+              "bottom": 262,
+              "left": 1032
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(217, 138, 50)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 938,
+              "y": 280,
+              "width": 36,
+              "height": 36,
+              "top": 280,
+              "right": 974,
+              "bottom": 316,
+              "left": 938
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(28, 125, 107)"
+          }
+        ],
+        "toolButtons": [
+          "放大地图",
+          "缩小地图",
+          "查看当日全部地点"
+        ]
+      }
+    },
+    {
+      "mode": {
+        "width": 1536,
+        "height": 900,
+        "theme": "dark"
+      },
+      "initial": {
+        "width": 1536,
+        "height": 900,
+        "overflow": 0,
+        "theme": "dark",
+        "firstCard": {
+          "x": 294,
+          "y": 265.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 265.4375,
+          "right": 359.015625,
+          "bottom": 283.3125,
+          "left": 294
+        },
+        "scroller": {
+          "x": 149,
+          "y": 197,
+          "width": 428,
+          "height": 636.5,
+          "top": 197,
+          "right": 577,
+          "bottom": 833.5,
+          "left": 149
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 129,
+          "y": 57,
+          "width": 1406,
+          "height": 842,
+          "top": 57,
+          "right": 1535,
+          "bottom": 899,
+          "left": 129
+        },
+        "canvasFilter": "none",
+        "details": null,
+        "detailsVisible": false,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": false,
+            "rect": {
+              "x": 917,
+              "y": 550,
+              "width": 36,
+              "height": 36,
+              "top": 550,
+              "right": 953,
+              "bottom": 586,
+              "left": 917
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 940,
+              "y": 523,
+              "width": 36,
+              "height": 36,
+              "top": 523,
+              "right": 976,
+              "bottom": 559,
+              "left": 940
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 1104,
+              "y": 334,
+              "width": 36,
+              "height": 36,
+              "top": 334,
+              "right": 1140,
+              "bottom": 370,
+              "left": 1104
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(234, 162, 91)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 1010,
+              "y": 388,
+              "width": 36,
+              "height": 36,
+              "top": 388,
+              "right": 1046,
+              "bottom": 424,
+              "left": 1010
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(98, 182, 168)"
+          }
+        ],
+        "toolButtons": [
+          "放大地图",
+          "缩小地图",
+          "查看当日全部地点"
+        ]
+      },
+      "metrics": {
+        "rail": {
+          "x": 0,
+          "y": 56,
+          "width": 128,
+          "height": 844,
+          "top": 56,
+          "right": 128,
+          "bottom": 900,
+          "left": 0
+        },
+        "panel": {
+          "x": 148,
+          "y": 56,
+          "width": 430,
+          "height": 836,
+          "top": 56,
+          "right": 578,
+          "bottom": 892,
+          "left": 148
+        },
+        "composer": {
+          "x": 149,
+          "y": 833.5,
+          "width": 428,
+          "height": 57.5,
+          "top": 833.5,
+          "right": 577,
+          "bottom": 891,
+          "left": 149
+        },
+        "visibleCards": [
+          "示例景点一",
+          "示例景点二",
+          "模拟餐厅（受控回归）",
+          "示例休闲点"
+        ],
+        "loadedImages": 5,
+        "fullyVisibleThumbnails": 4
+      },
+      "selected": {
+        "width": 1536,
+        "height": 900,
+        "overflow": 0,
+        "theme": "dark",
+        "firstCard": {
+          "x": 294,
+          "y": 265.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 265.4375,
+          "right": 359.015625,
+          "bottom": 283.3125,
+          "left": 294
+        },
+        "scroller": {
+          "x": 149,
+          "y": 197,
+          "width": 428,
+          "height": 636.5,
+          "top": 197,
+          "right": 577,
+          "bottom": 833.5,
+          "left": 149
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 129,
+          "y": 57,
+          "width": 1406,
+          "height": 842,
+          "top": 57,
+          "right": 1535,
+          "bottom": 899,
+          "left": 129
+        },
+        "canvasFilter": "none",
+        "details": {
+          "x": 1200,
+          "y": 136,
+          "width": 312,
+          "height": 478.375,
+          "top": 136,
+          "right": 1512,
+          "bottom": 614.375,
+          "left": 1200
+        },
+        "detailsVisible": true,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": true,
+            "rect": {
+              "x": 845,
+              "y": 442,
+              "width": 36,
+              "height": 36,
+              "top": 442,
+              "right": 881,
+              "bottom": 478,
+              "left": 845
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 868,
+              "y": 415,
+              "width": 36,
+              "height": 36,
+              "top": 415,
+              "right": 904,
+              "bottom": 451,
+              "left": 868
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 1032,
+              "y": 226,
+              "width": 36,
+              "height": 36,
+              "top": 226,
+              "right": 1068,
+              "bottom": 262,
+              "left": 1032
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(234, 162, 91)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 938,
+              "y": 280,
+              "width": 36,
+              "height": 36,
+              "top": 280,
+              "right": 974,
+              "bottom": 316,
+              "left": 938
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(98, 182, 168)"
+          }
+        ],
+        "toolButtons": [
+          "放大地图",
+          "缩小地图",
+          "查看当日全部地点"
+        ]
+      }
+    },
+    {
+      "mode": {
+        "width": 1280,
+        "height": 800,
+        "theme": "light"
+      },
+      "initial": {
+        "width": 1280,
+        "height": 800,
+        "overflow": 0,
+        "theme": "light",
+        "firstCard": {
+          "x": 294,
+          "y": 265.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 265.4375,
+          "right": 359.015625,
+          "bottom": 283.3125,
+          "left": 294
+        },
+        "scroller": {
+          "x": 149,
+          "y": 197,
+          "width": 428,
+          "height": 536.5,
+          "top": 197,
+          "right": 577,
+          "bottom": 733.5,
+          "left": 149
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 129,
+          "y": 57,
+          "width": 1150,
+          "height": 742,
+          "top": 57,
+          "right": 1279,
+          "bottom": 799,
+          "left": 129
+        },
+        "canvasFilter": "none",
+        "details": null,
+        "detailsVisible": false,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": false,
+            "rect": {
+              "x": 789,
+              "y": 500,
+              "width": 36,
+              "height": 36,
+              "top": 500,
+              "right": 825,
+              "bottom": 536,
+              "left": 789
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 812,
+              "y": 473,
+              "width": 36,
+              "height": 36,
+              "top": 473,
+              "right": 848,
+              "bottom": 509,
+              "left": 812
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 976,
+              "y": 284,
+              "width": 36,
+              "height": 36,
+              "top": 284,
+              "right": 1012,
+              "bottom": 320,
+              "left": 976
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(217, 138, 50)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 882,
+              "y": 338,
+              "width": 36,
+              "height": 36,
+              "top": 338,
+              "right": 918,
+              "bottom": 374,
+              "left": 882
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(28, 125, 107)"
+          }
+        ],
+        "toolButtons": [
+          "放大地图",
+          "缩小地图",
+          "查看当日全部地点"
+        ]
+      },
+      "metrics": {
+        "rail": {
+          "x": 0,
+          "y": 56,
+          "width": 128,
+          "height": 744,
+          "top": 56,
+          "right": 128,
+          "bottom": 800,
+          "left": 0
+        },
+        "panel": {
+          "x": 148,
+          "y": 56,
+          "width": 430,
+          "height": 736,
+          "top": 56,
+          "right": 578,
+          "bottom": 792,
+          "left": 148
+        },
+        "composer": {
+          "x": 149,
+          "y": 733.5,
+          "width": 428,
+          "height": 57.5,
+          "top": 733.5,
+          "right": 577,
+          "bottom": 791,
+          "left": 149
+        },
+        "visibleCards": [
+          "示例景点一",
+          "示例景点二",
+          "模拟餐厅（受控回归）",
+          "示例休闲点"
+        ],
+        "loadedImages": 5,
+        "fullyVisibleThumbnails": 4
+      },
+      "selected": {
+        "width": 1280,
+        "height": 800,
+        "overflow": 0,
+        "theme": "light",
+        "firstCard": {
+          "x": 294,
+          "y": 265.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 265.4375,
+          "right": 359.015625,
+          "bottom": 283.3125,
+          "left": 294
+        },
+        "scroller": {
+          "x": 149,
+          "y": 197,
+          "width": 428,
+          "height": 536.5,
+          "top": 197,
+          "right": 577,
+          "bottom": 733.5,
+          "left": 149
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 129,
+          "y": 57,
+          "width": 1150,
+          "height": 742,
+          "top": 57,
+          "right": 1279,
+          "bottom": 799,
+          "left": 129
+        },
+        "canvasFilter": "none",
+        "details": {
+          "x": 944,
+          "y": 136,
+          "width": 312,
+          "height": 478.375,
+          "top": 136,
+          "right": 1256,
+          "bottom": 614.375,
+          "left": 944
+        },
+        "detailsVisible": true,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": true,
+            "rect": {
+              "x": 717,
+              "y": 392,
+              "width": 36,
+              "height": 36,
+              "top": 392,
+              "right": 753,
+              "bottom": 428,
+              "left": 717
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 740,
+              "y": 365,
+              "width": 36,
+              "height": 36,
+              "top": 365,
+              "right": 776,
+              "bottom": 401,
+              "left": 740
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 904,
+              "y": 176,
+              "width": 36,
+              "height": 36,
+              "top": 176,
+              "right": 940,
+              "bottom": 212,
+              "left": 904
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(217, 138, 50)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 810,
+              "y": 230,
+              "width": 36,
+              "height": 36,
+              "top": 230,
+              "right": 846,
+              "bottom": 266,
+              "left": 810
+            },
+            "unobscured": true,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(28, 125, 107)"
+          }
+        ],
+        "toolButtons": [
+          "放大地图",
+          "缩小地图",
+          "查看当日全部地点"
+        ]
+      }
+    },
+    {
+      "mode": {
+        "width": 1280,
+        "height": 800,
+        "theme": "dark"
+      },
+      "initial": {
+        "width": 1280,
+        "height": 800,
+        "overflow": 0,
+        "theme": "dark",
+        "firstCard": {
+          "x": 294,
+          "y": 265.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 265.4375,
+          "right": 359.015625,
+          "bottom": 283.3125,
+          "left": 294
+        },
+        "scroller": {
+          "x": 149,
+          "y": 197,
+          "width": 428,
+          "height": 536.5,
+          "top": 197,
+          "right": 577,
+          "bottom": 733.5,
+          "left": 149
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 129,
+          "y": 57,
+          "width": 1150,
+          "height": 742,
+          "top": 57,
+          "right": 1279,
+          "bottom": 799,
+          "left": 129
+        },
+        "canvasFilter": "none",
+        "details": null,
+        "detailsVisible": false,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": false,
+            "rect": {
+              "x": 789,
+              "y": 500,
+              "width": 36,
+              "height": 36,
+              "top": 500,
+              "right": 825,
+              "bottom": 536,
+              "left": 789
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 812,
+              "y": 473,
+              "width": 36,
+              "height": 36,
+              "top": 473,
+              "right": 848,
+              "bottom": 509,
+              "left": 812
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 976,
+              "y": 284,
+              "width": 36,
+              "height": 36,
+              "top": 284,
+              "right": 1012,
+              "bottom": 320,
+              "left": 976
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(234, 162, 91)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 882,
+              "y": 338,
+              "width": 36,
+              "height": 36,
+              "top": 338,
+              "right": 918,
+              "bottom": 374,
+              "left": 882
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(98, 182, 168)"
+          }
+        ],
+        "toolButtons": [
+          "放大地图",
+          "缩小地图",
+          "查看当日全部地点"
+        ]
+      },
+      "metrics": {
+        "rail": {
+          "x": 0,
+          "y": 56,
+          "width": 128,
+          "height": 744,
+          "top": 56,
+          "right": 128,
+          "bottom": 800,
+          "left": 0
+        },
+        "panel": {
+          "x": 148,
+          "y": 56,
+          "width": 430,
+          "height": 736,
+          "top": 56,
+          "right": 578,
+          "bottom": 792,
+          "left": 148
+        },
+        "composer": {
+          "x": 149,
+          "y": 733.5,
+          "width": 428,
+          "height": 57.5,
+          "top": 733.5,
+          "right": 577,
+          "bottom": 791,
+          "left": 149
+        },
+        "visibleCards": [
+          "示例景点一",
+          "示例景点二",
+          "模拟餐厅（受控回归）",
+          "示例休闲点"
+        ],
+        "loadedImages": 5,
+        "fullyVisibleThumbnails": 4
+      },
+      "selected": {
+        "width": 1280,
+        "height": 800,
+        "overflow": 0,
+        "theme": "dark",
+        "firstCard": {
+          "x": 294,
+          "y": 265.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 265.4375,
+          "right": 359.015625,
+          "bottom": 283.3125,
+          "left": 294
+        },
+        "scroller": {
+          "x": 149,
+          "y": 197,
+          "width": 428,
+          "height": 536.5,
+          "top": 197,
+          "right": 577,
+          "bottom": 733.5,
+          "left": 149
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 129,
+          "y": 57,
+          "width": 1150,
+          "height": 742,
+          "top": 57,
+          "right": 1279,
+          "bottom": 799,
+          "left": 129
+        },
+        "canvasFilter": "none",
+        "details": {
+          "x": 944,
+          "y": 136,
+          "width": 312,
+          "height": 478.375,
+          "top": 136,
+          "right": 1256,
+          "bottom": 614.375,
+          "left": 944
+        },
+        "detailsVisible": true,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": true,
+            "rect": {
+              "x": 717,
+              "y": 392,
+              "width": 36,
+              "height": 36,
+              "top": 392,
+              "right": 753,
+              "bottom": 428,
+              "left": 717
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 740,
+              "y": 365,
+              "width": 36,
+              "height": 36,
+              "top": 365,
+              "right": 776,
+              "bottom": 401,
+              "left": 740
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 904,
+              "y": 176,
+              "width": 36,
+              "height": 36,
+              "top": 176,
+              "right": 940,
+              "bottom": 212,
+              "left": 904
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(234, 162, 91)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 810,
+              "y": 230,
+              "width": 36,
+              "height": 36,
+              "top": 230,
+              "right": 846,
+              "bottom": 266,
+              "left": 810
+            },
+            "unobscured": true,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(98, 182, 168)"
+          }
+        ],
+        "toolButtons": [
+          "放大地图",
+          "缩小地图",
+          "查看当日全部地点"
+        ]
+      }
+    },
+    {
+      "mode": {
+        "width": 390,
+        "height": 844,
+        "theme": "light"
+      },
+      "initial": {
+        "width": 390,
+        "height": 844,
+        "overflow": 0,
+        "theme": "light",
+        "firstCard": {
+          "x": 158,
+          "y": 342.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 342.4375,
+          "right": 223.015625,
+          "bottom": 360.3125,
+          "left": 158
+        },
+        "scroller": {
+          "x": 17,
+          "y": 274,
+          "width": 356,
+          "height": 473.75,
+          "top": 274,
+          "right": 373,
+          "bottom": 747.75,
+          "left": 17
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "canvasFilter": "none",
+        "details": null,
+        "detailsVisible": false,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(217, 138, 50)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(28, 125, 107)"
+          }
+        ],
+        "toolButtons": []
+      },
+      "metrics": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "panel": {
+          "x": 16,
+          "y": 133,
+          "width": 358,
+          "height": 711.75,
+          "top": 133,
+          "right": 374,
+          "bottom": 844.75,
+          "left": 16
+        },
+        "composer": {
+          "x": 17,
+          "y": 730.25,
+          "width": 356,
+          "height": 57.5,
+          "top": 730.25,
+          "right": 373,
+          "bottom": 787.75,
+          "left": 17
+        },
+        "visibleCards": [
+          "示例景点一",
+          "示例景点二",
+          "模拟餐厅（受控回归）",
+          "示例休闲点"
+        ],
+        "loadedImages": 5,
+        "fullyVisibleThumbnails": 4
+      },
+      "selected": {
+        "width": 390,
+        "height": 844,
+        "overflow": 0,
+        "theme": "light",
+        "firstCard": {
+          "x": 158,
+          "y": 342.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 342.4375,
+          "right": 223.015625,
+          "bottom": 360.3125,
+          "left": 158
+        },
+        "scroller": {
+          "x": 17,
+          "y": 274,
+          "width": 356,
+          "height": 473.75,
+          "top": 274,
+          "right": 373,
+          "bottom": 747.75,
+          "left": 17
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "canvasFilter": "none",
+        "details": {
+          "x": 0,
+          "y": 281.609375,
+          "width": 390,
+          "height": 506.390625,
+          "top": 281.609375,
+          "right": 390,
+          "bottom": 788,
+          "left": 0
+        },
+        "detailsVisible": true,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": true,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(37, 99, 235)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(217, 138, 50)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(255, 255, 255)",
+            "background": "rgb(28, 125, 107)"
+          }
+        ],
+        "toolButtons": []
+      }
+    },
+    {
+      "mode": {
+        "width": 390,
+        "height": 844,
+        "theme": "dark"
+      },
+      "initial": {
+        "width": 390,
+        "height": 844,
+        "overflow": 0,
+        "theme": "dark",
+        "firstCard": {
+          "x": 158,
+          "y": 342.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 342.4375,
+          "right": 223.015625,
+          "bottom": 360.3125,
+          "left": 158
+        },
+        "scroller": {
+          "x": 17,
+          "y": 274,
+          "width": 356,
+          "height": 473.75,
+          "top": 274,
+          "right": 373,
+          "bottom": 747.75,
+          "left": 17
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "canvasFilter": "none",
+        "details": null,
+        "detailsVisible": false,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(234, 162, 91)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(98, 182, 168)"
+          }
+        ],
+        "toolButtons": []
+      },
+      "metrics": {
+        "rail": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "panel": {
+          "x": 16,
+          "y": 133,
+          "width": 358,
+          "height": 711.75,
+          "top": 133,
+          "right": 374,
+          "bottom": 844.75,
+          "left": 16
+        },
+        "composer": {
+          "x": 17,
+          "y": 730.25,
+          "width": 356,
+          "height": 57.5,
+          "top": 730.25,
+          "right": 373,
+          "bottom": 787.75,
+          "left": 17
+        },
+        "visibleCards": [
+          "示例景点一",
+          "示例景点二",
+          "模拟餐厅（受控回归）",
+          "示例休闲点"
+        ],
+        "loadedImages": 5,
+        "fullyVisibleThumbnails": 4
+      },
+      "selected": {
+        "width": 390,
+        "height": 844,
+        "overflow": 0,
+        "theme": "dark",
+        "firstCard": {
+          "x": 158,
+          "y": 342.4375,
+          "width": 65.015625,
+          "height": 17.875,
+          "top": 342.4375,
+          "right": 223.015625,
+          "bottom": 360.3125,
+          "left": 158
+        },
+        "scroller": {
+          "x": 17,
+          "y": 274,
+          "width": 356,
+          "height": 473.75,
+          "top": 274,
+          "right": 373,
+          "bottom": 747.75,
+          "left": 17
+        },
+        "panelRadius": "16px",
+        "canvas": {
+          "x": 0,
+          "y": 0,
+          "width": 0,
+          "height": 0,
+          "top": 0,
+          "right": 0,
+          "bottom": 0,
+          "left": 0
+        },
+        "canvasFilter": "none",
+        "details": {
+          "x": 0,
+          "y": 281.609375,
+          "width": 390,
+          "height": 506.390625,
+          "top": 281.609375,
+          "right": 390,
+          "bottom": 788,
+          "left": 0
+        },
+        "detailsVisible": true,
+        "markers": [
+          {
+            "label": "1. 示例景点一",
+            "selected": true,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "2. 示例景点二",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(122, 167, 255)"
+          },
+          {
+            "label": "3. 模拟餐厅（受控回归）",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(234, 162, 91)"
+          },
+          {
+            "label": "4. 示例休闲点",
+            "selected": false,
+            "rect": {
+              "x": 0,
+              "y": 0,
+              "width": 0,
+              "height": 0,
+              "top": 0,
+              "right": 0,
+              "bottom": 0,
+              "left": 0
+            },
+            "unobscured": false,
+            "color": "rgb(11, 17, 32)",
+            "background": "rgb(98, 182, 168)"
+          }
+        ],
+        "toolButtons": []
+      }
+    }
+  ],
+  "checks": [
+    {
+      "label": "1536-566-light 参考照片已载入",
+      "passed": true,
+      "details": 5
+    },
+    {
+      "label": "1536-566-light 无横向溢出",
+      "passed": true,
+      "details": 0
+    },
+    {
+      "label": "1536-566-light AI区紧凑",
+      "passed": true,
+      "details": 57.5
+    },
+    {
+      "label": "1536-566-light 侧栏与参考比例",
+      "passed": true,
+      "details": {
+        "rail": 128,
+        "panel": 430
+      }
+    },
+    {
+      "label": "light 短视口首屏显示4个地点",
+      "passed": true,
+      "details": [
+        "示例景点一",
+        "示例景点二",
+        "模拟餐厅（受控回归）",
+        "示例休闲点"
+      ]
+    },
+    {
+      "label": "light 短视口4张缩略图完整可见",
+      "passed": true,
+      "details": 4
+    },
+    {
+      "label": "1536-566-light 紧凑详情显示",
+      "passed": true,
+      "details": {
+        "x": 1200,
+        "y": 136,
+        "width": 312,
+        "height": 406,
+        "top": 136,
+        "right": 1512,
+        "bottom": 542,
+        "left": 1200
+      }
+    },
+    {
+      "label": "1536-566-light 搜索跨日选择真实已存活动",
+      "passed": true
+    },
+    {
+      "label": "1536-566-light 搜索不触发规划写入",
+      "passed": true
+    },
+    {
+      "label": "1536-566-dark 参考照片已载入",
+      "passed": true,
+      "details": 5
+    },
+    {
+      "label": "1536-566-dark 无横向溢出",
+      "passed": true,
+      "details": 0
+    },
+    {
+      "label": "1536-566-dark AI区紧凑",
+      "passed": true,
+      "details": 57.5
+    },
+    {
+      "label": "1536-566-dark 侧栏与参考比例",
+      "passed": true,
+      "details": {
+        "rail": 128,
+        "panel": 430
+      }
+    },
+    {
+      "label": "dark 短视口首屏显示4个地点",
+      "passed": true,
+      "details": [
+        "示例景点一",
+        "示例景点二",
+        "模拟餐厅（受控回归）",
+        "示例休闲点"
+      ]
+    },
+    {
+      "label": "dark 短视口4张缩略图完整可见",
+      "passed": true,
+      "details": 4
+    },
+    {
+      "label": "1536-566-dark 紧凑详情显示",
+      "passed": true,
+      "details": {
+        "x": 1200,
+        "y": 136,
+        "width": 312,
+        "height": 406,
+        "top": 136,
+        "right": 1512,
+        "bottom": 542,
+        "left": 1200
+      }
+    },
+    {
+      "label": "1536-566-dark 搜索跨日选择真实已存活动",
+      "passed": true
+    },
+    {
+      "label": "1536-566-dark 搜索不触发规划写入",
+      "passed": true
+    },
+    {
+      "label": "1536-900-light 参考照片已载入",
+      "passed": true,
+      "details": 5
+    },
+    {
+      "label": "1536-900-light 无横向溢出",
+      "passed": true,
+      "details": 0
+    },
+    {
+      "label": "1536-900-light AI区紧凑",
+      "passed": true,
+      "details": 57.5
+    },
+    {
+      "label": "1536-900-light 侧栏与参考比例",
+      "passed": true,
+      "details": {
+        "rail": 128,
+        "panel": 430
+      }
+    },
+    {
+      "label": "1536-900-light 紧凑详情显示",
+      "passed": true,
+      "details": {
+        "x": 1200,
+        "y": 136,
+        "width": 312,
+        "height": 478.375,
+        "top": 136,
+        "right": 1512,
+        "bottom": 614.375,
+        "left": 1200
+      }
+    },
+    {
+      "label": "1536-900-light 搜索跨日选择真实已存活动",
+      "passed": true
+    },
+    {
+      "label": "1536-900-light 搜索不触发规划写入",
+      "passed": true
+    },
+    {
+      "label": "1536-900-dark 参考照片已载入",
+      "passed": true,
+      "details": 5
+    },
+    {
+      "label": "1536-900-dark 无横向溢出",
+      "passed": true,
+      "details": 0
+    },
+    {
+      "label": "1536-900-dark AI区紧凑",
+      "passed": true,
+      "details": 57.5
+    },
+    {
+      "label": "1536-900-dark 侧栏与参考比例",
+      "passed": true,
+      "details": {
+        "rail": 128,
+        "panel": 430
+      }
+    },
+    {
+      "label": "1536-900-dark 紧凑详情显示",
+      "passed": true,
+      "details": {
+        "x": 1200,
+        "y": 136,
+        "width": 312,
+        "height": 478.375,
+        "top": 136,
+        "right": 1512,
+        "bottom": 614.375,
+        "left": 1200
+      }
+    },
+    {
+      "label": "1536-900-dark 搜索跨日选择真实已存活动",
+      "passed": true
+    },
+    {
+      "label": "1536-900-dark 搜索不触发规划写入",
+      "passed": true
+    },
+    {
+      "label": "1280-800-light 参考照片已载入",
+      "passed": true,
+      "details": 5
+    },
+    {
+      "label": "1280-800-light 无横向溢出",
+      "passed": true,
+      "details": 0
+    },
+    {
+      "label": "1280-800-light AI区紧凑",
+      "passed": true,
+      "details": 57.5
+    },
+    {
+      "label": "1280-800-light 侧栏与参考比例",
+      "passed": true,
+      "details": {
+        "rail": 128,
+        "panel": 430
+      }
+    },
+    {
+      "label": "1280-800-light 紧凑详情显示",
+      "passed": true,
+      "details": {
+        "x": 944,
+        "y": 136,
+        "width": 312,
+        "height": 478.375,
+        "top": 136,
+        "right": 1256,
+        "bottom": 614.375,
+        "left": 944
+      }
+    },
+    {
+      "label": "1280-800-light 搜索跨日选择真实已存活动",
+      "passed": true
+    },
+    {
+      "label": "1280-800-light 搜索不触发规划写入",
+      "passed": true
+    },
+    {
+      "label": "1280-800-dark 参考照片已载入",
+      "passed": true,
+      "details": 5
+    },
+    {
+      "label": "1280-800-dark 无横向溢出",
+      "passed": true,
+      "details": 0
+    },
+    {
+      "label": "1280-800-dark AI区紧凑",
+      "passed": true,
+      "details": 57.5
+    },
+    {
+      "label": "1280-800-dark 侧栏与参考比例",
+      "passed": true,
+      "details": {
+        "rail": 128,
+        "panel": 430
+      }
+    },
+    {
+      "label": "1280-800-dark 紧凑详情显示",
+      "passed": true,
+      "details": {
+        "x": 944,
+        "y": 136,
+        "width": 312,
+        "height": 478.375,
+        "top": 136,
+        "right": 1256,
+        "bottom": 614.375,
+        "left": 944
+      }
+    },
+    {
+      "label": "1280-800-dark 搜索跨日选择真实已存活动",
+      "passed": true
+    },
+    {
+      "label": "1280-800-dark 搜索不触发规划写入",
+      "passed": true
+    },
+    {
+      "label": "390-844-light 参考照片已载入",
+      "passed": true,
+      "details": 5
+    },
+    {
+      "label": "390-844-light 无横向溢出",
+      "passed": true,
+      "details": 0
+    },
+    {
+      "label": "390-844-light AI区紧凑",
+      "passed": true,
+      "details": 57.5
+    },
+    {
+      "label": "390-844-light 紧凑详情显示",
+      "passed": true,
+      "details": {
+        "x": 0,
+        "y": 281.609375,
+        "width": 390,
+        "height": 506.390625,
+        "top": 281.609375,
+        "right": 390,
+        "bottom": 788,
+        "left": 0
+      }
+    },
+    {
+      "label": "390-844-dark 参考照片已载入",
+      "passed": true,
+      "details": 5
+    },
+    {
+      "label": "390-844-dark 无横向溢出",
+      "passed": true,
+      "details": 0
+    },
+    {
+      "label": "390-844-dark AI区紧凑",
+      "passed": true,
+      "details": 57.5
+    },
+    {
+      "label": "390-844-dark 紧凑详情显示",
+      "passed": true,
+      "details": {
+        "x": 0,
+        "y": 281.609375,
+        "width": 390,
+        "height": 506.390625,
+        "top": 281.609375,
+        "right": 390,
+        "bottom": 788,
+        "left": 0
+      }
+    },
+    {
+      "label": "参考布局场景无未捕获异常",
+      "passed": true,
+      "details": []
+    }
+  ],
+  "errors": [],
+  "files": [
+    "mock-photos-1536-566-light-initial.png",
+    "mock-photos-1536-566-light-detail.png",
+    "mock-search-1536-566-light.png",
+    "mock-photos-1536-566-dark-initial.png",
+    "mock-photos-1536-566-dark-detail.png",
+    "mock-search-1536-566-dark.png",
+    "mock-photos-1536-900-light-initial.png",
+    "mock-photos-1536-900-light-detail.png",
+    "mock-search-1536-900-light.png",
+    "mock-photos-1536-900-dark-initial.png",
+    "mock-photos-1536-900-dark-detail.png",
+    "mock-search-1536-900-dark.png",
+    "mock-photos-1280-800-light-initial.png",
+    "mock-photos-1280-800-light-detail.png",
+    "mock-search-1280-800-light.png",
+    "mock-photos-1280-800-dark-initial.png",
+    "mock-photos-1280-800-dark-detail.png",
+    "mock-search-1280-800-dark.png",
+    "mock-photos-390-844-light-initial.png",
+    "mock-photos-390-844-light-detail.png",
+    "mock-photos-390-844-dark-initial.png",
+    "mock-photos-390-844-dark-detail.png"
+  ]
+}

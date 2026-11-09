@@ -1,0 +1,101 @@
+{
+  "method": "WCAG relative luminance of actual numbered marker CSS colors; transit activities render as routes, not numbered markers; excludes image backgrounds and full-page certification",
+  "markers": [
+    {
+      "theme": "light",
+      "kind": "sightseeing",
+      "foreground": "#ffffff",
+      "background": "#2563eb",
+      "ratio": 5.17,
+      "passes_normal_text": true
+    },
+    {
+      "theme": "light",
+      "kind": "meal",
+      "foreground": "#0b1120",
+      "background": "#18b6a4",
+      "ratio": 7.41,
+      "passes_normal_text": true
+    },
+    {
+      "theme": "light",
+      "kind": "rest",
+      "foreground": "#000000",
+      "background": "#8b5cf6",
+      "ratio": 4.96,
+      "passes_normal_text": true
+    },
+    {
+      "theme": "light",
+      "kind": "shopping",
+      "foreground": "#0b1120",
+      "background": "#f59e0b",
+      "ratio": 8.77,
+      "passes_normal_text": true
+    },
+    {
+      "theme": "light",
+      "kind": "entertainment",
+      "foreground": "#0b1120",
+      "background": "#ec4899",
+      "ratio": 5.34,
+      "passes_normal_text": true
+    },
+    {
+      "theme": "light",
+      "kind": "lodging",
+      "foreground": "#ffffff",
+      "background": "#64748b",
+      "ratio": 4.76,
+      "passes_normal_text": true
+    },
+    {
+      "theme": "dark",
+      "kind": "sightseeing",
+      "foreground": "#0b1120",
+      "background": "#7aa7ff",
+      "ratio": 7.89,
+      "passes_normal_text": true
+    },
+    {
+      "theme": "dark",
+      "kind": "meal",
+      "foreground": "#0b1120",
+      "background": "#42d9c3",
+      "ratio": 10.71,
+      "passes_normal_text": true
+    },
+    {
+      "theme": "dark",
+      "kind": "rest",
+      "foreground": "#0b1120",
+      "background": "#a78bfa",
+      "ratio": 6.92,
+      "passes_normal_text": true
+    },
+    {
+      "theme": "dark",
+      "kind": "shopping",
+      "foreground": "#0b1120",
+      "background": "#fbbf24",
+      "ratio": 11.28,
+      "passes_normal_text": true
+    },
+    {
+      "theme": "dark",
+      "kind": "entertainment",
+      "foreground": "#0b1120",
+      "background": "#f472b6",
+      "ratio": 7.11,
+      "passes_normal_text": true
+    },
+    {
+      "theme": "dark",
+      "kind": "lodging",
+      "foreground": "#0b1120",
+      "background": "#94a3b8",
+      "ratio": 7.34,
+      "passes_normal_text": true
+    }
+  ]
+}

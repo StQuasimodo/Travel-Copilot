@@ -1,0 +1,62 @@
+[
+  {
+    "key": "cover",
+    "filename": "cover-reference.jpg",
+    "title": "File:West Lake Panorama at Dusk.jpg",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/61/West_Lake_Panorama_at_Dusk.jpg/960px-West_Lake_Panorama_at_Dusk.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "mime": "image/jpeg",
+    "bytes": 52353,
+    "width": 800,
+    "height": 254,
+    "source_page_url": "https://commons.wikimedia.org/wiki/File:West_Lake_Panorama_at_Dusk.jpg",
+    "author": "Yinweichen",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "notice": "仅作受控UI参考图，不保证是示例活动的实拍；图片字节未经修改，展示时裁切。"
+  },
+  {
+    "key": "meal",
+    "filename": "meal-reference.jpg",
+    "title": "File:Noodle soups in Asia Bowl 2025-07-26.jpg",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/02/Noodle_soups_in_Asia_Bowl_2025-07-26.jpg/960px-Noodle_soups_in_Asia_Bowl_2025-07-26.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "mime": "image/jpeg",
+    "bytes": 320266,
+    "width": 800,
+    "height": 1063,
+    "source_page_url": "https://commons.wikimedia.org/wiki/File:Noodle_soups_in_Asia_Bowl_2025-07-26.jpg",
+    "author": "Andy Li",
+    "license": "CC0",
+    "license_url": "http://creativecommons.org/publicdomain/zero/1.0/deed.en",
+    "notice": "仅作受控UI参考图，不保证是示例活动的实拍；图片字节未经修改，展示时裁切。"
+  },
+  {
+    "key": "tea",
+    "filename": "tea-reference.jpg",
+    "title": "File:Longjing Tea field, Dragon Well area, Meijiawu China.jpg",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/6/6f/Longjing_Tea_field%2C_Dragon_Well_area%2C_Meijiawu_China.jpg/960px-Longjing_Tea_field%2C_Dragon_Well_area%2C_Meijiawu_China.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "mime": "image/jpeg",
+    "bytes": 304303,
+    "width": 800,
+    "height": 533,
+    "source_page_url": "https://commons.wikimedia.org/wiki/File:Longjing_Tea_field,_Dragon_Well_area,_Meijiawu_China.jpg",
+    "author": "Peter K Burian",
+    "license": "CC BY-SA 4.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/4.0",
+    "notice": "仅作受控UI参考图，不保证是示例活动的实拍；图片字节未经修改，展示时裁切。"
+  },
+  {
+    "key": "city",
+    "filename": "city-reference.jpg",
+    "title": "File:Urban Landscape of Hangzhou from Pinghu Qiuyue.jpg",
+    "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/Urban_Landscape_of_Hangzhou_from_Pinghu_Qiuyue.jpg/960px-Urban_Landscape_of_Hangzhou_from_Pinghu_Qiuyue.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+    "mime": "image/jpeg",
+    "bytes": 80166,
+    "width": 800,
+    "height": 509,
+    "source_page_url": "https://commons.wikimedia.org/wiki/File:Urban_Landscape_of_Hangzhou_from_Pinghu_Qiuyue.jpg",
+    "author": "Vaykaaris",
+    "license": "CC BY-SA 3.0",
+    "license_url": "https://creativecommons.org/licenses/by-sa/3.0",
+    "notice": "仅作受控UI参考图，不保证是示例活动的实拍；图片字节未经修改，展示时裁切。"
+  }
+]

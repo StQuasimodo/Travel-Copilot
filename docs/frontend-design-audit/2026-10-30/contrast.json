@@ -1,0 +1,50 @@
+[
+  {
+    "theme": "light",
+    "label": "1. 示例景点一",
+    "background": "rgb(37, 99, 235)",
+    "foreground": "rgb(255, 255, 255)",
+    "ratio": 5.17,
+    "normal_text_4_5": true
+  },
+  {
+    "theme": "light",
+    "label": "2. 示例景点二",
+    "background": "rgb(37, 99, 235)",
+    "foreground": "rgb(255, 255, 255)",
+    "ratio": 5.17,
+    "normal_text_4_5": true
+  },
+  {
+    "theme": "light",
+    "label": "3. 示例餐厅（审查模拟）",
+    "background": "rgb(24, 182, 164)",
+    "foreground": "rgb(255, 255, 255)",
+    "ratio": 2.54,
+    "normal_text_4_5": false
+  },
+  {
+    "theme": "dark",
+    "label": "1. 示例景点一",
+    "background": "rgb(122, 167, 255)",
+    "foreground": "rgb(11, 17, 32)",
+    "ratio": 7.89,
+    "normal_text_4_5": true
+  },
+  {
+    "theme": "dark",
+    "label": "2. 示例景点二",
+    "background": "rgb(122, 167, 255)",
+    "foreground": "rgb(11, 17, 32)",
+    "ratio": 7.89,
+    "normal_text_4_5": true
+  },
+  {
+    "theme": "dark",
+    "label": "3. 示例餐厅（审查模拟）",
+    "background": "rgb(66, 217, 195)",
+    "foreground": "rgb(11, 17, 32)",
+    "ratio": 10.71,
+    "normal_text_4_5": true
+  }
+]

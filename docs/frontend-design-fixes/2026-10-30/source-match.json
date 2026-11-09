@@ -1,0 +1,731 @@
+{
+  "stage": "/workspace/frontend-design-fixes-20261030/frontend-release",
+  "scope": "app/components/lib; excludes env, build caches and dev-only scripts",
+  "files": [
+    {
+      "path": "app/account/page.tsx",
+      "sha256": "e47d5d2df2314dc991a91f7cc7108f836815d1c02f66e4f436f7034f09f63007",
+      "matches": true
+    },
+    {
+      "path": "app/experiences/experience-workspace.tsx",
+      "sha256": "58c2846488672d36934c61e2c6e5e410312631698ef6d833dc851b34eee261e3",
+      "matches": true
+    },
+    {
+      "path": "app/experiences/import/page.tsx",
+      "sha256": "0e31851c58d56cc0b1d0149ebdabb464d28b071fe3494d25d3ec893307763189",
+      "matches": true
+    },
+    {
+      "path": "app/experiences/page.tsx",
+      "sha256": "f6683db615f5322ed701d37c5c011df15e8dbd67ee208f2fa9718df317c8280e",
+      "matches": true
+    },
+    {
+      "path": "app/globals.css",
+      "sha256": "5f985bfcb07f9c82bd7856ad244d351aa72e4d03d19d190ca9edf875aa45df99",
+      "matches": true
+    },
+    {
+      "path": "app/journeys/page.tsx",
+      "sha256": "a241959ecba2538d7f56183ccfd594c5eb4e18f219f017ff8f122d2a2f0e2737",
+      "matches": true
+    },
+    {
+      "path": "app/layout.tsx",
+      "sha256": "87c8bdaa92f9ad9814d8e7bc9bb39f45a554fd2a97676de19ac25b959ed2dcce",
+      "matches": true
+    },
+    {
+      "path": "app/page.tsx",
+      "sha256": "1acf26abf1d227bbbaeb8973d8981f26d1cc062f7557daffe06d076611a5337d",
+      "matches": true
+    },
+    {
+      "path": "app/s/[token]/page.tsx",
+      "sha256": "6220a3eafaba27c3f706b39fdaa24a8f76b560d2cc1d3d04681da39180d24ce4",
+      "matches": true
+    },
+    {
+      "path": "app/s/layout.tsx",
+      "sha256": "0d0bb7f8eed3cec724f421184d037e5f9d18e55f12191ab4fa9dff60c3aa2446",
+      "matches": true
+    },
+    {
+      "path": "app/trips/[id]/backup/page.tsx",
+      "sha256": "71c37c8c014df82212e1934b696496a5a93b1d5e81d45b2b30aa4d181ac09b3f",
+      "matches": true
+    },
+    {
+      "path": "app/trips/[id]/go/page.tsx",
+      "sha256": "fbcf411a185b6284f79e979f17baf6bfaf05e69fee3077689cca2fe39222a5af",
+      "matches": true
+    },
+    {
+      "path": "app/trips/[id]/page.tsx",
+      "sha256": "e4373c6dd0830e9a5fb0293b18b1b45e2fb17803efdd5d7ab15e4167df5cb123",
+      "matches": true
+    },
+    {
+      "path": "app/trips/[id]/recap/page.tsx",
+      "sha256": "79fc6a4113f90d70177571bebc666ec9435a554b184c143e3b73d41cf6544ad4",
+      "matches": true
+    },
+    {
+      "path": "app/trips/[id]/reservations/page.tsx",
+      "sha256": "fee331b19ce2f5ee1ab44ca7b9f575f4b119f759e4157689c08fefd9437c5269",
+      "matches": true
+    },
+    {
+      "path": "app/trips/[id]/workspace/page.tsx",
+      "sha256": "a4371d4866af971733d713d065de8d4710fbfccb5233c6dd6eb1dcc7f9a42f2b",
+      "matches": true
+    },
+    {
+      "path": "app/trips/backup/page.tsx",
+      "sha256": "87b076ca8047b6a61bd7bcd1b96bc8d4cd058057bdf93b90552fdfe79158489f",
+      "matches": true
+    },
+    {
+      "path": "app/trips/backup-workspace.tsx",
+      "sha256": "17b6db4a1e4d17c121a3e2a204b6f7bb36b80b7b3e425beace7c18c04231dc94",
+      "matches": true
+    },
+    {
+      "path": "app/trips/new/page.tsx",
+      "sha256": "7174a7caf67773abcc5a31c5e51f57c8fe057dab853aae85e4afdf83d2426217",
+      "matches": true
+    },
+    {
+      "path": "app/trips/page.tsx",
+      "sha256": "6bbde08be6c7e3523289dd72d0d0ddd3b71643ad4627615df3a2286623df968d",
+      "matches": true
+    },
+    {
+      "path": "app/workspace-backup/page.tsx",
+      "sha256": "703267dde3cc149a27d872f1ddfb2844030143a00e727dbe96a663ec5799ad4c",
+      "matches": true
+    },
+    {
+      "path": "components/app-header.tsx",
+      "sha256": "8619802955fbf8a5d09801c1b226a80d54e0ee5a426b0212b06b3905899059a8",
+      "matches": true
+    },
+    {
+      "path": "components/backend-status.tsx",
+      "sha256": "668563dc1d41c577a114a48b5d0d67a3520a999930d77116a47fc2a0d7a1795e",
+      "matches": true
+    },
+    {
+      "path": "components/experience/experience-card.tsx",
+      "sha256": "fcccf62c2ffee63797d2d0d1a0b8b7fc7d20e8e102722ab75357e6648954a467",
+      "matches": true
+    },
+    {
+      "path": "components/experience/experience-empty-state.tsx",
+      "sha256": "6b89af2c8651fcddb489b58c7b0e61abc3ab653a01b471caa5e5d912fa004b18",
+      "matches": true
+    },
+    {
+      "path": "components/experience/experience-library-status.tsx",
+      "sha256": "566e5fafa7861ea0960574e2710115e43a6e6d17f3405e552be959cf426eba2d",
+      "matches": true
+    },
+    {
+      "path": "components/experience/experience-source-status.tsx",
+      "sha256": "b3c8b97752a3c928ccfc6184c1eaf0094a2a4f5affe1b39742c439736ebcbc71",
+      "matches": true
+    },
+    {
+      "path": "components/experience/import-contract.ts",
+      "sha256": "51f391d70e86289e12e2be7fb08c4ab0e2bd8410e593818dd981d09f9cd758fe",
+      "matches": true
+    },
+    {
+      "path": "components/experience/import-panel.tsx",
+      "sha256": "df159b0dc88b6d8a4caf8ee682086d289555ec050f7567b6ea80659856744a02",
+      "matches": true
+    },
+    {
+      "path": "components/experience/index.ts",
+      "sha256": "1db5c2bd804922d38615fff1b68872cb888ab649ddc6295c037069175e3917d4",
+      "matches": true
+    },
+    {
+      "path": "components/experience/sample-card-preview.tsx",
+      "sha256": "e077517cc27f502fd3e00a9a9669544fd79d8768cbd63f3ac8ace1bd3886f86f",
+      "matches": true
+    },
+    {
+      "path": "components/experience/sample-state-gallery.tsx",
+      "sha256": "d92366ec0654dc3d558f67803e29101ed3d5736489b8fe613aa190d809fdc93a",
+      "matches": true
+    },
+    {
+      "path": "components/experience/status-types.ts",
+      "sha256": "26e9b3be1ae9e5cefe36e8ee091afb81375e332a7a06c0cc93d84c8340037296",
+      "matches": true
+    },
+    {
+      "path": "components/experience/xiaohongshu-connection.tsx",
+      "sha256": "9fd38a5a548cbf024ae616fc3957bc7f4ad4c40a54298e5ea960339a914c18ab",
+      "matches": true
+    },
+    {
+      "path": "components/library/library-toolbar.tsx",
+      "sha256": "40af738765542a06c9b3a9db48bd4e6bedecc9931287e860313123b16caea5e7",
+      "matches": true
+    },
+    {
+      "path": "components/library/trip-card.tsx",
+      "sha256": "9743df70d406bf1c8bc2c6bd523b33dfb728c0d3a9f6044e09b4d6c4fb27f7f1",
+      "matches": true
+    },
+    {
+      "path": "components/map/amap-view.tsx",
+      "sha256": "fd6dc79dee71937bd7b5240ec888b9b2f55d360a76861886c5655d3a3fd9d648",
+      "matches": true
+    },
+    {
+      "path": "components/map/index.tsx",
+      "sha256": "3211467a256306edf3c255797a26c4bc634e228b78603f88037e5b7752c3a9b3",
+      "matches": true
+    },
+    {
+      "path": "components/map/map-legend.tsx",
+      "sha256": "689ed4f6d3c9383262e7c4ccc75328e93442c1d8d7988b7d729e30fd04527f28",
+      "matches": true
+    },
+    {
+      "path": "components/map/map-tools.tsx",
+      "sha256": "1afe4780ae6caa766879ed09bff732bb31036ea8a3a005c18c75388af8470ba8",
+      "matches": true
+    },
+    {
+      "path": "components/map/maplibre-view.tsx",
+      "sha256": "b58fcf4d357bb57948e4f255c18e1af2353553de5673916d7dd41a82c5e7413c",
+      "matches": true
+    },
+    {
+      "path": "components/map/place-detail-card.tsx",
+      "sha256": "ab054a587eca4b81922872ebe2a90b93db7fdb6a45e90b9c76370860081c6ce6",
+      "matches": true
+    },
+    {
+      "path": "components/mobile-tab-bar.tsx",
+      "sha256": "1d2a94807b99ccb717fafc3cd8758170fd63f30b15fe855257ed1cc68c5caac4",
+      "matches": true
+    },
+    {
+      "path": "components/nav-rail.tsx",
+      "sha256": "14fd32e9c7a76d640199b5962c6c386972d027bb731fcb767a704aa08375b55b",
+      "matches": true
+    },
+    {
+      "path": "components/theme-toggle.tsx",
+      "sha256": "33f388808aa0087b285e4b81db372e8d84b34491eb2ffbd7b07be5e2e4d9c2ad",
+      "matches": true
+    },
+    {
+      "path": "components/timeline/activity-card.tsx",
+      "sha256": "735dadb5e5ae74a4c7bc12dda366a26271698b6691b980014f61da930400ab85",
+      "matches": true
+    },
+    {
+      "path": "components/timeline/day-timeline.tsx",
+      "sha256": "e73bb3efb0269405d35165c049decbfe8224f1e524e6d69c8ac12b4b919ea6ee",
+      "matches": true
+    },
+    {
+      "path": "components/trip/backup-panel.tsx",
+      "sha256": "7c4e6f291bc32c2b2b4de85d1756416f1a3f127b22fb5f28762b9bee4fe47070",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-citation-fields.tsx",
+      "sha256": "66e58e1986d58c8109d8f7011ec8531f19e365f819357841181b1a34baee9692",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-editor.tsx",
+      "sha256": "40d3010b0c1cbcbecf3f378e948aa5bbe64853839e9adc0414a1c89506042af4",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-evidence-fields.tsx",
+      "sha256": "7dbcee49aeea5245c8c7c3d237fda471ef1f581e95b1b41cd28e46a024dd81df",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-evidence-summary.tsx",
+      "sha256": "ea02b530078bca7e21cf74d54eda574b594a9e303996a6a173c34869b3247c2d",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-line-item-fields.tsx",
+      "sha256": "e87063726e6a3c178e5f804094d9a0c204c3971088b4e1c9548f8f2555f7b66d",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-line-items-fields.tsx",
+      "sha256": "22fb6661d428aa1d64ee227f916ada90d982ac6e413f903aac8b53fa2fec6a3b",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-line-items-summary.tsx",
+      "sha256": "3320504add95e7a6c2e62818229714864b34be28e4ccc99465a94508132a62e4",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-pricing-fields.tsx",
+      "sha256": "cbd66f7cdd692a18fb1df6906fd9805e34758e1efb026f83939c5ee5327f61b6",
+      "matches": true
+    },
+    {
+      "path": "components/trip/date-editor.tsx",
+      "sha256": "614113f52d5228f9f5bb6e17ae3330522fdab1f17fbb5c1692f87ac3c4ac12b9",
+      "matches": true
+    },
+    {
+      "path": "components/trip/day-experience-panel.tsx",
+      "sha256": "c2c174a07d4a09f83834a0214b04dcac9108ae5dd28384a9a5307fa1378f3e69",
+      "matches": true
+    },
+    {
+      "path": "components/trip/edit-toolbar.tsx",
+      "sha256": "74d7daba7aefdaafe34f185053e76b7c1a13a87269ad6fcb7f88a3b566f7a853",
+      "matches": true
+    },
+    {
+      "path": "components/trip/execution-day.tsx",
+      "sha256": "30935880f5852ef9cef648ce4d764a08591322dfd55697c612f25f837a5d8c24",
+      "matches": true
+    },
+    {
+      "path": "components/trip/expense-form.tsx",
+      "sha256": "0479a55be812a9fbe5bf66aa0d477b7d308ea810f72e4df39e4c731d07a19318",
+      "matches": true
+    },
+    {
+      "path": "components/trip/expense-list.tsx",
+      "sha256": "1a1734edc46e6a1e00bdff627dbeda215411692bed6e2c8cb80f3be56d9df121",
+      "matches": true
+    },
+    {
+      "path": "components/trip/issues-panel.tsx",
+      "sha256": "d29a831869fdc838d6ccde51b27de11365b9efb57e2fb11c670280e89a634aab",
+      "matches": true
+    },
+    {
+      "path": "components/trip/meal-plan-panel.tsx",
+      "sha256": "ab9c47e42571a964436bd47c5d2241c75733d3246a265cd5961bd7c209005271",
+      "matches": true
+    },
+    {
+      "path": "components/trip/mobile-trip-drawer.tsx",
+      "sha256": "bbe5fbfc24f7c5c690454d34eb4f50c6c61ac4fcd3fbd8d1c537a6c86ce00ca4",
+      "matches": true
+    },
+    {
+      "path": "components/trip/mobile-workspace-tabs.tsx",
+      "sha256": "f3afe5edbce337a23b686ef69cc881a622ffb318bb47670f3502ef6910026c57",
+      "matches": true
+    },
+    {
+      "path": "components/trip/navigation-links.tsx",
+      "sha256": "55f5ee86fcb9873297d2306dade1858e61a8549e8de54aed8cb2a41b29f14b5f",
+      "matches": true
+    },
+    {
+      "path": "components/trip/overview-panel.tsx",
+      "sha256": "f6546a6bec2ae113aa41a29d077075f0057e7ea55f6aa4442777ef54b2f66ed0",
+      "matches": true
+    },
+    {
+      "path": "components/trip/preflight-checklist.tsx",
+      "sha256": "9eb34b50a14fd94afe0c3e211b5a6dc1b7996da964cb0996ffb7ea7ae0dc1db0",
+      "matches": true
+    },
+    {
+      "path": "components/trip/recap-summary.tsx",
+      "sha256": "eac643eee2f287184676d203779d30caa4311042d7b64996cfa58658df57bcfd",
+      "matches": true
+    },
+    {
+      "path": "components/trip/requirement-clarification.tsx",
+      "sha256": "4e1a3a8e289149a722313539b3acfd2c7f23cb54b374ce8bf66c7dbf59d2ba3c",
+      "matches": true
+    },
+    {
+      "path": "components/trip/reservation-form.tsx",
+      "sha256": "1f31db7987150cc1835dab8aaa4596efc573ff6e4ac21b42e971faf8b8a71a6c",
+      "matches": true
+    },
+    {
+      "path": "components/trip/reservation-list.tsx",
+      "sha256": "9c7234c61dc84aa32a383440a5ad65824098519f77b7abb8a808b5e56087c9c6",
+      "matches": true
+    },
+    {
+      "path": "components/trip/schedule-editor.tsx",
+      "sha256": "9801255ff8a9916545f7403c6c58fc1d88e092f23acd5c006b1a62843600ab41",
+      "matches": true
+    },
+    {
+      "path": "components/trip/trip-ai-composer.tsx",
+      "sha256": "1ca1a8fe76a7aeac54c11f87ab07f3fe22b30cf5ddfca845218447539482aefc",
+      "matches": true
+    },
+    {
+      "path": "components/trip/trip-export-fields.tsx",
+      "sha256": "d12cc902e423f986a9274b07e93add1c4ded7da8d10eb77d94aa0f1ebf2a4f92",
+      "matches": true
+    },
+    {
+      "path": "components/trip/trip-export-range.tsx",
+      "sha256": "7aa23ec6c888aa4d828cfb00dcf22944ba064b8ea59fc98c179275654b88e3fa",
+      "matches": true
+    },
+    {
+      "path": "components/trip/trip-export.tsx",
+      "sha256": "4f77270e15978198432ef06fd0eff999e34d880a51c482dc02ce5c343ae15ad7",
+      "matches": true
+    },
+    {
+      "path": "components/trip/trip-panel-header.tsx",
+      "sha256": "373fea4aa309b9478626f2d8307010700ce322f888df6f4c3e76aba602d4ac95",
+      "matches": true
+    },
+    {
+      "path": "components/trip/version-history.tsx",
+      "sha256": "06b5b172715b71b5d59c58d98a66d7b2c0c68ef58bf1a2cfce42fef2f0a8acc6",
+      "matches": true
+    },
+    {
+      "path": "components/trip/workbench-sidebar.tsx",
+      "sha256": "97a3bde341eaa26763b9d7d4c0d7149088f8c3f19f19babea8e2ce5a86556304",
+      "matches": true
+    },
+    {
+      "path": "components/trip/workspace-status.tsx",
+      "sha256": "d484d8605ec8b3e686e0157b4699695cabbbcfda8a6fc371b368e4a48ca61b9c",
+      "matches": true
+    },
+    {
+      "path": "components/trip-form/step-extras.tsx",
+      "sha256": "fb851fbc6a32d1ea7bbecb78dbe486458a909ec193547e873bab4010ec677bd4",
+      "matches": true
+    },
+    {
+      "path": "components/trip-form/types.ts",
+      "sha256": "babe60e452bb122aef30e04789b2c03cfefa32f6031878e9dca99936303e0d0c",
+      "matches": true
+    },
+    {
+      "path": "components/ui/alert.tsx",
+      "sha256": "e74de67220c0e45923168fdc0c680b99f92f6976eeb21a2080727a30abf47ad6",
+      "matches": true
+    },
+    {
+      "path": "components/ui/badge.tsx",
+      "sha256": "e400f32e6085101906be41ba32ac4a38793705cb161eef7d52b65cce61e907ac",
+      "matches": true
+    },
+    {
+      "path": "components/ui/button.tsx",
+      "sha256": "6fb9d2ba12c4a7992ea02162a4e93062414b08bcb7239ff14942ccd1238a7e20",
+      "matches": true
+    },
+    {
+      "path": "components/ui/card.tsx",
+      "sha256": "f8e89b541d77d42ab1e76a0b9919c6a0cccf3f03d3ce64b517fd87a6e21f9cd1",
+      "matches": true
+    },
+    {
+      "path": "components/ui/feedback.tsx",
+      "sha256": "131006529496df76bdd444f987fb3b0290677f3fd289be9084a42a3f022ca48f",
+      "matches": true
+    },
+    {
+      "path": "components/ui/field.tsx",
+      "sha256": "050a7d629576478c92b999288d95380d2a639b38ccc82d6fd30376a81350ae1e",
+      "matches": true
+    },
+    {
+      "path": "components/ui/index.ts",
+      "sha256": "1e5b51da149fb0742bcae1e0406f57f440ec4ff9fb20d221179a8ecf7708f634",
+      "matches": true
+    },
+    {
+      "path": "components/ui/place-image.tsx",
+      "sha256": "a8498024a968baec47d4106529dcfc29b62891acd81994bac4851291794e7c80",
+      "matches": true
+    },
+    {
+      "path": "components/ui/stat.tsx",
+      "sha256": "4ff5e5f39bbb9d9f3134992f0043b1edab3fdccd625bb3910d14549af025d659",
+      "matches": true
+    },
+    {
+      "path": "components/workspace/data-views.tsx",
+      "sha256": "574858f46b17994a5320b91d1469b4614e868d27ae12c5b3fcec00fba5db3c34",
+      "matches": true
+    },
+    {
+      "path": "components/workspace/draft-view.tsx",
+      "sha256": "d58bed1cd7ae91938180777910e8aa6f558b86915282383f23547913e7d71d18",
+      "matches": true
+    },
+    {
+      "path": "components/workspace/record-form.tsx",
+      "sha256": "9302ed89e17623449beff12b9d539b751468823b965d9edc2c732c712b3b3513",
+      "matches": true
+    },
+    {
+      "path": "components/workspace/records.tsx",
+      "sha256": "77a61c1b18d265925be766fe4ccc18fcaa749c284cc6e96f2e4432a2d8c29d04",
+      "matches": true
+    },
+    {
+      "path": "lib/activity-kinds.ts",
+      "sha256": "63d69f22c7db6ece136786d69d3ffb581cb0b88bd943134322b06ca3053685e7",
+      "matches": true
+    },
+    {
+      "path": "lib/advanced-types.ts",
+      "sha256": "e83436c154558164b11b95ee8a60625e8d12f22738993c2419f51ccfb274a2cf",
+      "matches": true
+    },
+    {
+      "path": "lib/api.ts",
+      "sha256": "d79624409eb7af8933f2b39fc70aeaac09680075962cd40dcbe576c6a25fbe2b",
+      "matches": true
+    },
+    {
+      "path": "lib/backup-encryption.ts",
+      "sha256": "809334a7140510deff37af62a361e6c80547d18f826fd57efaaf165bf1c9b8b0",
+      "matches": true
+    },
+    {
+      "path": "lib/backup.ts",
+      "sha256": "f5934ad050df921b7023b2e8e0774077ce87817bd0962ae578478895404ff77b",
+      "matches": true
+    },
+    {
+      "path": "lib/budget-estimates.ts",
+      "sha256": "32ed6989ea67c350bfbca409c8d5c0cab1fd438b783dec3c097ec25ae3ed989e",
+      "matches": true
+    },
+    {
+      "path": "lib/budget-status.ts",
+      "sha256": "457e803dcd915c73391d835cfe303836cf69294e112f875d356d59ee2f53ae8a",
+      "matches": true
+    },
+    {
+      "path": "lib/clarifications.ts",
+      "sha256": "f0ba0ba1f77b06acee3037420c9002a56eb472c18b51a050f1fbb79135a1d08c",
+      "matches": true
+    },
+    {
+      "path": "lib/execution.ts",
+      "sha256": "567227849e7b84e98b9cc7e327f469e81b170a7f45124dc7ad751c57c861ad49",
+      "matches": true
+    },
+    {
+      "path": "lib/expenses.ts",
+      "sha256": "5e4d432e2ace026f6422d61dacbdd7d43e3a6cd0ca07a23726c14b1d0a799364",
+      "matches": true
+    },
+    {
+      "path": "lib/experience-import.ts",
+      "sha256": "4155206d63bef80e46d66bf3bbd1b25d759f3eb8cb91f95b56056eb52b1c239e",
+      "matches": true
+    },
+    {
+      "path": "lib/format.ts",
+      "sha256": "7fd1ccd19b1875140b9bb4a44d8804149690173e0a69c83b17be150bfed31827",
+      "matches": true
+    },
+    {
+      "path": "lib/geo/coords.ts",
+      "sha256": "080ed183cdee25f709d9348c2d3dbc5ceefc5af89fa46822a7ddb8ee54cd7ab0",
+      "matches": true
+    },
+    {
+      "path": "lib/map-scene.ts",
+      "sha256": "bf2d7ca5dc54715ca7e2b3a1d98b400fac9cfe72317673ab0ab1e3f8b4a81420",
+      "matches": true
+    },
+    {
+      "path": "lib/map-theme.ts",
+      "sha256": "0f7d91b1bb00a92f7314cedb44310c233505c7d62420d837839ef9899d53c8e0",
+      "matches": true
+    },
+    {
+      "path": "lib/navigation.ts",
+      "sha256": "5de68d97a83f0390858c76d7e0d285d5eb6bc3c8a04db550dd2ec4affbfde4a4",
+      "matches": true
+    },
+    {
+      "path": "lib/offline-workfile.ts",
+      "sha256": "678dc8356e9fd2fe78870a9e8c2d7a79798d8db2029a12890102db070767e568",
+      "matches": true
+    },
+    {
+      "path": "lib/place-navigation.ts",
+      "sha256": "e89d4a62317bb6fbfe0d93c305f713f6579e33227cac04ae893d88e99c2585f9",
+      "matches": true
+    },
+    {
+      "path": "lib/planning-notices.ts",
+      "sha256": "ad2f2f67653b4e8fe4ed96261bfbdfda6391bd4d63226e6942baf6f94e9b182c",
+      "matches": true
+    },
+    {
+      "path": "lib/preflight.ts",
+      "sha256": "48165a1e4f009b69b3b745742fa378a699dd77b6c6193c5d1244c6cd2f9dc635",
+      "matches": true
+    },
+    {
+      "path": "lib/replan-form.ts",
+      "sha256": "311f912df501283e8ee22b1206b69f0bafe1cefece05a17fddbef03e4b5cbfca",
+      "matches": true
+    },
+    {
+      "path": "lib/reservations.ts",
+      "sha256": "9b4417e1fe2b1b617b3833ea180417d2b21d2552c0963b07042a2d5f3a9058ca",
+      "matches": true
+    },
+    {
+      "path": "lib/schedule.ts",
+      "sha256": "36d647f80e9b93680b373d83895fe3a6895b7059f28864cebab4b34c95f26555",
+      "matches": true
+    },
+    {
+      "path": "lib/theme.ts",
+      "sha256": "1e97e1d2719be1633808f2996a6dde2786e852430a8bc71ec0867a77eb8f6180",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/activities.ts",
+      "sha256": "ae8a3433bda667360f9eab617f5083741842dd7b256e0f3d31e9053f66fe4ee0",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/budget.ts",
+      "sha256": "935e02091ad49ea5b829c9c2d6d6a46cb0277201cc38ff5e5d6dd0b1a9862b2a",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/document.ts",
+      "sha256": "c95d8e25e3003de8dc1b361cb5922d5c97c54761aa673745f9febb6493ae2808",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/execution-runtime.ts",
+      "sha256": "95c470acaafb35869d92a9e1f985a049ace2204a2df255a4b1427a44ac426e1d",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/execution.ts",
+      "sha256": "57c63a7e321f0257072061596e89b41c06e8cc25b4c25b2f6445dc196a942dc1",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/expenses-runtime.ts",
+      "sha256": "01f60586296d4d6c71bcbe68138f372e28a10543a9f8948c0c7fa0be2732f854",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/expenses.ts",
+      "sha256": "66d7e3bdb6201690184f64196ba1cb72253cffa0a9480224a87066d1237ac8b2",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/html.ts",
+      "sha256": "96346b2d500cb86b1d96b99ba56c3f5db1f19342a524e10d091f39e618a6cd7b",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/options.ts",
+      "sha256": "14467eef5a4e848fcc51a0d7ea14f9fe156bb7f086962568792d700467fadde2",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/preflight-runtime.ts",
+      "sha256": "af8fae03c76db2fb373afa15fc7b72b08cac2b2a972968fef9ebf619638e84ce",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/preflight.ts",
+      "sha256": "1cda80c76df33d0b147cc60579ca51a45a9a081814a409b8cb5df6da25eabf94",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/reservations-runtime.ts",
+      "sha256": "dc81c73047371d28149b252701630507cadc5336e0a7b173ae2827536a1fddf2",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/reservations.ts",
+      "sha256": "e7cd087c80774bdbddea1619bd0bc9a8d356b773225a8df2f9e6e4789014a4be",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/runtime.ts",
+      "sha256": "584bc0c1a09f03d54bc083cf0abc071ab9c7116761ffdf5250d66e5f0fe79724",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/scope.ts",
+      "sha256": "b318664cdebcde63e576cbe47ed877f11f925782ea6eaf87d4448cf082bb0cfa",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/styles.ts",
+      "sha256": "d4013f2c9637491ca70acbacdd183b0fc481035d20b41589df17ed37e623ef69",
+      "matches": true
+    },
+    {
+      "path": "lib/types.ts",
+      "sha256": "4d67ffb65dbb4d9496b7a402c240a8f47c8f2a5df5b27e8037570213ceca1b11",
+      "matches": true
+    },
+    {
+      "path": "lib/use-in-view.ts",
+      "sha256": "344503a72cecac09b609820ffd3e3a09cadfa2fcb240d11e489b30a1c1e5ede7",
+      "matches": true
+    },
+    {
+      "path": "lib/use-map-viewport.ts",
+      "sha256": "dd82b391514eee66b783ac0c8d2b0c7e018495312b58271eff0da255af8df55d",
+      "matches": true
+    },
+    {
+      "path": "lib/use-place-image.ts",
+      "sha256": "b91d221d70e462247d57ccd55f9e21bf2b6a6ff411842e4b29ed36824c345622",
+      "matches": true
+    },
+    {
+      "path": "lib/use-plan-versions.ts",
+      "sha256": "4a678c3a68c3feaf0f3b525f37e5bc1f42a8cdc2fde253f60950fa447d15cdde",
+      "matches": true
+    },
+    {
+      "path": "lib/use-trip-workspace.ts",
+      "sha256": "69ec3bdcb568fcaa238fc2da0b145387a3884cd686ce7b9603785d1a348c1942",
+      "matches": true
+    },
+    {
+      "path": "lib/utils.ts",
+      "sha256": "08133f3c33158544ef93b858eef2c7c3acad2b7015bc12bceb881e9229f9207f",
+      "matches": true
+    },
+    {
+      "path": "lib/workspace-format.ts",
+      "sha256": "5cf3e03d206d72e2d592674649ecd7618d4e1477e5b5018aadce5afb7c1fcb0b",
+      "matches": true
+    }
+  ]
+}

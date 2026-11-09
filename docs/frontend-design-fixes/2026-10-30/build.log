@@ -1,0 +1,52 @@
+
+> travel-copilot-frontend@0.1.0 build
+> next build
+
+   ▲ Next.js 15.5.27
+   - Experiments (use with caution):
+     · middlewareClientMaxBodySize: 17825792
+
+   Creating an optimized production build ...
+ ✓ Compiled successfully in 4.5s
+   Linting and checking validity of types ...
+   Collecting page data ...
+   Generating static pages (0/12) ...
+   Generating static pages (3/12) 
+   Generating static pages (6/12) 
+   Generating static pages (9/12) 
+ ✓ Generating static pages (12/12)
+   Finalizing page optimization ...
+   Collecting build traces ...
+
+Route (app)                                 Size  First Load JS
+┌ ƒ /                                     3.5 kB         122 kB
+├ ○ /_not-found                            987 B         104 kB
+├ ○ /account                             1.89 kB         125 kB
+├ ƒ /experiences                         19.6 kB         139 kB
+├ ○ /experiences/import                  4.36 kB         123 kB
+├ ○ /journeys                            2.27 kB         125 kB
+├ ƒ /s/[token]                           1.72 kB         117 kB
+├ ○ /trips                               9.03 kB         128 kB
+├ ƒ /trips/[id]                          51.8 kB         202 kB
+├ ƒ /trips/[id]/backup                     376 B         127 kB
+├ ƒ /trips/[id]/go                       7.88 kB         152 kB
+├ ƒ /trips/[id]/recap                    7.22 kB         152 kB
+├ ƒ /trips/[id]/reservations              6.6 kB         151 kB
+├ ƒ /trips/[id]/workspace                14.2 kB         137 kB
+├ ○ /trips/backup                          171 B         127 kB
+├ ○ /trips/new                           9.99 kB         135 kB
+└ ○ /workspace-backup                     5.6 kB         129 kB
++ First Load JS shared by all             103 kB
+  ├ chunks/778-20256b4064a80474.js       46.3 kB
+  ├ chunks/b2e1148f-7c53fea716471c6d.js  54.2 kB
+  └ other shared chunks (total)          1.98 kB
+
+
+○  (Static)   prerendered as static content
+ƒ  (Dynamic)  server-rendered on demand
+
+npm notice
+npm notice New major version of npm available! 11.9.0 -> 12.2.1
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.1
+npm notice To update run: npm install -g npm@12.2.1
+npm notice

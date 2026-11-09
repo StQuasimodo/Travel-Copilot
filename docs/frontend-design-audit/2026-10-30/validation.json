@@ -1,0 +1,54 @@
+{
+  "date": "2026-10-30",
+  "scope": "审查工具、报告与证据，无业务代码修改；行程和API均受控Mock，真实MapLibre公开底图",
+  "frontend_unit_tests": {
+    "command": "npm test",
+    "exit_code": 0,
+    "tests": 164,
+    "passed": 164,
+    "failed": 0,
+    "log": "unit-tests.log"
+  },
+  "frontend_types": {
+    "command": "npm run typecheck",
+    "exit_code": 0,
+    "log": "typecheck.log"
+  },
+  "frontend_lint": {
+    "command": "npm run lint",
+    "exit_code": 0,
+    "diagnostic": "No ESLint warnings or errors; next lint deprecation notice",
+    "log": "lint.log"
+  },
+  "source_match": {
+    "scoped_files": 137,
+    "all_match": true
+  },
+  "main_browser_audit": {
+    "views": 17,
+    "screenshots": 37,
+    "observations": 32,
+    "failed_observations": [],
+    "uncaught_page_errors": [],
+    "note": "Some successful observations confirm existing defects, not design compliance."
+  },
+  "short_viewport_views": 4,
+  "png_files": 43,
+  "offline_gallery": {
+    "embedded_screenshots": 8,
+    "sha256": "414f620098ad05fc0f780f35ca4c84ae008a03112cd33f5574823cd932afc11a"
+  },
+  "report_relative_links_exist": true,
+  "image_recovery_probe_replacement_png": {
+    "chromium_decodable": true,
+    "width": 1,
+    "height": 1
+  },
+  "not_validated": [
+    "four original reference images absent",
+    "real device keyboard and safe areas",
+    "live vendor data and navigation",
+    "real model output",
+    "Lighthouse or memory profiling"
+  ]
+}

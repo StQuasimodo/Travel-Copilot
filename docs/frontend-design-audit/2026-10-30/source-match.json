@@ -1,0 +1,553 @@
+{
+  "stage": "/tmp/travel-complete-final-cph7uqbf/frontend",
+  "files": [
+    {
+      "path": "app/globals.css",
+      "matches": true
+    },
+    {
+      "path": "app/layout.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/experiences/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/experiences/experience-workspace.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/trips/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/trips/backup-workspace.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/workspace-backup/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/journeys/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/s/layout.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/account/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/experiences/import/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/trips/[id]/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/trips/new/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/trips/backup/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/trips/[id]/workspace/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/trips/[id]/recap/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/trips/[id]/reservations/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/trips/[id]/go/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/trips/[id]/backup/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "app/s/[token]/page.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/app-header.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/backend-status.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/mobile-tab-bar.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/nav-rail.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/theme-toggle.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/experience/experience-card.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/experience/experience-empty-state.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/experience/experience-library-status.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/experience/experience-source-status.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/experience/import-contract.ts",
+      "matches": true
+    },
+    {
+      "path": "components/experience/import-panel.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/experience/index.ts",
+      "matches": true
+    },
+    {
+      "path": "components/experience/sample-card-preview.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/experience/sample-state-gallery.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/experience/status-types.ts",
+      "matches": true
+    },
+    {
+      "path": "components/experience/xiaohongshu-connection.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/library/library-toolbar.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/library/trip-card.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/map/amap-view.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/map/index.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/map/map-legend.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/map/maplibre-view.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/map/place-detail-card.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/timeline/activity-card.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/timeline/day-timeline.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/day-experience-panel.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/edit-toolbar.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/issues-panel.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/meal-plan-panel.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/mobile-trip-drawer.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/mobile-workspace-tabs.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/overview-panel.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/workbench-sidebar.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-pricing-fields.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/execution-day.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-line-items-fields.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/trip-export-range.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/navigation-links.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-citation-fields.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/backup-panel.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/trip-export-fields.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-editor.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/preflight-checklist.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/version-history.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/schedule-editor.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-evidence-summary.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/requirement-clarification.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/reservation-list.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-line-item-fields.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-line-items-summary.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/trip-export.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/date-editor.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/recap-summary.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/expense-list.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/budget-evidence-fields.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/expense-form.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip/reservation-form.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip-form/step-extras.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/trip-form/types.ts",
+      "matches": true
+    },
+    {
+      "path": "components/ui/alert.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/ui/badge.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/ui/button.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/ui/card.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/ui/feedback.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/ui/field.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/ui/index.ts",
+      "matches": true
+    },
+    {
+      "path": "components/ui/place-image.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/ui/stat.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/workspace/records.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/workspace/draft-view.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/workspace/record-form.tsx",
+      "matches": true
+    },
+    {
+      "path": "components/workspace/data-views.tsx",
+      "matches": true
+    },
+    {
+      "path": "lib/activity-kinds.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/api.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/format.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/navigation.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/theme.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/types.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/use-in-view.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/use-place-image.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/utils.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/advanced-types.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/schedule.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/clarifications.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/place-navigation.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/budget-status.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/use-plan-versions.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/planning-notices.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/backup-encryption.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/backup.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/expenses.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/replan-form.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/workspace-format.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/experience-import.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/preflight.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/execution.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/budget-estimates.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/reservations.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/offline-workfile.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/geo/coords.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/preflight-runtime.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/scope.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/options.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/expenses.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/expenses-runtime.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/runtime.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/budget.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/styles.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/activities.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/preflight.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/execution-runtime.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/reservations-runtime.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/execution.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/html.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/reservations.ts",
+      "matches": true
+    },
+    {
+      "path": "lib/trip-export/document.ts",
+      "matches": true
+    }
+  ]
+}

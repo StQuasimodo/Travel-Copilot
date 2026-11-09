@@ -1,0 +1,208 @@
+{
+  "notice": "全部行程、POI、价格、经验、AI响应为受控Mock；非真实旅行/厂商验收。公开OpenFreeMap资源经会话代理与CA校验后原样转发。",
+  "dark": {
+    "theme": "dark",
+    "canvas": [
+      {
+        "classes": "maplibregl-canvas",
+        "filter": "brightness(0.42) saturate(0.5) contrast(1.22)",
+        "parentFilter": "none"
+      }
+    ],
+    "styleCount": 2
+  },
+  "focusAfterMarker": {
+    "tag": "BODY",
+    "label": null
+  },
+  "selectedAfterKeyboard": {
+    "viewport": {
+      "width": 1280,
+      "height": 900
+    },
+    "theme": "dark",
+    "overflow": 0,
+    "documentHeight": 900,
+    "windowScrollY": 0,
+    "panel": {
+      "x": 80,
+      "y": 76,
+      "width": 416,
+      "height": 804,
+      "top": 76,
+      "right": 496,
+      "bottom": 880,
+      "left": 80
+    },
+    "panelClientHeight": 802,
+    "panelScrollHeight": 4534,
+    "panelRadius": "6px",
+    "canvas": {
+      "x": 65,
+      "y": 173.25,
+      "width": 1214,
+      "height": 562,
+      "top": 173.25,
+      "right": 1279,
+      "bottom": 735.25,
+      "left": 65
+    },
+    "mapContainer": {
+      "x": 65,
+      "y": 173.25,
+      "width": 1214,
+      "height": 561.75,
+      "top": 173.25,
+      "right": 1279,
+      "bottom": 735,
+      "left": 65
+    },
+    "canvasFilter": "brightness(0.42) saturate(0.5) contrast(1.22)",
+    "canvasContainerFilter": "none",
+    "firstCard": {
+      "x": 97,
+      "y": 1900.75,
+      "width": 382,
+      "height": 122.5,
+      "top": 1900.75,
+      "right": 479,
+      "bottom": 2023.25,
+      "left": 97
+    },
+    "markers": [
+      {
+        "label": "1. 示例景点一",
+        "rect": {
+          "x": 455,
+          "y": 671.25,
+          "width": 32,
+          "height": 32,
+          "top": 671.25,
+          "right": 487,
+          "bottom": 703.25,
+          "left": 455
+        },
+        "unobscured": false,
+        "background": "rgb(122, 167, 255)",
+        "color": "rgb(11, 17, 32)"
+      },
+      {
+        "label": "2. 示例景点二",
+        "rect": {
+          "x": 505,
+          "y": 613.25,
+          "width": 32,
+          "height": 32,
+          "top": 613.25,
+          "right": 537,
+          "bottom": 645.25,
+          "left": 505
+        },
+        "unobscured": true,
+        "background": "rgb(122, 167, 255)",
+        "color": "rgb(11, 17, 32)"
+      },
+      {
+        "label": "3. 示例餐厅（审查模拟）",
+        "rect": {
+          "x": 855,
+          "y": 203.25,
+          "width": 36,
+          "height": 36,
+          "top": 203.25,
+          "right": 891,
+          "bottom": 239.25,
+          "left": 855
+        },
+        "unobscured": true,
+        "background": "rgb(66, 217, 195)",
+        "color": "rgb(11, 17, 32)"
+      }
+    ],
+    "details": {
+      "x": 909.280029296875,
+      "y": 88.96063232421875,
+      "width": 341.43994140625,
+      "height": 587.2137451171875,
+      "top": 88.96063232421875,
+      "right": 1250.719970703125,
+      "bottom": 676.1743774414062,
+      "left": 909.280029296875
+    },
+    "searchInputs": 0,
+    "controls": [
+      {
+        "label": "关闭地点详情",
+        "rect": {
+          "x": 1210.949951171875,
+          "y": 97.69062805175781,
+          "width": 31.0400390625,
+          "height": 31.040008544921875,
+          "top": 97.69062805175781,
+          "right": 1241.989990234375,
+          "bottom": 128.7306365966797,
+          "left": 1210.949951171875
+        }
+      },
+      {
+        "label": "查看依据",
+        "rect": {
+          "x": 173,
+          "y": 3419.625,
+          "width": 44,
+          "height": 16.5,
+          "top": 3419.625,
+          "right": 217,
+          "bottom": 3436.125,
+          "left": 173
+        }
+      }
+    ],
+    "mapFailure": false,
+    "buttonCount": 42,
+    "overflowing": []
+  },
+  "focusAfterClose": {
+    "tag": "BODY",
+    "label": null
+  },
+  "canvasBeforeContainerResize": {
+    "x": 65,
+    "y": 173.25,
+    "width": 1214,
+    "height": 562
+  },
+  "afterContainerResize": {
+    "container": {
+      "x": 65,
+      "y": 173.25,
+      "width": 849.1875,
+      "height": 561.75,
+      "top": 173.25,
+      "right": 914.1875,
+      "bottom": 735,
+      "left": 65
+    },
+    "canvas": {
+      "x": 65,
+      "y": 173.25,
+      "width": 849,
+      "height": 562,
+      "top": 173.25,
+      "right": 914,
+      "bottom": 735.25,
+      "left": 65
+    }
+  },
+  "brokenImageFallback": {
+    "images": 0
+  },
+  "imageAfterPlaceChange": {
+    "title": "示例景点二",
+    "images": 0
+  },
+  "tabletDetail": {
+    "exists": 1,
+    "visible": false
+  }
+}

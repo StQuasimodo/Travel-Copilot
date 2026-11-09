@@ -1,0 +1,27 @@
+{
+  "load_method": "setContent with offline browser context; managed browser file:// navigation is blocked by administrator policy and was not overridden",
+  "rows": [
+    {
+      "width": 1536,
+      "images": 12,
+      "overflow": 0,
+      "title": "Travel Copilot · 前端修复图集",
+      "expanded": {
+        "target": true,
+        "width": 1488
+      }
+    },
+    {
+      "width": 390,
+      "images": 12,
+      "overflow": 0,
+      "title": "Travel Copilot · 前端修复图集",
+      "expanded": {
+        "target": true,
+        "width": 366
+      }
+    }
+  ],
+  "errors": [],
+  "externalRequests": []
+}
