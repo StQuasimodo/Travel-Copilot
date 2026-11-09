@@ -130,8 +130,8 @@ function StatusRow({
 }) {
   // 已配置用绿色；"仅示例数据"与"未配置"都不是真实可用状态，同用琥珀色
   const dotClass = ready
-    ? 'size-2 shrink-0 rounded-full bg-success-500'
-    : 'size-2 shrink-0 rounded-full bg-warning-500';
+    ? 'size-2 shrink-0 rounded-full bg-success'
+    : 'size-2 shrink-0 rounded-full bg-warning';
   const textClass = ready ? 'text-success-fg' : sample ? 'text-warning-fg' : 'text-fg-muted';
 
   return (

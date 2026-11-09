@@ -16,7 +16,6 @@ import {
   DEFAULT_FORM_STATE,
   FORM_LIMITS,
   STEP_TITLES,
-  addDaysIso,
   countDaysInclusive,
   resolveFormFieldKey,
   stepOfField,
@@ -28,6 +27,8 @@ import {
   type StepProps,
 } from '@/components/trip-form/types';
 import {
+  TRANSPORT_OPTIONS,
+  TRAVEL_PREFERENCES,
   StepOriginExtras,
   StepPlanExtras,
   StepPreferenceExtras,
@@ -118,7 +119,12 @@ function StepSchedule({
         />
       </Field>
 
-      <Field
+      <Field label="出行时间">
+        <ToggleChip selected={form.dateMode === 'flexible'} label="日期未定，先按天数规划"
+          onClick={() => editForm(previous => ({ ...previous,
+            dateMode: previous.dateMode === 'flexible' ? 'duration' : 'flexible' }), 'start_date', 'end_date', 'duration_days')} />
+      </Field>
+      {form.dateMode !== 'flexible' ? <Field
         label="出发日期"
         htmlFor="start_date"
         required
@@ -135,11 +141,11 @@ function StepSchedule({
             editForm((previous) => ({ ...previous, start_date: event.target.value }), 'start_date', 'end_date')
           }
         />
-      </Field>
+      </Field> : <Alert tone="info" title="先规划第几天">日期未定时不会生成具体日历日期，节假日、季节和预约信息需要确定日期后核实。</Alert>}
 
       <div className="space-y-2">
         <p className="text-[13px] font-medium text-fg">行程长度</p>
-        <div className="flex flex-wrap gap-2">
+        {form.dateMode !== 'flexible' ? <div className="flex flex-wrap gap-2">
           <ToggleChip
             selected={form.dateMode === 'duration'}
             label="按天数"
@@ -154,9 +160,9 @@ function StepSchedule({
               editForm((previous) => ({ ...previous, dateMode: 'end_date' }), 'end_date', 'duration_days')
             }
           />
-        </div>
+        </div> : null}
 
-        {form.dateMode === 'duration' ? (
+        {form.dateMode !== 'end_date' ? (
           <Field
             label="旅行天数"
             htmlFor="duration_days"
@@ -275,19 +281,30 @@ function StepTravelers({ form, errors, editForm }: StepProps) {
       </div>
 
       {hasBudget ? (
+        <>
+        <Field label="金额按谁计算" hint="每人金额覆盖整趟旅行，成人和儿童均计入人数。">
+          <div className="flex flex-wrap gap-2">
+            <ToggleChip selected={form.budget_scope === 'total'} label="整趟总预算"
+              onClick={() => editForm(previous => ({ ...previous, budget_scope: 'total' }), 'total_budget')} />
+            <ToggleChip selected={form.budget_scope === 'per_person'} label="每人预算"
+              onClick={() => editForm(previous => ({ ...previous, budget_scope: 'per_person' }), 'total_budget')} />
+          </div>
+        </Field>
         <Field
-          label="总预算（元）"
+          label={form.budget_scope === 'per_person' ? '每人整趟预算（元）' : '整趟总预算（元）'}
           htmlFor="total_budget"
           error={errors.total_budget ?? null}
-          hint="填写后用于超支校验，行程里会对比预计费用与这个数字。"
+          hint={form.budget_scope === 'per_person' && form.total_budget !== null
+            ? `共 ${form.adults + form.children} 人，换算总预算 ${formatMoney(Math.round(form.total_budget * (form.adults + form.children) * 100) / 100, form.currency)}。费用不完整时会明确提示。`
+            : '填写后用于已知费用的超支校验，不代表费用已完整核实。'}
         >
         <Input
           id="total_budget"
           type="number"
           inputMode="decimal"
-          min={1}
+          min={0.01}
           max={FORM_LIMITS.maxBudget}
-          step={100}
+          step={0.01}
           value={form.total_budget ?? ''}
           placeholder="例如 6000"
           invalid={Boolean(errors.total_budget)}
@@ -300,6 +317,7 @@ function StepTravelers({ form, errors, editForm }: StepProps) {
           }
           />
         </Field>
+        </>
       ) : null}
 
       {hasBudget ? (
@@ -532,10 +550,10 @@ function StepReview({ form, errors, editForm }: StepProps) {
 function buildReviewItems(form: TripFormState): { label: string; value: string }[] {
   const items: { label: string; value: string }[] = [
     { label: '目的地', value: form.destination.trim() || '未填写' },
-    { label: '出发日期', value: form.start_date ? formatDateLabel(form.start_date) : '未选择' },
+    { label: '出发日期', value: form.dateMode === 'flexible' ? '日期未定（按第几天规划）' : form.start_date ? formatDateLabel(form.start_date) : '未选择' },
   ];
 
-  if (form.dateMode === 'duration') {
+  if (form.dateMode !== 'end_date') {
     items.push({
       label: '旅行天数',
       value: form.duration_days === null ? '未填写' : `${form.duration_days} 天`,
@@ -564,8 +582,8 @@ function buildReviewItems(form: TripFormState): { label: string; value: string }
     label: '总预算',
     value:
       form.total_budget === null
-        ? '未设置'
-        : `${formatMoney(form.total_budget, form.currency)}${
+        ? (form.budget_mode === 'unlimited' ? '不限预算（已确认）' : '暂不确定')
+        : `${form.budget_scope === 'per_person' ? `每人 ${formatMoney(form.total_budget, form.currency)} × ${form.adults + form.children} 人 = 总计 ${formatMoney(Math.round(form.total_budget * (form.adults + form.children) * 100) / 100, form.currency)}` : formatMoney(form.total_budget, form.currency)}${
             budgetNotes.length > 0 ? `（${budgetNotes.join('、')}）` : ''
           }`,
   });
@@ -582,7 +600,13 @@ function buildReviewItems(form: TripFormState): { label: string; value: string }
   });
   items.push({ label: '节奏', value: PACE_LABELS[form.pace] });
   items.push({ label: '每日步行', value: WALKING_LABELS[form.walking_tolerance] });
-  items.push({ label: '起床时间', value: form.wake_up_time });
+  items.push({ label: '每日时间窗', value: `${form.wake_up_time}–${form.daily_end_time}` });
+  items.push({ label: '出发地', value: form.departure_location.trim() || '未填写（不假定当前位置）' });
+  items.push({ label: '交通方式', value: TRANSPORT_OPTIONS.filter(option => form.transport_modes.includes(option.value)).map(option => option.label).join('、') || '未指定（按路段选择步行或公交）' });
+  items.push({ label: '旅行偏好', value: TRAVEL_PREFERENCES.filter(option => form.travel_preferences.includes(option.value)).map(option => option.label).join('、') || '未指定' });
+  items.push({ label: '必去地点', value: form.must_visit_places.join('、') || '未指定' });
+  items.push({ label: '排除地点', value: form.excluded_places.join('、') || '未指定' });
+  items.push({ label: '饮食要求', value: form.dietary_preferences.trim() || '未填写' });
   items.push({ label: '排队容忍', value: toleranceText(form.queue_tolerance) });
   items.push({ label: '人流容忍', value: toleranceText(form.crowd_tolerance) });
   items.push({ label: '换乘容忍', value: toleranceText(form.transfer_tolerance) });
@@ -657,12 +681,10 @@ export default function NewTripPage() {
   const [minStartDate, setMinStartDate] = useState('');
 
   useEffect(() => {
-    // "今天/明天"只有客户端知道。放在挂载后写入，服务端渲染的 HTML 与首次客户端渲染才完全一致。
+    // 挂载后读取本地今天，仅用于日期下限，不代填出发日期。
     const today = todayIso();
     setMinStartDate(today);
-    setForm((previous) =>
-      previous.start_date ? previous : { ...previous, start_date: addDaysIso(today, 1) },
-    );
+    // 不替用户虚构出发日期；当前版本需由用户明确选择日期。
   }, []);
 
   useEffect(() => {
@@ -685,7 +707,7 @@ export default function NewTripPage() {
       .slice(0, FORM_LIMITS.maxInterests);
     if (known.length === 0) return;
     setForm((previous) =>
-      previous.interests.length > 0 ? previous : { ...previous, interests: known },
+      ({ ...previous, interests: known }),
     );
   }, []);
 
@@ -789,7 +811,7 @@ export default function NewTripPage() {
         <header className="space-y-1">
           <h1 className="text-xl font-semibold text-fg">新建行程</h1>
           <p className="text-[13px] leading-relaxed text-fg-muted">
-            分四步收集旅行需求。所有字段都有默认值，只改你在意的部分即可。
+            分四步收集旅行需求。必填信息会明确标注，其余选项可按需填写。
           </p>
         </header>
 

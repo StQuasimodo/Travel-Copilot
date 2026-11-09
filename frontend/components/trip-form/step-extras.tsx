@@ -21,7 +21,7 @@ const BUDGET_MODES: { value: BudgetMode; label: string; hint: string }[] = [
   { value: 'specified', label: '具体预算', hint: '用于超支校验' },
 ];
 
-const TRANSPORT_OPTIONS: { value: TransportMode; label: string }[] = [
+export const TRANSPORT_OPTIONS: { value: TransportMode; label: string }[] = [
   { value: 'public_transit', label: '公共交通' },
   { value: 'walking', label: '步行' },
   { value: 'driving', label: '驾车' },
@@ -30,7 +30,7 @@ const TRANSPORT_OPTIONS: { value: TransportMode; label: string }[] = [
   { value: 'unsure', label: '暂不确定' },
 ];
 
-const TRAVEL_PREFERENCES: { value: TravelPreference; label: string }[] = [
+export const TRAVEL_PREFERENCES: { value: TravelPreference; label: string }[] = [
   { value: 'classic_sights', label: '经典景点' },
   { value: 'local_life', label: '本地生活' },
   { value: 'offbeat', label: '小众目的地' },

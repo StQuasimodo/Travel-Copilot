@@ -48,18 +48,18 @@ export function ExperienceEmptyState({ plannedTripCount, className }: Experience
         </span>
 
         <h2 className="mt-5 font-serif text-2xl leading-snug text-fg sm:text-[28px]">
-          经验库是空的，而且不是加载失败
+          跨行程经验汇总尚未接通
         </h2>
 
         <p className="mt-3 text-[14px] leading-relaxed text-fg-muted">
           {plannedTripCount > 0 ? (
             <>
-              你已经生成过 {plannedTripCount} 份行程，但它们携带的经验证据全部为空数组 ——
-              后端没有可以检索经验的接口，所以这里没有任何条目可以展示。
+              当前列表中有 {plannedTripCount} 份已生成行程。请进入工作台的「经验」视图查看已保存记录；
+              本页尚未提供跨行程汇总，不能据此判断这些行程没有证据。
             </>
           ) : (
             <>
-              后端没有可以检索经验的接口，也没有示例经验可以填充：
+              当前没有已生成行程可供打开，跨行程经验汇总尚未接通；实际来源连接状态请见上方。
               我们不会为了"看起来有内容"而写几条假的游客评价。
             </>
           )}
@@ -67,13 +67,13 @@ export function ExperienceEmptyState({ plannedTripCount, className }: Experience
 
         <ul className="mt-6 grid gap-x-8 gap-y-3 border-t border-line pt-5 sm:grid-cols-3">
           <EntryHint icon={Compass} title="先去规划一份行程">
-            地图数据、路线耗时、排程校验都是真实的，可以先拿到一份可执行行程。
+            配置地图与模型后可生成行程；未知路线、费用和营业信息仍需核实。
           </EntryHint>
           <EntryHint icon={FileUp} title="导入你手上的攻略">
             自有资料的导入不涉及第三方服务条款；接口尚未实现，页面会明确说明。
           </EntryHint>
-          <EntryHint icon={Waypoints} title="等经验层接通">
-            后端实现 Provider 后，这里会按来源、时间与是否矛盾逐条列出经验。
+          <EntryHint icon={Waypoints} title="按行程查看经验">
+            已获取的记录保存在具体活动中，按来源、时间与是否矛盾查看。
           </EntryHint>
         </ul>
 

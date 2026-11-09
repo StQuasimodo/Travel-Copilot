@@ -19,9 +19,9 @@ export type BadgeTone =
 const TONE_CLASSES: Record<BadgeTone, string> = {
   neutral: 'bg-surface-2 text-fg border-line',
   info: 'bg-brand-soft text-brand border-brand-soft-hover',
-  success: 'bg-success-soft text-success-fg border-success-500/30',
-  warning: 'bg-warning-soft text-warning-fg border-warning-500/30',
-  danger: 'bg-danger-soft text-danger-fg border-danger-500/30',
+  success: 'bg-success-soft text-success-fg border-success/30',
+  warning: 'bg-warning-soft text-warning-fg border-warning/30',
+  danger: 'bg-danger-soft text-danger-fg border-danger/30',
   accent: 'bg-accent-soft text-accent border-accent-soft',
   muted: 'bg-transparent text-fg-muted border-line',
 };

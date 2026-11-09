@@ -25,7 +25,7 @@ const ASPECT_CLASS: Record<ImageAspect, string> = {
   thumb: 'aspect-[4/3]',
 };
 
-export function PlaceImage({
+function PlaceImageResource({
   src,
   alt,
   kind,
@@ -118,4 +118,9 @@ export function PlaceImage({
       ) : null}
     </div>
   );
+}
+
+/** 按资源身份隔离加载状态，旧图片的错误/加载回调不会污染下一张图片。 */
+export function PlaceImage(props: Parameters<typeof PlaceImageResource>[0]) {
+  return <PlaceImageResource key={props.src ?? 'no-image'} {...props} />;
 }

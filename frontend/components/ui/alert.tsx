@@ -15,17 +15,17 @@ const TONE_STYLES: Record<
     title: 'text-brand',
   },
   success: {
-    container: 'bg-success-soft border-success-500/30',
+    container: 'bg-success-soft border-success/30',
     icon: <CheckCircle2 className="size-4 text-success-fg" />,
     title: 'text-success-fg',
   },
   warning: {
-    container: 'bg-warning-soft border-warning-500/30',
+    container: 'bg-warning-soft border-warning/30',
     icon: <AlertTriangle className="size-4 text-warning-fg" />,
     title: 'text-warning-fg',
   },
   danger: {
-    container: 'bg-danger-soft border-danger-500/30',
+    container: 'bg-danger-soft border-danger/30',
     icon: <XCircle className="size-4 text-danger-fg" />,
     title: 'text-danger-fg',
   },

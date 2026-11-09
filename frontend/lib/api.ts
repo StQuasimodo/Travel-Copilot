@@ -8,6 +8,15 @@
 
 import type {
   ActiveMapConfig,
+  BudgetReport,
+  SaveBudgetPayload,
+  RequirementReview,
+  ImportExperiencePayload,
+  ImportExperienceResponse,
+  ImportedExperienceDetail,
+  ExperienceListResponse,
+  NoteSourceStatus,
+  NoteLoginQr,
   ApiErrorBody,
   CreateTripPayload,
   HealthResponse,
@@ -19,18 +28,39 @@ import type {
   PlaceSearchResponse,
   PlanRequestPayload,
   PlanVersionRecord,
+  PlanVersionDetail,
+  RestoreVersionPayload,
   ReplanResponse,
   RevisionRecord,
   TrafficResultDto,
   TripDetail,
   TripSummary,
+  TripExportSnapshot,
+  PreflightReport,
+  SavePreflightPayload,
+  ExecutionReport,
+  SaveExecutionPayload,
+  RecapReport,
+  SaveExpensePayload,
+  ScheduleReport,
+  SchedulePayload,
+  ReservationReport,
+  SaveReservationPayload,
+  BackupPreview,
+  BackupImportResult,
 } from './types';
 
 /**
  * 浏览器访问后端的基础地址。
  * 留空时走 Next.js rewrites 代理（同源 /api），因此本地开发不需要 CORS。
  */
-const API_BASE = process.env.NEXT_PUBLIC_API_BASE?.replace(/\/$/, '') ?? '';
+// Node 的 fetch 不接受相对 URL；服务端组件直接访问后端，浏览器走同源代理。
+const API_BASE = (
+  process.env.NEXT_PUBLIC_API_BASE ||
+  (typeof window === 'undefined'
+    ? process.env.BACKEND_PROXY_TARGET || 'http://127.0.0.1:8000'
+    : '')
+).replace(/\/$/, '');
 
 /** 规划请求耗时较长（要调用模型与多次地图接口），超时单独放宽。 */
 const DEFAULT_TIMEOUT_MS = 15_000;
@@ -83,10 +113,28 @@ export class ApiError extends Error {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
   body?: unknown;
   timeoutMs?: number;
   signal?: AbortSignal;
+  rawBody?: string;
+  headers?: Record<string, string>;
+  responseMode?: 'json' | 'text';
+}
+
+/** 扩展工作区仍复用统一超时、错误和同源代理。调用方只能指定站内API路径。 */
+export function advancedRequest<T>(path: `/api/${string}`, method: RequestOptions['method'] = 'GET', body?: unknown, headers?: Record<string, string>): Promise<T> {
+  return request<T>(path.slice(4), { method, body,
+    headers, timeoutMs: method === 'POST' && (path.endsWith('/execute') || path.endsWith('/assist')) ? PLAN_TIMEOUT_MS : path==='/api/imports/extract'?30_000:DEFAULT_TIMEOUT_MS });
+}
+
+export function getCalendar(tripId: string): Promise<string> {
+  return request<string>(`/trips/${encodeURIComponent(tripId)}/workspace/calendar.ics`, { responseMode:'text' });
+}
+
+export function getWorkspaceBackup():Promise<string> { return request('/workspace-backups',{responseMode:'text'}); }
+export function postWorkspaceBackup<T>(action:'preview'|'import',raw:string,headers?:Record<string,string>):Promise<T> {
+  return request(`/workspace-backups/${action}`,{method:'POST',rawBody:raw,headers,timeoutMs:60_000});
 }
 
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -101,8 +149,9 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
   try {
     const response = await fetch(`${API_BASE}/api${path}`, {
       method,
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
+      credentials: 'include',
+      headers: body !== undefined || options.rawBody !== undefined ? { 'Content-Type': 'application/json', ...options.headers } : options.headers,
+      body: options.rawBody ?? (body !== undefined ? JSON.stringify(body) : undefined),
       signal: controller.signal,
       cache: 'no-store',
     });
@@ -112,6 +161,7 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     }
 
     const text = await response.text();
+    if (response.ok && options.responseMode === 'text') return text as T;
     let payload: unknown = null;
     if (text) {
       try {
@@ -198,6 +248,9 @@ export const createTrip = (payload: CreateTripPayload) =>
 
 export const getTrip = (tripId: string) => request<TripDetail>(`/trips/${tripId}`);
 
+export const setTripDates = (tripId: string, startDate: string) =>
+  request<TripDetail>(`/trips/${tripId}/dates`, { method: 'POST', body: { start_date: startDate } });
+
 export const deleteTrip = (tripId: string) =>
   request<void>(`/trips/${tripId}`, { method: 'DELETE' });
 
@@ -232,6 +285,12 @@ export const lockActivity = (tripId: string, activityKey: string, locked: boolea
 
 export const listVersions = (tripId: string) =>
   request<PlanVersionRecord[]>(`/trips/${tripId}/versions`);
+
+export const getVersion = (tripId: string, version: number) =>
+  request<PlanVersionDetail>(`/trips/${tripId}/versions/${version}`);
+
+export const restoreVersion = (tripId: string, version: number, payload: RestoreVersionPayload) =>
+  request<TripDetail>(`/trips/${tripId}/versions/${version}/restore`, { method: 'POST', body: payload });
 
 export const listRevisions = (tripId: string) =>
   request<RevisionRecord[]>(`/trips/${tripId}/revisions`);
@@ -280,8 +339,64 @@ export function searchImage(params: {
     orientation: params.orientation ?? 'landscape',
     purpose: params.purpose ?? 'cover',
   });
-  return request<ImageSearchResponse>(`/api/images/search?${search.toString()}`, {
+  return request<ImageSearchResponse>(`/images/search?${search.toString()}`, {
     // 图片检索可能触发图源请求，给它比默认更宽的时间
     timeoutMs: 12_000,
   });
 }
+
+
+export function getNoteSourceStatus(): Promise<NoteSourceStatus> {
+  return request<NoteSourceStatus>('/travel-notes/status', { timeoutMs: 65_000 });
+}
+export function getNoteLoginQr(): Promise<NoteLoginQr> {
+  return request<NoteLoginQr>('/travel-notes/login/qrcode', { method: 'POST', timeoutMs: 65_000 });
+}
+
+export const reviewRequirements = (tripId: string) =>
+  request<RequirementReview>(`/trips/${tripId}/requirements/review`);
+
+export const importExperience = (payload: ImportExperiencePayload) =>
+  request<ImportExperienceResponse>('/experiences', { method: 'POST', body: payload });
+export const listExperiences = (city = '', place = '', offset = 0) =>
+  request<ExperienceListResponse>(`/experiences?${new URLSearchParams({ city, place, offset: String(offset), limit: '20' })}`);
+export const getExperience = (id: string) => request<ImportedExperienceDetail>(`/experiences/${id}`);
+export const deleteExperience = (id: string) => request<void>(`/experiences/${id}`, { method: 'DELETE' });
+
+export const getBudget = (tripId: string) => request<BudgetReport>(`/trips/${tripId}/budget`);
+export const getTripExport = (tripId: string, includeBudget: boolean, includePreflight = false, includeExecution = false, includeExpenses = false, includeReflection = false, includeReservations = false, includeReservationNotes = false) =>
+  request<TripExportSnapshot>(`/trips/${encodeURIComponent(tripId)}/export?include_budget=${includeBudget}${includePreflight ? '&include_preflight=true' : ''}${includeExecution ? '&include_execution=true' : ''}${includeExpenses ? '&include_expenses=true' : ''}${includeReflection ? '&include_reflection=true' : ''}${includeReservations ? '&include_reservations=true' : ''}${includeReservations && includeReservationNotes ? '&include_reservation_notes=true' : ''}`);
+export const getPreflight = (tripId: string) => request<PreflightReport>(`/trips/${encodeURIComponent(tripId)}/preflight`);
+export const getExecution = (tripId: string) => request<ExecutionReport>(`/trips/${encodeURIComponent(tripId)}/execution`);
+export const getRecap = (tripId: string) => request<RecapReport>(`/trips/${encodeURIComponent(tripId)}/recap`);
+export const getSchedule = (tripId: string) => request<ScheduleReport>(`/trips/${encodeURIComponent(tripId)}/schedule`);
+export const getReservations = (tripId: string) => request<ReservationReport>(`/trips/${encodeURIComponent(tripId)}/reservations`);
+export const getTripBackup = (tripId: string) => request<string>(`/trips/${encodeURIComponent(tripId)}/backup`, { responseMode: 'text', timeoutMs: 60_000 });
+export const previewTripBackup = (raw: string) => request<BackupPreview>('/trips/backups/preview', { method: 'POST', rawBody: raw, timeoutMs: 60_000 });
+export const importTripBackup = (raw: string, checksum: string, importKey: string) => request<BackupImportResult>('/trips/backups/import', {
+  method: 'POST', rawBody: raw, headers: { 'X-Backup-Preview': checksum, 'X-Import-Key': importKey }, timeoutMs: 60_000,
+});
+export const createReservation = (tripId: string, payload: SaveReservationPayload) =>
+  request<ReservationReport>(`/trips/${encodeURIComponent(tripId)}/reservations`, { method: 'POST', body: payload });
+export const updateReservation = (tripId: string, entryId: string, payload: SaveReservationPayload) =>
+  request<ReservationReport>(`/trips/${encodeURIComponent(tripId)}/reservations/${encodeURIComponent(entryId)}`, { method: 'PUT', body: payload });
+export const deleteReservation = (tripId: string, entryId: string, state_token: string) =>
+  request<ReservationReport>(`/trips/${encodeURIComponent(tripId)}/reservations/${encodeURIComponent(entryId)}`, { method: 'DELETE', body: { state_token } });
+export const saveReservationTimezone = (tripId: string, state_token: string, plan_timezone: string | null) =>
+  request<ReservationReport>(`/trips/${encodeURIComponent(tripId)}/reservations/timezone`, { method: 'PUT', body: { state_token, plan_timezone } });
+export const scheduleActivity = (tripId: string, key: string, payload: SchedulePayload) =>
+  request<ReplanResponse>(`/trips/${encodeURIComponent(tripId)}/activities/${encodeURIComponent(key)}/schedule`, { method: 'POST', body: payload });
+export const createExpense = (tripId: string, payload: SaveExpensePayload) =>
+  request<RecapReport>(`/trips/${encodeURIComponent(tripId)}/expenses`, { method: 'POST', body: payload });
+export const updateExpense = (tripId: string, entryId: string, payload: SaveExpensePayload) =>
+  request<RecapReport>(`/trips/${encodeURIComponent(tripId)}/expenses/${encodeURIComponent(entryId)}`, { method: 'PUT', body: payload });
+export const deleteExpense = (tripId: string, entryId: string, state_token: string) =>
+  request<RecapReport>(`/trips/${encodeURIComponent(tripId)}/expenses/${encodeURIComponent(entryId)}`, { method: 'DELETE', body: { state_token } });
+export const saveReflection = (tripId: string, state_token: string, reflection: string) =>
+  request<RecapReport>(`/trips/${encodeURIComponent(tripId)}/recap`, { method: 'PUT', body: { state_token, reflection } });
+export const saveExecution = (tripId: string, payload: SaveExecutionPayload) =>
+  request<ExecutionReport>(`/trips/${encodeURIComponent(tripId)}/execution`, { method: 'PUT', body: payload });
+export const savePreflight = (tripId: string, payload: SavePreflightPayload) =>
+  request<PreflightReport>(`/trips/${encodeURIComponent(tripId)}/preflight`, { method: 'PUT', body: payload });
+export const saveBudget = (tripId: string, payload: SaveBudgetPayload) =>
+  request<BudgetReport>(`/trips/${tripId}/budget`, { method: 'PUT', body: payload });

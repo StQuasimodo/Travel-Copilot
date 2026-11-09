@@ -46,8 +46,19 @@ export function MobileWorkspaceTabs({
               key={item.key}
               type="button"
               role="tab"
+              id={`workspace-tab-${item.key}`}
+              aria-controls={`workspace-panel-${item.key}`}
               aria-selected={active}
+              tabIndex={active ? 0 : -1}
               onClick={() => onChange(item.key)}
+              onKeyDown={event => {
+                if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+                event.preventDefault();
+                const current = MODES.findIndex(value => value.key === item.key);
+                const next = event.key === 'Home' ? 0 : event.key === 'End' ? MODES.length - 1 : (current + (event.key === 'ArrowRight' ? 1 : -1) + MODES.length) % MODES.length;
+                onChange(MODES[next].key);
+                document.getElementById(`workspace-tab-${MODES[next].key}`)?.focus();
+              }}
               title={item.hint}
               className={cn(
                 // h-10 保证触控目标足够大（拇指操作场景）

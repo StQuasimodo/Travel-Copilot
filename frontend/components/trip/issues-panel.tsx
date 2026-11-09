@@ -64,8 +64,8 @@ export function IssuesPanel({ issues, selectedDayIndex = null, onSelectDay }: Is
       <Section title="约束校验结果" description="后端确定性规则对当前行程的检查结果。">
         <EmptyState
           icon={<ShieldCheck className="size-8" />}
-          title="未发现行程冲突"
-          description="12 类确定性规则已全部通过：地点真实性、坐标有效性、交通可达性、通勤耗时、营业时间、时间重叠、节奏匹配、步行超量、预算超限、用餐窗口、跨区折返与单日时长。规则由后端代码计算，模型不参与判断。"
+          title="当前未返回冲突项"
+          description="未返回问题不代表所有信息都已验证。营业时间、交通耗时、费用与预约等未知信息仍需核实；演示数据不能用于确认真实行程可执行。"
         />
       </Section>
     );

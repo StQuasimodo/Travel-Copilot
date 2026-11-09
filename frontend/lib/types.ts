@@ -57,14 +57,18 @@ export type ActivityKind =
 export type TransitMode = 'walking' | 'driving' | 'transit' | 'bicycling';
 export type DataSource =
   | 'amap'
+  | 'baidu'
+  | 'huawei'
+  | 'backup'
   | 'wikidata'
   | 'wikipedia'
   | 'llm'
   | 'rule'
   | 'user'
-  | 'fixture';
+  | 'fixture'
+  | 'travel_note';
 export type Confidence = 'verified' | 'estimated' | 'unknown';
-export type CostSource = 'amap_poi' | 'llm_estimate' | 'rule' | 'unknown';
+export type CostSource = 'amap_poi' | 'baidu_poi' | 'llm_estimate' | 'rule' | 'unknown' | 'backup';
 export type IssueSeverity = 'error' | 'warning' | 'info';
 export type IssueCode =
   | 'PLACE_NOT_FOUND'
@@ -85,13 +89,17 @@ export type PlanTrigger =
   | 'preferences_changed'
   | 'natural_language'
   | 'manual_edit'
-  | 'regenerate';
+  | 'regenerate'
+  | 'restore_version';
 export type RevisionAction =
+  | 'replace_activity'
   | 'delete_activity'
   | 'move_activity'
   | 'toggle_lock'
   | 'reorder_day'
-  | 'apply_instruction';
+  | 'apply_instruction'
+  | 'set_dates'
+  | 'restore_version';
 
 /** 稳定错误码，与 backend/app/core/errors.py 一致。 */
 export type ErrorCode =
@@ -109,6 +117,16 @@ export type ErrorCode =
   | 'PLANNING_FAILED'
   | 'NO_CANDIDATE_PLACES'
   | 'PLAN_RATE_LIMITED'
+  | 'INSTRUCTION_UNSUPPORTED'
+  | 'PLAN_IN_PROGRESS'
+  | 'PLAN_DEADLINE_EXCEEDED'
+  | 'PLAN_BUDGET_EXCEEDED'
+  | 'BAIDU_NOT_CONFIGURED'
+  | 'MAP_PROVIDER_NOT_CONFIGURED'
+  | 'MAP_CAPABILITY_UNAVAILABLE'
+  | 'TRAVEL_NOTES_NOT_CONFIGURED'
+  | 'TRAVEL_NOTES_LOGIN_REQUIRED'
+  | 'TRAVEL_NOTES_REFERENCE_EXPIRED'
   | 'INTERNAL_ERROR';
 
 // ── 地点与活动 ────────────────────────────────────────────────
@@ -185,6 +203,8 @@ export interface RouteLeg {
 }
 
 export interface ExperienceEvidence {
+  note_id?: string | null;
+  provider_id?: string | null;
   summary: string;
   source: DataSource;
   source_label: string;
@@ -214,6 +234,13 @@ export interface Activity {
   locked: boolean;
   transit_from_previous: RouteLeg | null;
   evidence: ExperienceEvidence[];
+  schedule_window?: ScheduleWindow | null;
+}
+export interface ScheduleWindow { start: string; end: string; }
+export interface ScheduleReport { current_version: number; state_token: string; days: DayPlan[]; }
+export interface SchedulePayload {
+  source_day_index: number; target_day_index: number; expected_current_version: number; state_token: string;
+  time_window?: ScheduleWindow | null; start_at?: string | null; clear_window?: boolean;
 }
 
 export interface DaySummary {
@@ -228,7 +255,7 @@ export interface DaySummary {
 
 export interface DayPlan {
   day_index: number;
-  date: string;
+  date: string | null;
   title: string;
   theme: string | null;
   activities: Activity[];
@@ -279,14 +306,18 @@ export interface DegradedFeature {
 
 // ── 旅行需求 ──────────────────────────────────────────────────
 
+export type BudgetScope = 'total' | 'per_person';
+
 export interface TravelRequest {
   destination: string;
-  start_date: string;
+  start_date: string | null;
   end_date?: string | null;
   duration_days?: number | null;
   adults: number;
   children: number;
   total_budget?: number | null;
+  budget_scope?: BudgetScope;
+  budget_per_person?: number | null;
   budget_includes_transport: boolean;
   budget_includes_lodging: boolean;
   currency: string;
@@ -320,8 +351,8 @@ export interface TravelRequest {
 export interface TripSummary {
   id: string;
   destination: string;
-  start_date: string;
-  end_date: string;
+  start_date: string | null;
+  end_date: string | null;
   duration_days: number;
   traveler_count: number;
   total_budget: number | null;
@@ -349,6 +380,11 @@ export interface PreferenceOverrides {
   wake_up_time?: string;
   total_budget?: number;
   notes?: string;
+  daily_end_time?: string;
+  transport_modes?: TransportMode[];
+  must_visit_places?: string[];
+  excluded_places?: string[];
+  travel_preferences?: TravelPreference[];
 }
 
 export interface PlanRequestPayload {
@@ -356,6 +392,10 @@ export interface PlanRequestPayload {
   instruction?: string | null;
   preference_overrides?: PreferenceOverrides | null;
   regenerate?: boolean;
+  use_budget_estimates?: boolean;
+  budget_state_token?: string;
+  expected_current_version?: number;
+  state_token?: string;
 }
 
 export interface TripPreferences {
@@ -374,8 +414,8 @@ export interface TripPreferences {
 export interface Itinerary {
   trip_id: string;
   destination: string;
-  start_date: string;
-  end_date: string;
+  start_date: string | null;
+  end_date: string | null;
   duration_days: number;
   days: DayPlan[];
   overall_advice: string | null;
@@ -391,7 +431,68 @@ export interface TripDetail {
   generated_at: string | null;
   degraded: DegradedFeature[];
   usage: UsageSummary | null;
+  planning_budget?: PlanningBudgetContext | null;
   is_sample_notes: boolean;
+}
+
+export interface TripExportSnapshot {
+  schema_version: 1;
+  exported_at: string;
+  detail: TripDetail;
+  budget: BudgetReport | null;
+  preflight?: PreflightExportSnapshot | null;
+  execution?: ExecutionExportSnapshot | null;
+  expenses?: ExpenseExportSnapshot | null;
+  reflection?: { plan_version: number; text: string } | null;
+  reservations?: ReservationExportSnapshot | null;
+}
+export interface ReservationExportItem {
+  kind: ReservationKind; title: string; status: ReservationInput['status']; timezone: string;
+  starts_at: string | null; ends_at: string | null; location: string; note: string | null;
+  day_indices: number[]; scope_status: 'matched' | 'outside_trip' | 'time_unknown' | 'plan_timezone_unknown' | 'plan_dates_unknown';
+  linked_day_index: number | null; linked_activity_title: string | null; link_status: 'none' | 'current' | 'missing' | 'outside_export_range';
+}
+export interface ReservationExportSnapshot {
+  plan_version: number; plan_timezone: string | null; scope_day_indices: number[]; notes_included: boolean; entries: ReservationExportItem[];
+}
+export type ExpenseExportItem = Pick<ExpenseEntry, 'category' | 'title' | 'kind' | 'amount' | 'currency' | 'occurred_on' | 'note'>;
+export interface ExpenseExportSnapshot { plan_version: number; entries: ExpenseExportItem[]; }
+export interface ExecutionExportItem {
+  day_index: number; title: string; start_time: string; end_time: string;
+  completed: boolean; completed_at: string | null; needs_recheck: boolean;
+}
+export interface ExecutionExportSnapshot { plan_version: number; items: ExecutionExportItem[]; }
+export type PreflightExportItem = Omit<PreflightItem, 'key' | 'activity_key' | 'message'>;
+export interface PreflightExportSnapshot { plan_version: number; items: PreflightExportItem[]; }
+export interface TripExportDayRange { start: number; end: number; }
+export type PreflightCategory = 'dates' | 'places' | 'opening' | 'reservation' | 'routes' | 'budget' | 'issues';
+export interface PreflightItem {
+  key: string; category: PreflightCategory; title: string; message: string;
+  severity: IssueSeverity; factual_status: 'unknown' | 'conflict' | 'reference';
+  day_index: number | null; activity_key: string | null;
+  checked: boolean; checked_at: string | null; needs_recheck: boolean;
+}
+export interface PreflightReport {
+  plan_version: number; state_token: string; revision: number;
+  items: PreflightItem[]; checked_count: number; notices: string[];
+}
+export interface SavePreflightPayload { state_token: string; item_key: string; checked: boolean; }
+export interface ExecutionItem {
+  day_index: number; activity_key: string; completed: boolean; completed_at: string | null; needs_recheck: boolean;
+}
+export interface ExecutionReport { detail: TripDetail; state_token: string; revision: number; items: ExecutionItem[]; }
+export interface SaveExecutionPayload { state_token: string; day_index: number; activity_key: string; completed: boolean; }
+export interface TripExportOptions {
+  includeBudget: boolean; includeExperiences: boolean; includeNotes: boolean;
+  /** Optional for compatibility with existing local export callers. */
+  includeCosts?: boolean; includeRequirements?: boolean; includeContacts?: boolean; includeNarratives?: boolean;
+  includePreflight?: boolean;
+  includeExecution?: boolean;
+  includeExpenses?: boolean;
+  includeReflection?: boolean;
+  includeReservations?: boolean;
+  includeReservationNotes?: boolean;
+  dayRange?: TripExportDayRange | null;
 }
 
 export interface ReplanResponse {
@@ -410,6 +511,40 @@ export interface PlanVersionRecord {
   duration_ms: number;
   created_at: string;
   issue_count: number;
+}
+
+export interface VersionActivity {
+  day_index: number;
+  key: string;
+  title: string;
+  start_time: string;
+  end_time: string;
+  duration_minutes: number;
+  locked: boolean;
+  schedule_window?: ScheduleWindow | null;
+}
+
+export interface PlanVersionDetail {
+  record: PlanVersionRecord;
+  current_version: number;
+  state_token: string;
+  request: TravelRequest | null;
+  itinerary: Itinerary | null;
+  comparison: {
+    added: VersionActivity[];
+    removed: VersionActivity[];
+    changed: { before: VersionActivity; after: VersionActivity }[];
+    requirements: { field: string; label: string; before: string; after: string }[];
+  };
+  warnings: string[];
+  restorable: boolean;
+  is_sample_notes: boolean;
+  planning_budget?: PlanningBudgetContext | null;
+}
+
+export interface RestoreVersionPayload {
+  expected_current_version: number;
+  state_token: string;
 }
 
 export interface RevisionRecord {
@@ -646,3 +781,150 @@ export interface ImageSearchResponse {
   error_code: string | null;
   error_message: string | null;
 }
+
+
+export interface NoteSourceStatus {
+  provider: string;
+  configured: boolean;
+  connected: boolean | null;
+  logged_in: boolean | null;
+  is_sample_data: boolean;
+  error_code: string | null;
+  message: string;
+}
+export interface NoteLoginQr {
+  image: string | null;
+  expires_in_seconds: number;
+  logged_in: boolean;
+}
+
+export interface RequirementReview {
+  current_version: number;
+  state_token: string;
+  questions: { key: string; title: string; reason: string; options: {
+    key: string; label: string; overrides: PreferenceOverrides | null; accepts_budget: boolean;
+  }[] }[];
+  notices: string[];
+}
+
+export interface ImportExperiencePayload {
+  city: string;
+  place_name: string;
+  title: string;
+  content: string;
+  source_url?: string | null;
+  published_at?: string | null;
+  import_method?: 'text' | 'file';
+  file_name?: string | null;
+}
+export interface ImportedExperienceRecord {
+  id: string;
+  city: string;
+  place_name: string;
+  title: string;
+  excerpt: string;
+  import_method: 'text' | 'file';
+  file_name: string | null;
+  source_url: string | null;
+  published_at: string | null;
+  imported_at: string;
+  source_label: string;
+}
+export interface ImportedExperienceDetail extends ImportedExperienceRecord { content: string; }
+export interface ExperienceListResponse { records: ImportedExperienceRecord[]; total: number; }
+export interface ImportExperienceResponse { record: ImportedExperienceDetail; created: boolean; }
+
+export type BudgetCategoryKey = 'activities' | 'meals' | 'transport' | 'lodging' | 'other';
+export interface ExpenseInput {
+  category: BudgetCategoryKey; title: string; kind: 'expense' | 'refund'; amount: number; currency: string;
+  occurred_on: string | null; note: string;
+}
+export interface ExpenseEntry extends ExpenseInput { id: string; created_at: string; updated_at: string; source: 'user_reported'; }
+export interface SaveExpensePayload { state_token: string; entry: ExpenseInput; }
+export interface BackupPreview {
+  checksum: string; destination: string; start_date: string | null; end_date: string | null; duration_days: number;
+  current_version: number; version_count: number; revision_count: number; activity_count: number;
+  expense_count: number; reservation_count: number; check_count: number; completion_count: number;
+  has_budget: boolean; has_reflection: boolean; warnings: string[];
+}
+export interface BackupImportResult { trip_id: string; detail: TripDetail; reused: boolean; warnings: string[]; }
+export type ReservationKind = 'transport' | 'lodging' | 'ticket' | 'meal' | 'other';
+export interface ReservationInput {
+  kind: ReservationKind; title: string; status: 'pending' | 'confirmed' | 'cancelled'; timezone: string;
+  starts_at: string | null; ends_at: string | null; location: string; note: string;
+  day_index: number | null; activity_key: string | null;
+}
+export interface ReservationEntry extends ReservationInput { id: string; created_at: string; updated_at: string; source: 'user_reported'; }
+export interface ReservationReport {
+  detail: TripDetail; state_token: string; revision: number; plan_timezone: string | null;
+  entries: ReservationEntry[]; issues: { code: string; entry_ids: string[]; message: string; conflict: boolean }[]; max_entries: number;
+}
+export interface SaveReservationPayload { state_token: string; entry: ReservationInput; }
+export interface RecapReport {
+  detail: TripDetail; state_token: string; revision: number; entries: ExpenseEntry[]; reflection: string;
+  totals: { currency: string; expense_total: number; refund_total: number; net_total: number; record_count: number }[];
+  currency: string; included_recorded_net: number | null; budget_excess: number | null;
+  comparisons: { category: BudgetCategoryKey; label: string; included: boolean; estimate: number | null;
+    recorded_net: number | null; recorded_minus_estimate: number | null }[];
+  activity_count: number; recorded_completed: number; pending_recheck: number; max_entries: number;
+}
+export type BudgetAmounts = Record<BudgetCategoryKey, number | null>;
+export interface BudgetReport {
+  currency: string;
+  state_token: string;
+  revision: number;
+  categories: { category: BudgetCategoryKey; label: string; included: boolean; amount: number | null; source: 'user_estimate' | 'unknown'; evidence?: BudgetEvidenceRecord | null; applicability?: BudgetApplicability; line_items_known_total?: number | null; line_items_complete?: boolean | null }[];
+  known_total: number | null;
+  budget: number | null;
+  excess: number | null;
+  difference: number | null;
+  complete: boolean;
+  missing_categories: string[];
+  saved_currency: string | null;
+  saved_amounts: BudgetAmounts;
+  planning_budget?: PlanningBudgetContext | null;
+  notices: string[];
+  planning_blockers?: string[];
+}
+export interface SaveBudgetPayload { state_token: string; currency: string; amounts: BudgetAmounts; evidence?: Partial<Record<BudgetCategoryKey, BudgetEvidenceInput>>; }
+
+export interface PlanningBudgetContext {
+  currency: string;
+  total_budget: number;
+  fixed_known_total: number;
+  fixed_unknown_categories: string[];
+  fixed_partial_categories?: string[];
+  activity_limit: number;
+  requested_activity_limit: number | null;
+  fixed_excess: number;
+  expense_revision: number;
+  source: 'user_estimate';
+  quote_basis: 'unknown';
+  evidence?: Partial<Record<BudgetCategoryKey, BudgetEvidenceRecord>>;
+  amounts?: BudgetAmounts | null;
+}
+
+export interface BudgetCitationInput {
+  source_label: string;
+  source_url: string | null;
+  checked_on: string | null;
+  note: string | null;
+  pricing?: BudgetPricing | null;
+  valid_from?: string | null;
+  valid_until?: string | null;
+}
+export interface BudgetLineItem extends BudgetCitationInput { label: string; usage_start?: string | null; usage_end?: string | null; }
+export interface BudgetEvidenceInput extends BudgetCitationInput { line_items?: BudgetLineItem[]; }
+export interface BudgetPricing { unit: 'person' | 'person_day' | 'room_night' | 'ride' | 'item'; unit_price: number; quantity: number; }
+export type BudgetApplicability = 'unknown' | 'travel_dates_unknown' | 'partial_range' | 'within_range' | 'outside_range';
+export interface BudgetEvidenceRecord extends BudgetEvidenceInput {
+  recorded_at: string;
+  verification: 'user_reported';
+}
+export interface BudgetCitationDraft {
+  source_label: string; source_url: string; checked_on: string; note: string;
+  pricing_unit: BudgetPricing['unit'] | ''; unit_price: string; quantity: string;
+  valid_from: string; valid_until: string;
+}
+export interface BudgetLineItemDraft extends BudgetCitationDraft { key: string; label: string; usage_start: string; usage_end: string; }
+export type BudgetEvidenceDrafts = Record<BudgetCategoryKey, BudgetCitationDraft & { line_items: BudgetLineItemDraft[] }>;

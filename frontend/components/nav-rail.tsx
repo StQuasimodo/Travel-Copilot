@@ -1,6 +1,6 @@
 'use client';
 
-import { BookMarked, Library, Map as MapIcon, NotebookPen } from 'lucide-react';
+import { BookMarked, Library, Map as MapIcon, NotebookPen, Settings2 } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
@@ -55,28 +55,26 @@ export function NavRail() {
     },
     { key: 'map', label: '地图', icon: MapIcon, action: 'toggle-panel' },
     { key: 'experiences', label: '经验库', icon: BookMarked, href: '/experiences' },
-    { key: 'library', label: '收藏', icon: Library, href: '/trips' },
+    { key: 'library', label: '行程库', icon: Library, href: '/trips' },
   ];
 
   const isActive = (item: RailItem): boolean => {
-    if (item.href === '/experiences') return pathname.startsWith('/experiences');
-    if (item.href === '/trips') {
-      return pathname === '/trips' || (pathname.startsWith('/trips/') && pathname !== '/trips/new');
-    }
     if (item.key === 'itinerary') return onPlanner;
+    if (item.key === 'library') return pathname === '/trips';
+    if (item.href === '/experiences') return pathname.startsWith('/experiences');
     return false;
   };
 
   return (
     <nav
       aria-label="工作区导航"
-      className="fixed left-0 top-14 bottom-0 z-20 hidden w-16 flex-col items-center gap-1 border-r border-line bg-surface/70 py-3 backdrop-blur-md md:flex"
+      className="workspace-rail fixed left-0 top-14 bottom-0 z-20 hidden flex-col gap-1 bg-page/55 px-2 py-3 backdrop-blur-xl md:flex"
     >
       {items.map((item) => {
         const active = isActive(item);
         const Icon = item.icon;
         const common =
-          'group relative flex w-14 flex-col items-center gap-1 rounded-xl px-1 py-2 transition-colors duration-150';
+          'rail-item group relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2.5 transition-colors duration-150';
 
         // 「地图」是动作而非链接：在没有行程上下文时禁用，并说明原因
         if (item.action === 'toggle-panel') {
@@ -102,8 +100,8 @@ export function NavRail() {
                   : 'text-fg-muted hover:bg-surface-2 hover:text-fg',
               )}
             >
-              <Icon className="size-5" aria-hidden />
-              <span className="text-[10px] leading-none">地图</span>
+              <Icon className="size-4 shrink-0" aria-hidden />
+              <span className="text-[11px] leading-none">地图</span>
             </button>
           );
         }
@@ -121,8 +119,8 @@ export function NavRail() {
                 : 'text-fg-muted hover:bg-surface-2 hover:text-fg',
             )}
           >
-            <Icon className="size-5" aria-hidden />
-            <span className={cn('text-[10px] leading-none', active && 'font-medium')}>
+            <Icon className="size-4 shrink-0" aria-hidden />
+            <span className={cn('text-[11px] leading-none', active && 'font-medium')}>
               {item.label}
             </span>
             {/* 选中指示条：比整块高亮更克制，也不会与地图争夺注意力 */}
@@ -135,6 +133,7 @@ export function NavRail() {
           </Link>
         );
       })}
+      <Link href="/account" className="rail-item mt-auto flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-[11px] text-fg-muted hover:bg-surface-2"><Settings2 className="size-4 shrink-0" aria-hidden /><span>账号设置</span></Link>
     </nav>
   );
 }

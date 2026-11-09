@@ -15,6 +15,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  viewportFit: 'cover',
   // 浏览器地址栏配色：浅色与深色各给一个，跟随 data-theme 由浏览器自行选择
   themeColor: [
     { media: '(prefers-color-scheme: light)', color: '#f5f8fc' },
@@ -36,7 +37,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <NavRail />
         {/* 手机端底部标签栏是固定定位的，这里预留出它的高度，
             避免最后一段内容被遮挡 */}
-        <div className="pb-16 md:pb-0 md:pl-16">{children}</div>
+        <div className="app-shell pb-[var(--mobile-nav-height)] md:pb-0">{children}</div>
         <MobileTabBar />
       </body>
     </html>

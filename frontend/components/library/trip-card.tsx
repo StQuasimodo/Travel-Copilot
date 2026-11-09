@@ -79,7 +79,7 @@ export function TripCard({
           <dd className="tabular text-fg">{budgetText}</dd>
         </div>
         <div className="flex gap-1.5">
-          <dt>预计费用</dt>
+          <dt>已知费用小计</dt>
           <dd className={trip.estimated_total_cost === null ? 'text-fg-muted' : 'tabular text-fg'}>
             {costText}
           </dd>
@@ -92,9 +92,12 @@ export function TripCard({
           </dd>
         </div>
       </dl>
+      {trip.estimated_total_cost !== null ? (
+        <p className="mt-1.5 text-[11px] leading-relaxed text-fg-muted">包含估算；未知支出未计入，并非整趟总价。</p>
+      ) : null}
 
       {confirming ? (
-        <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger-500/30 bg-danger-soft px-3 py-2">
+        <div className="relative z-10 mt-3 flex flex-wrap items-center justify-between gap-2 rounded-md border border-danger/30 bg-danger-soft px-3 py-2">
           <p className="min-w-0 text-[12px] leading-relaxed text-danger-fg">
             删除「{trip.destination}」后无法恢复，确认删除？
           </p>

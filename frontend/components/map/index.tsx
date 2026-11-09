@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { AmapView } from '@/components/map/amap-view';
 import { MapLibreView } from '@/components/map/maplibre-view';
@@ -32,43 +32,12 @@ export interface MapRendererProps {
   height?: number;
 }
 
-/**
- * 紧凑形态的无 Key 提示：默认只显示一行结论，原因按需展开。
- *
- * 用于手机端地图模式 —— 那里地图是主视图，完整说明会占掉近三分之一屏；
- * 但"为什么没有真实地点与路线"是必须能被查到的信息，所以折叠而不是删除。
- */
-function BasemapNoticeCollapsed({ hint }: { hint: string }) {
-  const [open, setOpen] = useState(false);
-  return (
-    <div className="rounded-md border border-warning-500/30 bg-warning-soft px-3 py-2">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[12px] font-medium text-warning-fg">当前为无 Key 地图模式</p>
-        <button
-          type="button"
-          onClick={() => setOpen((value) => !value)}
-          aria-expanded={open}
-          className="min-h-8 shrink-0 text-[11px] font-medium text-warning-fg underline-offset-2 hover:underline"
-        >
-          {open ? '收起原因' : '为什么'}
-        </button>
-      </div>
-      {open ? (
-        <p className="mt-1.5 text-[12px] leading-relaxed text-fg-muted">{hint}</p>
-      ) : (
-        <p className="mt-0.5 text-[11px] text-fg-muted">底图与已有坐标正常显示，检索与路线需要 Key。</p>
-      )}
-    </div>
-  );
-}
-
 export function MapView({
   activities,
   selectedKey,
   onSelectActivity,
   className,
   height = 420,
-  variant = 'full',
 }: MapRendererProps & { variant?: 'full' | 'compact' }) {
   const [config, setConfig] = useState<ActiveMapConfig | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -87,6 +56,12 @@ export function MapView({
     };
   }, []);
 
+  const browser = config?.browser_config;
+  const defaultCenter = useMemo(() => parseCenter(browser?.default_center as string | undefined), [browser?.default_center]);
+  const tile = useMemo(() => browser?.tile_url_template ? {
+    urlTemplate: browser.tile_url_template, attribution: browser.tile_attribution ?? '', maxZoom: browser.tile_max_zoom ?? 19,
+  } : null, [browser?.tile_url_template, browser?.tile_attribution, browser?.tile_max_zoom]);
+
   if (error) {
     return (
       <Alert tone="danger" title="地图配置获取失败" className={className}>
@@ -104,8 +79,7 @@ export function MapView({
     );
   }
 
-  const browser = config.browser_config ?? {};
-  const renderer = browser.renderer ?? 'maplibre';
+  const renderer = browser?.renderer ?? 'maplibre';
   const useAmap = renderer === 'amap' && config.capabilities.browser_configured;
 
   if (useAmap) {
@@ -120,38 +94,8 @@ export function MapView({
     );
   }
 
-  const defaultCenter = parseCenter(browser.default_center as string | undefined);
-  const tile = browser.tile_url_template
-    ? {
-        urlTemplate: browser.tile_url_template,
-        attribution: browser.tile_attribution ?? '',
-        maxZoom: browser.tile_max_zoom ?? 19,
-      }
-    : null;
-
   return (
-    <div className={cn('space-y-2', className)}>
-      {/*
-       * 降级说明必须显式可见：用户要知道"底图能用，但检索与路线需要 Key"。
-       *
-       * variant='compact' 用于手机端地图模式：那里地图是主视图，
-       * 完整说明会占掉近三分之一屏。但信息不能删 —— 它解释了为什么没有
-       * 真实地点与路线。因此折叠为一行结论，原因可展开查看。
-       */}
-      {config.degraded && config.hint ? (
-        variant === 'compact' ? (
-          <BasemapNoticeCollapsed hint={config.hint} />
-        ) : (
-          <Alert tone="config" title="当前为无 Key 地图模式">
-            <p>{config.hint}</p>
-          </Alert>
-        )
-      ) : null}
-      {!config.degraded && config.hint ? (
-        <Alert tone="info" title="地图提示">
-          <p>{config.hint}</p>
-        </Alert>
-      ) : null}
+    <div className={cn('relative', className)}>
       <MapLibreView
         activities={activities}
         selectedKey={selectedKey}
@@ -162,6 +106,8 @@ export function MapView({
         sourceCoordSystem={(config.coordinate_system as CoordSystem) ?? 'gcj02'}
         tile={tile}
         defaultCenter={defaultCenter}
+        notice={config.hint}
+        noticeTitle={config.degraded ? '底图可用 · 地点与路线能力受限' : '地图来源与能力'}
       />
     </div>
   );

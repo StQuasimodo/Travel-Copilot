@@ -108,7 +108,7 @@ export function MealPlanPanel({
         <div className="flex items-center gap-2">
           <UtensilsCrossed className="size-4 text-fg-subtle" aria-hidden />
           <h2 className="text-base font-semibold text-fg">饮食安排</h2>
-          <Badge tone="neutral">{day.date.slice(5)}</Badge>
+          <Badge tone="neutral">{day.date?.slice(5) ?? '日期未定'}</Badge>
         </div>
         <p className="tabular text-[12px] text-fg-muted">
           {knownCount > 0 ? `已知费用合计 ${formatMoney(knownTotal, currency)}` : '费用未知'}
@@ -219,7 +219,7 @@ export function MealPlanPanel({
                           type="button"
                           onClick={() => setExpandedKey(expanded ? null : activity.key)}
                           aria-expanded={expanded}
-                          className="text-[11px] font-medium text-brand hover:text-brand"
+                          className="inline-flex min-h-9 items-center rounded-lg px-2 text-[12px] font-medium text-brand hover:bg-brand-soft"
                         >
                           {expanded ? '收起依据' : '查看依据'}
                         </button>
@@ -261,7 +261,8 @@ export function MealPlanPanel({
 
 function describeCostSource(source: string): string {
   const labels: Record<string, string> = {
-    amap_poi: '来自 POI 数据',
+    amap_poi: '来自高德 POI 报价',
+    baidu_poi: '来自百度 POI 报价',
     llm_estimate: '模型估算',
     rule: '规则估算',
     unknown: '来源未知',

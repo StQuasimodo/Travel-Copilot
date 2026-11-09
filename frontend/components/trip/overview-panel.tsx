@@ -22,9 +22,10 @@ import {
   formatDateRange,
   formatDistance,
   formatDuration,
+  describeTransitTime,
   formatMoney,
-  percent,
 } from '@/lib/format';
+import { budgetStatus } from '@/lib/budget-status';
 import type { TripDetail } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
@@ -50,10 +51,8 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
 
   const budget = summary.total_budget;
   const estimated = summary.estimated_total_cost;
-  // 只有两个数都存在时才能算比例与差额，否则一律显示"无法比较"
-  const usage = budget !== null && budget > 0 && estimated !== null ? percent(estimated, budget) : null;
-  const overBudget = usage !== null && usage > 100;
-  const difference = budget !== null && estimated !== null ? budget - estimated : null;
+  const { excess, knownShare: usage, progress } = budgetStatus(budget, estimated);
+  const overBudget = excess !== null && excess > 0;
 
   const budgetScope = [
     request.budget_includes_transport ? '含交通' : '不含交通',
@@ -133,34 +132,34 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
           <Card className="space-y-3">
             <div className="flex items-center gap-2">
               <Wallet className="size-4 text-fg-muted" />
-              <h3 className="text-sm font-semibold text-fg">预算与预计费用</h3>
+              <h3 className="text-sm font-semibold text-fg">预算与已知费用</h3>
             </div>
 
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
               <Stat
                 label="总预算"
                 value={budget === null ? '未设置' : formatMoney(budget, currency)}
-                hint={budget === null ? `未设置预算，无法判断是否超支（口径：${budgetScope}）` : `口径：${budgetScope}`}
+                hint={budget === null ? `未设置预算，无法判断是否超支（口径：${budgetScope}）` : request.budget_scope === 'per_person' ? `每人 ${formatMoney(request.budget_per_person ?? 0, currency)} × ${summary.traveler_count} 人；${budgetScope}` : `整趟总预算；${budgetScope}`}
               />
               <Stat
-                label="预计费用"
-                value={estimated === null ? '未能估算' : formatMoney(estimated, currency)}
-                tone={overBudget ? 'warning' : 'accent'}
+                label="已知费用小计"
+                value={estimated === null ? '费用未知' : formatMoney(estimated, currency)}
+                tone={overBudget ? 'warning' : 'default'}
                 hint={
                   estimated === null
-                    ? '费用信息不足，未能估算'
-                    : '仅汇总来源明确的费用项，未知费用不计入'
+                    ? '暂无带金额的费用记录，未知不等于免费'
+                    : '包含规则估算；仅为已记录部分，并非整趟总价'
                 }
               />
               <Stat
-                label="预算差额"
+                label="预算判断"
                 value={
-                  difference === null
-                    ? '无法比较'
-                    : `${difference < 0 ? '超支 ' : '剩余 '}${formatMoney(Math.abs(difference), currency)}`
+                  overBudget
+                    ? `已知费用已超 ${formatMoney(excess, currency)}`
+                    : '总支出尚无法判断'
                 }
-                tone={difference !== null && difference < 0 ? 'warning' : 'default'}
-                hint={difference === null ? '缺少预算或费用数据，不做推测' : undefined}
+                tone={overBudget ? 'warning' : 'default'}
+                hint={overBudget ? '未知费用尚未计入，实际超支可能更多' : '未知费用未计入，不据此推算剩余预算'}
               />
             </div>
 
@@ -168,7 +167,7 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
               // 进度条宽度是运行时数值，只能走内联样式
               <div className="space-y-1">
                 <div className="flex items-center justify-between text-[12px] text-fg-muted">
-                  <span>预计费用占总预算</span>
+                  <span>已知费用占总预算</span>
                   <span
                     className={cn(
                       'tabular font-medium',
@@ -181,30 +180,37 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
                 <div
                   className="h-2 w-full overflow-hidden rounded-full bg-surface-2"
                   role="progressbar"
-                  aria-label="预计费用占总预算的比例"
-                  aria-valuenow={usage}
+                  aria-label="已知费用占总预算的比例"
+                  aria-valuenow={progress ?? 0}
+                  aria-valuetext={`已知费用占预算 ${usage}%；未知费用未计入`}
                   aria-valuemin={0}
                   aria-valuemax={100}
                 >
                   <div
-                    className={cn('h-full rounded-full', overBudget ? 'bg-warning-500' : 'bg-brand')}
-                    style={{ width: `${Math.min(usage, 100)}%` }}
+                    className={cn('h-full rounded-full', overBudget ? 'bg-warning' : 'bg-brand')}
+                    style={{ width: `${progress}%` }}
                   />
                 </div>
               </div>
             ) : null}
 
             {estimated === null ? (
-              <p className="rounded-lg border border-warning-500/30 bg-warning-soft px-3 py-2 text-[12px] leading-relaxed text-warning-fg">
+              <p className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] leading-relaxed text-warning-fg">
                 费用信息不足，未能估算。没有任何可核实的费用字段时，我们不会用 0
                 或猜测值填充，也不会给出看似精确的总价。
               </p>
             ) : (
               <p className="text-[12px] leading-relaxed text-fg-muted">
-                预计费用只对来源明确的字段求和（高德 POI 门票、规则估算的交通与餐饮等）；
-                来源未知或缺失的费用不计入，因此实际花费可能更高。
+                已知费用仅汇总同币种的地图报价与规则估算；报价计价口径仍需核实。
+                交通耗时不能换算成车费；住宿、未定价活动及其他缺失支出均未完整覆盖，实际花费可能更高。
               </p>
             )}
+            {request.budget_includes_transport || request.budget_includes_lodging ? (
+              <p className="rounded-lg border border-warning/30 bg-warning-soft px-3 py-2 text-[12px] leading-relaxed text-warning-fg">
+                你要求预算包含{[request.budget_includes_transport ? '交通' : '', request.budget_includes_lodging ? '住宿' : ''].filter(Boolean).join('、')}，
+                当前尚未完整估价；这些费用不会因未计入小计而视为零。
+              </p>
+            ) : null}
           </Card>
 
           <Card className="space-y-3">
@@ -279,7 +285,7 @@ export function OverviewPanel({ detail, onSelectDay, className }: OverviewPanelP
                         <span className="mx-1 text-fg-subtle">·</span>
                         活动 {formatDuration(day.summary.total_activity_minutes)}
                         <span className="mx-1 text-fg-subtle">·</span>
-                        交通 {formatDuration(day.summary.total_transit_minutes)}
+                        {describeTransitTime(day)}
                         <span className="mx-1 text-fg-subtle">·</span>
                         步行 {formatDistance(day.summary.estimated_walking_meters)}
                         <span className="mx-1 text-fg-subtle">·</span>

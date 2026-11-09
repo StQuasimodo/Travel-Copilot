@@ -3,7 +3,7 @@
  * utils.ts 放计算与标签映射，format.ts 只负责"把值变成给人看的字符串"。
  */
 
-import type { CostEstimate, IssueSeverity, Pace, TransitMode, WalkingTolerance } from './types';
+import type { DayPlan, CostEstimate, IssueSeverity, Pace, TransitMode, WalkingTolerance } from './types';
 
 export function formatDuration(minutes: number | null | undefined): string {
   if (minutes === null || minutes === undefined || minutes < 0) return '未知';
@@ -24,21 +24,23 @@ export function formatDistance(meters: number | null | undefined): string {
 export function formatMoney(amount: number | null | undefined, currency = 'CNY'): string {
   if (amount === null || amount === undefined) return '未知';
   const symbol = currency === 'CNY' ? '¥' : `${currency} `;
-  return `${symbol}${amount.toLocaleString('zh-CN', { maximumFractionDigits: 0 })}`;
+  return `${symbol}${amount.toLocaleString('zh-CN', { maximumFractionDigits: 2 })}`;
 }
 
 export function formatClockRange(start: string, end: string): string {
   return `${start} – ${end}`;
 }
 
-export function formatDateLabel(iso: string): string {
+export function formatDateLabel(iso: string | null): string {
+  if (!iso) return '日期未定';
   const date = new Date(`${iso}T00:00:00`);
   if (Number.isNaN(date.getTime())) return iso;
   const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
   return `${date.getMonth() + 1} 月 ${date.getDate()} 日 ${weekdays[date.getDay()]}`;
 }
 
-export function formatDateRange(start: string, end: string): string {
+export function formatDateRange(start: string | null, end: string | null): string {
+  if (!start || !end) return '日期未定';
   if (start === end) return formatDateLabel(start);
   return `${formatDateLabel(start)} — ${formatDateLabel(end)}`;
 }
@@ -118,9 +120,11 @@ export function describeCost(cost: CostEstimate): string {
   if (cost.amount === null) return '费用未知';
   const sourceLabels: Record<string, string> = {
     amap_poi: '高德 POI 数据',
+    baidu_poi: '百度 POI 数据',
     llm_estimate: '模型估算',
     rule: '规则估算',
     unknown: '来源未知',
+    backup: '备份文件，未经重新核价',
   };
   return `${formatMoney(cost.amount, cost.currency)} · ${sourceLabels[cost.source] ?? cost.source}`;
 }
@@ -140,4 +144,39 @@ export function truncate(value: string, max: number): string {
 export function percent(value: number, total: number): number {
   if (total <= 0) return 0;
   return Math.round((value / total) * 100);
+}
+
+/** 汇总值仅表示已知部分；缺失路段不能被表述为零通勤。 */
+export function describeTransitTime(day: DayPlan): string {
+  const visits = day.activities.filter(activity => activity.place !== null);
+  const unknown = day.activities.some(activity => activity.kind === 'transit' && activity.reason_source === 'backup') || visits.some((activity, index) => {
+    const leg = activity.transit_from_previous;
+    if (leg) return !leg.verified || leg.duration_minutes === null;
+    if (index === 0) return false;
+    const previous = visits[index - 1].place;
+    return previous?.provider !== activity.place?.provider ||
+      previous?.provider_place_id !== activity.place?.provider_place_id;
+  });
+  const duration = formatDuration(day.summary.total_transit_minutes);
+  if (unknown) {
+    return day.summary.total_transit_minutes > 0
+      ? `已知交通 ${duration}，另有路段未知`
+      : '交通耗时未知';
+  }
+  if (day.summary.total_transit_minutes === 0 && !visits.some(activity => activity.transit_from_previous)) {
+    return '暂无跨地点交通';
+  }
+  return `已知交通 ${duration}`;
+}
+
+/** 只允许可跳转的网页来源；历史记录中的脚本或本地协议不进入链接。 */
+export function safeSourceUrl(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    const parsed = new URL(value);
+    return ['http:', 'https:'].includes(parsed.protocol) && !parsed.username && !parsed.password
+      ? parsed.href : null;
+  } catch {
+    return null;
+  }
 }

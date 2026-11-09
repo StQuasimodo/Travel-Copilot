@@ -16,14 +16,17 @@
  */
 
 import { spawn } from 'node:child_process';
-import { mkdir, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { tmpdir } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 
 const BASE = process.env.UI_BASE_URL || 'http://localhost:3000';
 const PORT = Number(process.env.UI_DEBUG_PORT || 9633);
-const BROWSER = process.env.UI_BROWSER || 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const SHOT_DIR = path.join(process.cwd(), 'scripts', 'screenshots');
+const BROWSER = process.env.UI_BROWSER || (process.platform === 'linux' ? '/usr/bin/chromium' : 'C:/Program Files/Google/Chrome/Application/chrome.exe');
+const SHOT_DIR = process.env.UI_SCREENSHOT_DIR || path.join(process.cwd(), 'scripts', 'screenshots');
+const profile = await mkdtemp(path.join(tmpdir(), 'travel-workbench-'));
+let ws;
 
 const tripId = process.argv.includes('--trip')
   ? process.argv[process.argv.indexOf('--trip') + 1]
@@ -31,18 +34,22 @@ const tripId = process.argv.includes('--trip')
 
 const sleep = (ms) => delay(ms);
 const consoleErrors = [];
+const pageErrors = [];
+let launchError;
 
 /**
  * 被测视口。
  *
  * expectedLayout：
- * - 'overlay' —— 桌面与平板：地图铺满 + 左侧悬浮面板
- * - 'stacked' —— 手机：地图主视口 + 底部抽屉，面板不悬浮
+ * - 'overlay' —— ≥1024px：地图铺满 + 左侧悬浮面板
+ * - 'stacked' —— 768px 平板堆叠；手机：地图主视口 + 底部抽屉，面板不悬浮
  */
 const VIEWPORTS = [
   { name: '宽屏', width: 1440, height: 900, mobile: false, expectedLayout: 'overlay' },
   { name: '笔记本', width: 1280, height: 800, mobile: false, expectedLayout: 'overlay' },
   { name: '平板', width: 1024, height: 800, mobile: false, expectedLayout: 'overlay' },
+  { name: '小平板', width: 768, height: 1024, mobile: false, expectedLayout: 'stacked' },
+  { name: '窄手机', width: 360, height: 800, mobile: true, expectedLayout: 'stacked' },
   { name: '手机', width: 390, height: 844, mobile: true, expectedLayout: 'stacked' },
 ];
 
@@ -50,17 +57,19 @@ const child = spawn(
   BROWSER,
   [
     `--remote-debugging-port=${PORT}`,
-    `--user-data-dir=${path.join(process.cwd(), 'scripts', '.chrome-workbench-profile')}`,
+    `--user-data-dir=${profile}`,
     '--headless=new',
     '--no-first-run',
-    '--disable-gpu',
-    '--use-gl=swiftshader',
+    ...(process.platform === 'linux' ? ['--no-sandbox'] : []),
+    '--use-angle=swiftshader',
     '--enable-unsafe-swiftshader',
     '--window-size=1440,900',
     'about:blank',
   ],
   { stdio: 'ignore' },
 );
+
+child.on('error', error => { launchError = error; });
 
 const PROBE = `(() => {
   const doc = document.documentElement;
@@ -85,15 +94,16 @@ const PROBE = `(() => {
   const panelRect = rect(panel);
   const workspaceRect = rect(workspace);
 
-  /*
-   * 地图是否铺满：直接比画布高度与视口可用高度。
-   *
-   * 不能再用"画布 >= 工作区"来判断：工作区 section 现在只是定位锚点，
-   * 高度为 0，任何尺寸都能满足该条件 —— 判定会永久为真，
-   * 实测正是这个缺陷漏掉了"画布只有 300px"的问题。
-   */
-  const mapFillsWorkspace =
-    Boolean(canvasRect) && canvasRect.height >= window.innerHeight - 80;
+  // 提示、图例与画布共享可用高度；必须同时检查四条边，不能仅判断画布高度。
+  const frameRect = rect(document.querySelector('.map-fill'));
+  const mapFillsWorkspace = Boolean(frameRect && canvasRect) &&
+    frameRect.top >= 54 && frameRect.bottom <= innerHeight + 2 &&
+    frameRect.height >= innerHeight - 80 &&
+    canvasRect.width >= frameRect.width - 4 && canvasRect.height >= innerHeight * 0.45;
+  const canvasWithinViewport = Boolean(canvasRect) && canvasRect.top >= 54 &&
+    canvasRect.bottom <= innerHeight + 2 && canvasRect.left >= 0 && canvasRect.right <= innerWidth + 2;
+  const dateEditor = document.querySelector('#trip-start-date');
+  const dateEditorVisible = Boolean(dateEditor?.checkVisibility());
 
   // 面板是否浮在地图左侧：左边缘贴近工作区左边，右边缘明显在地图右边之内
   const panelOnLeft =
@@ -138,6 +148,8 @@ const PROBE = `(() => {
     panelWithinViewport,
     panelScrollable,
     mapFillsWorkspace,
+    canvasWithinViewport,
+    dateEditorVisible,
     panelOnLeft,
     panelOverlapsMap,
     tabBarVisible,
@@ -153,6 +165,7 @@ try {
 
   let targets;
   for (let i = 0; i < 40; i += 1) {
+    if (launchError) throw launchError;
     await sleep(500);
     try {
       targets = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
@@ -165,7 +178,7 @@ try {
     throw new Error(`浏览器未能在 20 秒内就绪（端口 ${PORT}）`);
   }
   const page = targets.find((t) => t.type === 'page');
-  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  ws = new WebSocket(page.webSocketDebuggerUrl);
   await new Promise((resolve) => ws.addEventListener('open', resolve, { once: true }));
 
   let id = 0;
@@ -177,6 +190,7 @@ try {
       pending.delete(msg.id);
       return;
     }
+    if (msg.method === 'Runtime.exceptionThrown') pageErrors.push(msg.params.exceptionDetails.text);
     if (msg.method === 'Runtime.consoleAPICalled' && msg.params.type === 'error') {
       consoleErrors.push(
         (msg.params.args || []).map((a) => a.value ?? a.description ?? '').join(' ').slice(0, 160),
@@ -268,7 +282,9 @@ try {
     checks.push([`${label} 无横向溢出`, probe.overflow <= 0]);
 
     if (viewport.expectedLayout === 'overlay') {
-      checks.push([`${label} 地图铺满工作区`, probe.mapFillsWorkspace === true]);
+      checks.push([`${label} 地图工作区铺满可用高度`, probe.mapFillsWorkspace === true]);
+      checks.push([`${label} 画布四边均在视口内`, probe.canvasWithinViewport === true]);
+      checks.push([`${label} 日期编辑入口可见`, probe.dateEditorVisible === true]);
       checks.push([`${label} 存在悬浮行程面板`, probe.hasPanel === true]);
       checks.push([
         `${label} 面板宽度在 360–420px`,
@@ -278,17 +294,20 @@ try {
       checks.push([`${label} 面板叠在地图之上（毛玻璃前提）`, probe.panelOverlapsMap === true]);
       checks.push([`${label} 面板底部不超出视口`, probe.panelWithinViewport === true]);
     } else {
-      checks.push([`${label} 保留底部标签栏`, probe.tabBarVisible === true]);
+      checks.push([`${label} 标签栏符合断点`, probe.tabBarVisible === viewport.mobile]);
+      checks.push([`${label} 日期编辑符合模式`, probe.dateEditorVisible === !viewport.mobile]);
       // 手机地图模式下地图应当有真实尺寸（不是 0×0）
       checks.push([
         `${label} 地图模式下地图已渲染（${probe.canvasSize}）`,
         probe.canvasSize !== '无' && !probe.canvasSize.startsWith('0×'),
       ]);
       checks.push([`${label} 地图宽度接近视口宽度`, probe.canvasWidth >= 320]);
-      checks.push([`${label} 存在底部行程抽屉`, probe.drawerVisible === true]);
+      checks.push([`${label} 底部抽屉符合断点`, probe.drawerVisible === viewport.mobile]);
     }
   }
-  checks.push(['无控制台错误', consoleErrors.length === 0]);
+  checks.push(['无未捕获页面异常', pageErrors.length === 0]);
+  checks.push(['无应用控制台错误', consoleErrors.length === 0]);
+  await writeFile(path.join(SHOT_DIR, 'workbench-results.json'), JSON.stringify({ results, checks, consoleErrors, pageErrors }, null, 2));
 
   console.log('');
   let allPass = true;
@@ -299,11 +318,12 @@ try {
   console.log('');
   console.log(
     allPass
-      ? '通过：桌面与平板为全屏地图 + 左侧悬浮面板，手机端保留抽屉式堆叠。'
+      ? '通过：桌面地图浮层、平板堆叠与手机模式的几何布局检查；底图网络连通性需单独验收。'
       : '存在未通过项：工作台布局不符合预期。',
   );
   process.exitCode = allPass ? 0 : 1;
 } finally {
+  ws?.close();
   try {
     child.kill();
   } catch {

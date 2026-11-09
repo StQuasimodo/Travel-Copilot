@@ -18,6 +18,26 @@
   color-scheme: light;
 
   /* 页面与表面：层次靠 surface 梯度 + 边框，而不是重阴影 */
+  --workspace-rail-width: 0px;
+  --workspace-panel-width: 430px;
+  --photo-fg: #ffffff;
+  --cover-scrim: rgb(11 17 32 / 0.65);
+  --mobile-nav-height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+  --map-land: #eef3f9;
+  --map-water: #b8dfee;
+  --map-park: #dfedde;
+  --map-building: #dde5ee;
+  --map-road: #ffffff;
+  --map-road-edge: #c3d2e4;
+  --map-label: #475569;
+  --map-label-halo: #ffffff;
+  --kind-sightseeing-fg: #ffffff;
+  --kind-meal-fg: #0b1120;
+  --kind-transit-fg: #0b1120;
+  --kind-rest-fg: #ffffff;
+  --kind-shopping-fg: #0b1120;
+  --kind-entertainment-fg: #0b1120;
+  --kind-lodging-fg: #ffffff;
   --page: #f5f8fc;
   --surface: #ffffff;
   --surface-2: #eef3f9;
@@ -26,8 +46,8 @@
 
   /* 文字 */
   --fg: #0f172a;
-  --fg-muted: #64748b;
-  --fg-subtle: #94a3b8;
+  --fg-muted: #475569;
+  --fg-subtle: #52627a;
   --fg-inverse: #ffffff;
 
   /* 边框与分隔 */
@@ -68,9 +88,9 @@
 
   /* 活动类型配色（时间轴与地图共用，保证两处一致） */
   --kind-sightseeing: #2563eb;
-  --kind-meal: #18b6a4;
+  --kind-meal: #d98a32;
   --kind-transit: #94a3b8;
-  --kind-rest: #8b5cf6;
+  --kind-rest: #1c7d6b;
   --kind-shopping: #f59e0b;
   --kind-entertainment: #ec4899;
   --kind-lodging: #64748b;
@@ -87,6 +107,17 @@
 /* ── 深色主题 ──────────────────────────────────────────── */
 [data-theme='dark'] {
   color-scheme: dark;
+  --map-land: #111c2e;
+  --map-water: #0b2942;
+  --map-park: #19372f;
+  --map-building: #1c2a3d;
+  --map-road: #455b74;
+  --map-road-edge: #27394f;
+  --map-label: #c7d7eb;
+  --map-label-halo: #111c2e;
+  --kind-sightseeing-fg: #0b1120;
+  --kind-rest-fg: #0b1120;
+  --kind-lodging-fg: #0b1120;
 
   --page: #0b1120;
   --surface: #111827;
@@ -96,7 +127,7 @@
 
   --fg: #f1f5f9;
   --fg-muted: #94a3b8;
-  --fg-subtle: #64748b;
+  --fg-subtle: #899db8;
   --fg-inverse: #0b1120;
 
   --line: #263449;
@@ -132,9 +163,9 @@
   --glass-shadow-lg: 0 20px 56px -16px rgb(0 0 0 / 0.65);
 
   --kind-sightseeing: #7aa7ff;
-  --kind-meal: #42d9c3;
+  --kind-meal: #eaa25b;
   --kind-transit: #64748b;
-  --kind-rest: #a78bfa;
+  --kind-rest: #62b6a8;
   --kind-shopping: #fbbf24;
   --kind-entertainment: #f472b6;
   --kind-lodging: #94a3b8;
@@ -419,19 +450,7 @@
     animation: pop-in var(--dur-base) var(--ease-out-soft) both;
   }
 
-  /*
-   * 深色模式下的地图。
-   *
-   * 当前底图来自第三方公开样式（OpenFreeMap liberty），没有深色版本可选，
-   * 只能靠滤镜让它融入深色界面：大幅压暗 + 降饱和 + 轻微提对比，
-   * 让水体与陆地退到深蓝黑，道路仍保留足够的辨读度。
-   *
-   * 刻意不用 invert 反色 —— 那会让道路与地名完全错乱、彻底失去可读性。
-   * 这是**降级方案**：理想做法是换用支持深色样式的底图或自建样式。
-   */
-  [data-theme='dark'] .map-canvas canvas {
-    filter: brightness(0.42) saturate(0.5) contrast(1.22);
-  }
+
 }
 
 /*
@@ -448,29 +467,82 @@
  * 写在 layer 之外后两者同为未分层，靠特异性决胜：
  * `.map-fill .map-canvas`（2 个类）> `.maplibregl-map`（1 个类）。
  */
-@media (min-width: 1024px) {
-  .map-fill {
-    height: calc(100dvh - 3.5rem);
-    overflow: hidden;
-  }
-  .map-fill > .map-frame {
-    height: 100%;
-    min-height: 0;
-  }
-  /*
-   * 只让地图容器继承满高 —— 必须精确到 .map-tone。
-   * .map-frame 下除了地图，还并列着「无 Key 提示」框；
-   * 写成 `.map-frame > *` 会把提示框也设成满高（实测 900px+），
-   * 于是地图被挤到视口之外，同样表现为"地图空白"。
-   */
-  .map-fill .map-tone {
-    height: 100%;
-    min-height: 0;
-  }
-  .map-fill .map-canvas {
-    position: absolute;
-    inset: 0;
-    height: auto;
-    min-height: 0;
-  }
+/* 与MapLibre未分层CSS同级，避免position/height再次被图源样式覆盖。 */
+.map-marker { width: 36px; height: 36px; display: flex; align-items: center; justify-content: center; border: 3px solid var(--surface); border-radius: 999px; font-size: 14px; font-weight: 700; cursor: pointer; box-shadow: var(--glass-shadow); }
+.map-marker.is-selected { outline: 3px solid var(--brand); outline-offset: 3px; z-index: 2; }
+.map-marker:focus-visible { outline: 3px solid var(--fg); outline-offset: 4px; }
+.map-marker::after { content: attr(data-label); position: absolute; left: calc(100% + 10px); top: 50%; transform: translateY(-50%); max-width: 11rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--line); border-radius: var(--radius-card); background: rgb(var(--glass-bg) / var(--glass-solid-alpha)); padding: 8px 12px; color: var(--fg); box-shadow: var(--glass-shadow); font-size: 12px; font-weight: 500; opacity: 0; pointer-events: none; }
+.map-marker:hover::after, .map-marker:focus-visible::after, .map-marker.is-selected::after { opacity: 1; }
+.timeline-rail::before { content: ''; position: absolute; left: 1.1rem; top: 0.5rem; bottom: 1rem; width: 1px; background: var(--line-strong); }
+.map-tool { display: flex; width: 40px; height: 40px; align-items: center; justify-content: center; border-radius: var(--radius-lg); color: var(--fg); }
+.map-tool:hover { background: var(--surface-2); }
+.map-status, .map-message { top: var(--map-inset-top); left: var(--map-inset-left); right: calc(var(--map-inset-right) + 56px); }
+.map-message { max-width: 30rem; }
+.map-status { max-width: 28rem; }
+.map-legend { left: var(--map-inset-left); bottom: max(16px, calc(var(--map-inset-bottom) - 32px)); right: var(--map-inset-right); width: fit-content; max-width: calc(100% - var(--map-inset-left) - var(--map-inset-right)); }
+.map-fill { height: 100%; min-height: 0; }
+.map-fill .map-fill, .map-fill .map-frame, .map-fill .map-tone { height: 100%; min-height: 0; }
+.map-canvas { height: var(--map-height, 420px); }
+.map-fill .map-canvas { position: absolute; inset: 0; height: auto; min-height: 0; }
+.mobile-map-layer { position: fixed; top: 7.75rem; bottom: var(--mobile-nav-height); left: 0; right: 0; z-index: 0; }
+.place-details-shell { position: fixed; inset: auto 0 var(--mobile-nav-height); z-index: 35; max-height: 60dvh; height: min(60dvh, 48rem); }
+[data-ai-composer] { position: fixed; left: 0; right: 0; bottom: max(var(--mobile-nav-height), var(--keyboard-inset, 0px)); z-index: 25; }
+.itinerary-panel { padding-bottom: 6rem; }
+@media (min-width: 768px) {
+  [data-ai-composer] { position: static; }
+  .itinerary-panel { padding-bottom: 0; }
+  .mobile-map-layer { top: 3.5rem; bottom: 0; left: 4rem; }
+  .place-details-shell { inset: 4.75rem 1rem auto auto; width: 22rem; max-height: calc(100dvh - 6rem); height: calc(100dvh - 6rem); }
 }
+
+/* 参考图工作台：导航、主行程和上下文详情的比例由同一组令牌控制。 */
+.workspace-rail { width: var(--workspace-rail-width); }
+.trip-search { display: none; }
+.panel-toggle { display: none; }
+.trip-cover { min-height: 90px; }
+.cover-empty { background: linear-gradient(125deg, var(--brand-soft), var(--surface-2)); }
+.cover-empty::before { content: ''; pointer-events: none; position: absolute; inset: 0; opacity: .55; background: radial-gradient(ellipse at 98% 110%, var(--map-park) 0 28%, transparent 29%), radial-gradient(ellipse at 85% 130%, var(--map-water) 0 45%, transparent 46%); }
+.trip-composer { padding: 5px 10px; background: rgb(var(--glass-bg) / .82); border-top: 1px solid var(--line); }
+.trip-composer-box { display: flex; align-items: center; gap: 8px; border: 1px solid color-mix(in srgb, var(--brand) 20%, var(--line)); border-radius: var(--radius-card); background: color-mix(in srgb, var(--brand-soft) 40%, var(--surface)); padding: 6px; }
+.trip-composer-box:focus-within { border-color: var(--brand); box-shadow: 0 0 0 2px var(--brand-soft); }
+.composer-send { box-shadow: 0 4px 12px color-mix(in srgb, var(--brand) 25%, transparent); }
+.composer-help { margin: 3px 8px 0; }
+.composer-help summary { width: fit-content; font-size: 9px; }
+.workspace-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
+.workspace-status > * { margin-block: 0; }
+.workspace-status > [role=status], .workspace-status > .alert { flex-basis: 100%; }
+.workspace-disclosures[open] { flex-basis: 100%; }
+.workspace-disclosures[open] > div { margin-top: 8px; }
+.map-status { top: auto; bottom: max(60px, calc(var(--map-inset-bottom) + 12px)); right: auto; width: fit-content; max-width: min(280px, calc(100% - var(--map-inset-left) - var(--map-inset-right))); font-size: 10px; border-radius: var(--radius-card); }
+.map-status summary { padding-block: 6px; }
+.map-status[open] { width: 280px; }
+.map-legend summary { padding-block: 7px; font-size: 10px; }
+.place-detail-card { max-height: 60dvh; }
+@media (min-width: 768px) {
+  :root { --workspace-rail-width: 80px; --workspace-panel-width: 326px; }
+  .app-shell { padding-left: var(--workspace-rail-width); }
+  .app-header { margin-left: calc(-1 * var(--workspace-rail-width)); width: calc(100% + var(--workspace-rail-width)); }
+  .rail-item { flex-direction: column; justify-content: center; gap: 5px; padding-inline: 4px; }
+  .mobile-map-layer { left: var(--workspace-rail-width); }
+  .itinerary-shell { left: calc(var(--workspace-rail-width) + 20px); top: 56px; bottom: 8px; width: var(--workspace-panel-width); }
+  .itinerary-panel { padding-bottom: 0; background: rgb(var(--glass-bg) / .76); backdrop-filter: blur(22px) saturate(125%); }
+  .place-details-shell { top: 136px; right: 24px; width: 312px; height: auto; max-height: calc(100dvh - 160px); }
+  .place-detail-card { max-height: calc(100dvh - 160px); }
+  .panel-toggle { display: inline-flex; align-items: center; gap: 8px; position: fixed; top: 66px; right: 24px; z-index: 20; border-radius: var(--radius-pill); padding: 7px 12px; color: var(--fg-muted); font-size: 10px; }
+}
+@media (min-width: 1024px) {
+  :root { --workspace-panel-width: 370px; }
+  .trip-search { display: block; position: absolute; left: 50%; top: 10px; transform: translateX(-50%); width: min(28vw, 380px); z-index: 50; }
+}
+@media (min-width: 1280px) {
+  :root { --workspace-rail-width: 128px; --workspace-panel-width: 430px; }
+  .rail-item { flex-direction: row; justify-content: flex-start; gap: 12px; padding-inline: 14px; }
+}
+
+@media (max-width: 767px) {
+  body:has(.place-details-shell) .map-status, body:has(.place-details-shell) .map-legend { display: none; }
+}
+
+.itinerary-heading { padding: 0; }
+.itinerary-heading .trip-cover { border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
+.itinerary-heading > .scrollbar-slim { margin: 0; padding: 6px 12px; }

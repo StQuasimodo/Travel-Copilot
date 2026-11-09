@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { searchImage } from '@/lib/api';
 import type { ImageAsset, ImageSearchStatus } from '@/lib/types';
@@ -14,7 +14,7 @@ import type { ImageAsset, ImageSearchStatus } from '@/lib/types';
  *    用图源搜出来的图与它并不对应，拿它冒充实景就是在编造。
  *    这类地点直接返回 unavailable，由组件显示渐变占位。
  *
- * 2. **同一关键词在组件生命周期内只请求一次**。请求结果记在 ref 里，
+ * 2. **同一关键词在卡片与详情间共享有界缓存**。同一请求只执行一次，
  *    重复渲染、切换主题、来回切换地点都不会重复消耗图源配额
  *    （Unsplash 免费额度只有每小时 50 次）。
  *
@@ -29,6 +29,22 @@ export interface PlaceImageState {
 }
 
 const INITIAL: PlaceImageState = { status: 'idle', image: null, errorMessage: null };
+const sharedRequests = new Map<string, { expires: number; pending: Promise<PlaceImageState> }>();
+const CACHE_LIMIT = 64;
+const CACHE_TTL_MS = 5 * 60 * 1000;
+
+function imageRequest(query: string): Promise<PlaceImageState> {
+  const now = Date.now();
+  for (const [key, entry] of sharedRequests) if (entry.expires <= now) sharedRequests.delete(key);
+  const cached = sharedRequests.get(query);
+  if (cached) return cached.pending;
+  const pending = searchImage({ query, orientation: 'landscape', purpose: 'cover' })
+    .then((response): PlaceImageState => ({ status: response.status, image: response.image, errorMessage: response.error_message }))
+    .catch((error: unknown): PlaceImageState => ({ status: 'failed', image: null, errorMessage: error instanceof Error ? error.message : '图片请求失败' }));
+  while (sharedRequests.size >= CACHE_LIMIT) sharedRequests.delete(sharedRequests.keys().next().value!);
+  sharedRequests.set(query, { pending, expires: now + CACHE_TTL_MS });
+  return pending;
+}
 
 export function usePlaceImage(
   query: string | null,
@@ -37,47 +53,27 @@ export function usePlaceImage(
   const enabled = options.enabled ?? true;
   // 说明：是否「已经滚到可见」由调用方通过 enabled 传入，
   // 这样 hook 本身不依赖 DOM 可见性，可测试性更好。
-  const [state, setState] = useState<PlaceImageState>(INITIAL);
-  /** 记录已经发起过查询的关键词，避免重复请求 */
-  const requestedRef = useRef<string | null>(null);
+  const [state, setState] = useState<PlaceImageState & { query: string | null }>({ ...INITIAL, query: null });
 
   useEffect(() => {
     if (!enabled || !query) {
-      setState({ status: 'unavailable', image: null, errorMessage: null });
+      setState({ status: 'unavailable', image: null, errorMessage: null, query });
       return;
     }
-    if (requestedRef.current === query) return;
-    requestedRef.current = query;
-
     let cancelled = false;
-    setState({ status: 'idle', image: null, errorMessage: null });
+    setState({ ...INITIAL, query });
 
-    searchImage({ query, orientation: 'landscape', purpose: 'cover' })
-      .then((response) => {
-        if (cancelled) return;
-        setState({
-          status: response.status,
-          image: response.image,
-          errorMessage: response.error_message,
-        });
-      })
-      .catch((error: unknown) => {
-        if (cancelled) return;
-        // 允许下次重新尝试：请求层失败（网络断开等）不该被当成"已查询过"
-        requestedRef.current = null;
-        setState({
-          status: 'failed',
-          image: null,
-          errorMessage: error instanceof Error ? error.message : '图片请求失败',
-        });
-      });
+    imageRequest(query).then(result => {
+      if (!cancelled) setState({ ...result, query });
+    });
 
     return () => {
       cancelled = true;
     };
   }, [query, enabled]);
 
-  return state;
+  if (!enabled || !query) return { status: 'unavailable', image: null, errorMessage: null };
+  return state.query === query ? state : INITIAL;
 }
 
 /**

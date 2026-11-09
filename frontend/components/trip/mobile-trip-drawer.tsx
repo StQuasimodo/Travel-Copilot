@@ -34,10 +34,11 @@ export function MobileTripDrawer({
   return (
     <div
       className={cn(
-        'glass-panel fixed inset-x-0 bottom-14 z-30 rounded-t-xl md:hidden',
+        'glass-panel fixed inset-x-0 z-30 rounded-t-xl md:hidden',
         'transition-[max-height] duration-200 ease-out',
         open ? 'max-h-[70dvh]' : 'max-h-14',
       )}
+      style={{ bottom: 'var(--mobile-nav-height)' }}
     >
       <button
         type="button"

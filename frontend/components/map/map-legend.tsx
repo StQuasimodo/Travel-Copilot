@@ -24,7 +24,9 @@ export function MapLegend({
   hasSchematicLines,
 }: MapLegendProps) {
   return (
-    <div className="space-y-1.5 rounded-xl border border-line bg-page px-3 py-2 text-[11px] leading-relaxed text-fg-muted">
+    <details className="glass-panel-solid max-w-sm rounded-xl border border-line px-3 text-[11px] leading-relaxed text-fg-muted">
+      <summary className="cursor-pointer py-2.5 font-medium text-fg">{hasSchematicLines ? '示意连线 · 非真实道路路线' : hasRealRoutes ? '路线图例与数据来源' : '地点图例与数据来源'}</summary>
+      <div className="max-h-44 space-y-1.5 overflow-y-auto pb-3">
       <p className="flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-medium text-fg">底图：{providerLabel}</span>
         <span className="rounded-full border border-line bg-surface px-1.5 py-0.5 text-[10px] text-fg-muted">
@@ -79,6 +81,7 @@ export function MapLegend({
           地图也不会用直线距离冒充真实路线。
         </p>
       ) : null}
-    </div>
+      </div>
+    </details>
   );
 }

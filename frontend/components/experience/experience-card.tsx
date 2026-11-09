@@ -52,6 +52,7 @@ const CREDIBILITY_BADGE_TONE: Record<
   'neutral' | 'info' | 'success' | 'warning' | 'danger' | 'accent' | 'muted'
 > = {
   sample: 'accent',
+  user_provided: 'info',
   contradicted: 'warning',
   multi_source: 'success',
   single_source: 'info',

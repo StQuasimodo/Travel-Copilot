@@ -1,7 +1,7 @@
 /**
  * 游客经验透镜的「如实表达」类型层。
  *
- * 存在的理由（见 AGENTS.md §3）：经验数据层当前**没有任何可用数据源**，
+ * 存在的理由（见 AGENTS.md §3）：经验数据层当前只有 fixture 示例适配器，真实来源尚未接入，
  * 所以这个模块的主要任务不是渲染数据，而是把"没有数据"的各种原因区分清楚。
  *
  * 两条硬约束落在类型里，而不是留给渲染时自觉：
@@ -67,7 +67,7 @@ export const EXPERIENCE_SOURCE_STYLES: Record<ExperienceSourceKind, ExperienceSo
   aging: {
     label: '数据较旧',
     headline: '来源仍可访问，但最近一次成功获取距今已超过 90 天，价格与营业时间尤其不可依赖。',
-    surfaceClasses: 'border-warning-500/30 bg-warning-soft',
+    surfaceClasses: 'border-warning/30 bg-warning-soft',
     badgeTone: 'warning',
     iconClasses: 'text-warning-fg',
   },
@@ -81,7 +81,7 @@ export const EXPERIENCE_SOURCE_STYLES: Record<ExperienceSourceKind, ExperienceSo
   fetch_failed: {
     label: '获取失败',
     headline: '请求已经发出但未能得到可用结果，且失败原因不是"没有匹配内容"。',
-    surfaceClasses: 'border-danger-500/30 bg-danger-soft',
+    surfaceClasses: 'border-danger/30 bg-danger-soft',
     badgeTone: 'danger',
     iconClasses: 'text-danger-fg',
   },
@@ -137,6 +137,7 @@ export function resolveFreshness(fetchedAt: string, referenceIso: string): Evide
  */
 export type CredibilityKind =
   | 'sample'
+  | 'user_provided'
   | 'contradicted'
   | 'multi_source'
   | 'single_source'
@@ -154,8 +155,8 @@ export interface Credibility {
 /**
  * 把证据翻译成人能复核的结论。
  *
- * 判定顺序即优先级：互相矛盾 > 示例数据 > 来源数量 > 新鲜度。
- * 矛盾必须最先暴露 —— 把"有人说 8 点前去不用排队，也有人说 9 点去正好"
+ * 判定顺序即优先级：示例数据 > 互相矛盾 > 来源数量。
+ * 真实来源中的矛盾必须明确暴露 —— 把"有人说 8 点前去不用排队，也有人说 9 点去正好"
  * 压缩成一个"可信"标签，等于把最有价值的信息扔掉。
  *
  * 注意这里不产生 `stale`：时间新旧由 `describeFreshness` 单独输出。
@@ -163,20 +164,24 @@ export interface Credibility {
  * 风险变成一个含糊的印象。
  */
 export function deriveCredibility(evidence: ExperienceEvidence): Credibility {
-  if (evidence.contradictory) {
-    return {
-      kind: 'contradicted',
-      label: '说法互相矛盾',
-      basis: '不同来源对同一地点的结论不一致，需要你自行判断或补充核实。',
-      badgeTone: 'warning',
-    };
-  }
   if (evidence.is_sample_data) {
     return {
       kind: 'sample',
       label: '示例数据',
       basis: '这条内容不是真实用户分享，只能用来观察界面结构，不能作为出行依据。',
       badgeTone: 'accent',
+    };
+  }
+  if (evidence.provider_id === 'user_import' || evidence.source === 'user') {
+    return { kind: 'user_provided', label: '用户导入 · 未核实',
+      basis: '这是用户提供的原文，尚无独立来源核实；不能作为已验证的营业、价格或路线事实。', badgeTone: 'info' };
+  }
+  if (evidence.contradictory) {
+    return {
+      kind: 'contradicted',
+      label: '说法互相矛盾',
+      basis: '不同来源对同一地点的结论不一致，需要你自行判断或补充核实。',
+      badgeTone: 'warning',
     };
   }
   if (evidence.evidence_count >= 2) {
@@ -216,4 +221,16 @@ export function describeFreshness(
   }
   if (freshness === 'unknown') return '获取时间无法解析，无法判断新鲜度。';
   return null;
+}
+
+/** 不把多条单来源记录相加推断为多来源一致；示例与未知支撑保持显式。 */
+export function deriveGroupCredibility(items: ExperienceEvidence[]): Credibility {
+  const selected = items.find(item => item.is_sample_data) ??
+    items.find(item => item.contradictory) ??
+    items.find(item => item.evidence_count >= 2) ??
+    items.find(item => item.evidence_count === 1) ?? items[0];
+  return selected ? deriveCredibility(selected) : {
+    kind: 'unavailable', label: '当前无法获取', badgeTone: 'muted',
+    basis: '没有可用的来源支撑。',
+  };
 }

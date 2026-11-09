@@ -41,10 +41,10 @@ export const PRIMARY_NAV: NavItem[] = [
   },
   {
     href: '/trips',
-    label: '收藏与行程库',
+    label: '行程库',
     labelEn: 'Library',
     icon: Library,
-    description: '已保存的行程、收藏的地点与导入的攻略。',
+    description: '查看已保存的旅行计划与导入的行程副本。',
   },
 ];
 
@@ -53,7 +53,7 @@ export const MOBILE_NAV_LABELS: Record<string, string> = {
   '/': '发现',
   '/trips/new': '规划',
   '/experiences': '经验',
-  '/trips': '收藏',
+  '/trips': '行程库',
 };
 
 /**

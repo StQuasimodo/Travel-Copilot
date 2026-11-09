@@ -10,7 +10,6 @@ import {
   Footprints,
   Lock,
   LockOpen,
-  MapPin,
   Route,
   Trash2,
   TriangleAlert,
@@ -19,19 +18,20 @@ import { useState } from 'react';
 
 import { Badge, Button } from '@/components/ui';
 import { PlaceImage } from '@/components/ui/place-image';
-import { ACTIVITY_KIND_CLASSES, ACTIVITY_KIND_HEX, ACTIVITY_KIND_ICONS, ACTIVITY_KIND_LABELS, CONFIDENCE_LABELS, SOURCE_LABELS } from '@/lib/activity-kinds';
+import { ACTIVITY_KIND_CLASSES, ACTIVITY_KIND_ICONS, ACTIVITY_KIND_LABELS, CONFIDENCE_LABELS, SOURCE_LABELS } from '@/lib/activity-kinds';
 import {
   TRANSIT_MODE_LABELS,
-  amapNavigationUrl,
   describeCost,
   formatClockRange,
   formatDistance,
   formatDuration,
   isCostUnknown,
+  safeSourceUrl,
 } from '@/lib/format';
 import { useInView } from '@/lib/use-in-view';
+import { navigationTarget } from '@/lib/place-navigation';
 import { buildImageQuery, usePlaceImage } from '@/lib/use-place-image';
-import type { Activity } from '@/lib/types';
+import type { Activity, RouteLeg } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
 interface ActivityCardProps {
@@ -46,6 +46,8 @@ interface ActivityCardProps {
   onDelete: () => void;
   onMove: (direction: -1 | 1) => void;
   onToggleLock: (locked: boolean) => void;
+  incomingLeg?: RouteLeg | null;
+  showArrival?: boolean;
 }
 
 /**
@@ -67,8 +69,11 @@ export function ActivityCard({
   onDelete,
   onMove,
   onToggleLock,
+  incomingLeg,
+  showArrival = true,
 }: ActivityCardProps) {
   const [expanded, setExpanded] = useState(false);
+  const navigation = navigationTarget(activity.place, 'walk').target;
 
   /*
    * 卡片缩略图：只为真实 POI 请求，且**滚到可见才请求**。
@@ -80,14 +85,14 @@ export function ActivityCard({
    * 一次性为整屏卡片发请求则会瞬间吃掉图源配额。
    */
   const { ref: cardRef, inView } = useInView<HTMLDivElement>();
-  const isRealPlace = Boolean(activity.place && activity.place.provider !== 'none');
+  const isRealPlace = Boolean(activity.place && ['amap', 'baidu', 'huawei'].includes(activity.place.provider) && activity.place.source === activity.place.provider);
   const thumbnailQuery =
     activity.place && isRealPlace ? buildImageQuery(activity.place) : null;
-  const { image } = usePlaceImage(thumbnailQuery, { enabled: inView && isRealPlace });
+  const { image } = usePlaceImage(thumbnailQuery, { enabled: inView && isRealPlace && !activity.place?.photo_urls?.length });
 
   const kindStyle = ACTIVITY_KIND_CLASSES[activity.kind];
   const Icon = ACTIVITY_KIND_ICONS[activity.kind];
-  const leg = activity.transit_from_previous;
+  const leg = activity.transit_from_previous ?? (activity.kind === 'transit' ? incomingLeg : null);
   const isTransit = activity.kind === 'transit';
 
   // 通勤条目本身没有地点详情，用更紧凑的样式，避免喧宾夺主
@@ -98,11 +103,11 @@ export function ActivityCard({
           aria-hidden
           className="absolute left-[1.1rem] top-1/2 size-2.5 -translate-y-1/2 rounded-full border-2 border-brand-fg bg-surface-3"
         />
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-1.5 text-[12px] text-fg-muted">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 py-0.5 text-[10px] text-fg-muted">
           <Route className="size-3.5 shrink-0" />
-          <span>{activity.title}</span>
+          <span className="min-w-0 truncate" title={activity.title}>{activity.title}</span>
           <span aria-hidden>·</span>
-          <span className="tabular">{activity.duration_minutes} 分钟</span>
+          <span className="tabular">{activity.reason_source === 'backup' ? `备份计划占用 ${activity.duration_minutes} 分钟；实际耗时待核实` : `${leg?.verified ? '' : '计划 '}${activity.duration_minutes} 分钟`}</span>
           {leg?.verified && leg.distance_meters ? (
             <>
               <span aria-hidden>·</span>
@@ -110,9 +115,7 @@ export function ActivityCard({
             </>
           ) : null}
           {leg && !leg.verified ? (
-            <Badge tone="warning" icon={<TriangleAlert className="size-3" />}>
-              耗时未知
-            </Badge>
+            <span className="inline-flex items-center gap-1 text-[10px] text-warning-fg"><TriangleAlert className="size-3" aria-hidden />耗时未知</span>
           ) : null}
         </div>
       </div>
@@ -120,119 +123,38 @@ export function ActivityCard({
   }
 
   return (
-    <div ref={cardRef} className="relative pl-12" id={`activity-${activity.key}`}>
-      {/* 时间轴节点：选中时放大并换成主色，与地图高亮呼应。
-          背景色取自 ACTIVITY_KIND_HEX（与地图 Marker 同源），避免动态拼接 Tailwind 类名
-          导致这些 class 无法被 Tailwind 扫描到。 */}
-      <span
-        aria-hidden
-        className={cn(
-          'absolute left-[0.85rem] top-4 flex size-7 items-center justify-center rounded-full border-2 border-brand-fg text-[11px] font-semibold text-brand-fg shadow-sm transition-transform',
-          selected && 'scale-110 ring-2 ring-brand ring-offset-1',
-        )}
-        style={{ backgroundColor: ACTIVITY_KIND_HEX[activity.kind] }}
-      >
-        {markerIndex ?? <Icon className="size-3.5" />}
+    <div ref={cardRef} className="relative pl-14" id={`activity-${activity.key}`}>
+      <time className="absolute left-0 top-1 w-9 rounded bg-surface/90 text-center text-[11px] tabular text-fg-muted">{activity.start_time}</time>
+      <span aria-hidden className={cn('absolute left-[0.65rem] top-7 flex size-4 items-center justify-center rounded-full text-[9px] font-semibold', selected && 'ring-2 ring-brand ring-offset-2 ring-offset-surface')}
+        style={{ backgroundColor: `var(--kind-${activity.kind})`, color: `var(--kind-${activity.kind}-fg)` }}>
+        {markerIndex ?? <Icon className="size-2.5" />}
       </span>
+      <div className={cn('rounded-xl border border-transparent bg-transparent transition-colors hover:bg-surface/60', selected && 'border-brand/35 bg-brand-soft/35 ring-1 ring-brand/15')}>
+        <div className="flex items-start gap-1 px-1 py-0.5">
+          <button type="button" onClick={onSelect} className="min-w-0 flex-1 text-left" aria-label={`选中 ${activity.title}`}>
+            <span className="sr-only">{formatClockRange(activity.start_time, activity.end_time)}</span>
+            <div className="flex items-start gap-2.5">
+              <PlaceImage src={isRealPlace ? (activity.place?.photo_urls?.[0] ?? image?.url) : null} alt={`${activity.title} 的缩略图`} kind={activity.kind} aspect="thumb" rounded="rounded-lg" className="w-14 shrink-0 lg:w-15" attribution={null} />
+              <div className="min-w-0 flex-1 space-y-1">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h4 className="break-words text-[13px] font-semibold leading-snug text-fg">{activity.title}</h4>
+                  <Badge tone="neutral" className={cn('border-transparent', kindStyle.bg, kindStyle.text)}>{ACTIVITY_KIND_LABELS[activity.kind]}</Badge>
+                  {activity.locked ? <Lock className="size-3 text-brand" aria-label="已锁定" /> : null}
+                </div>
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-fg-muted">
+                  <span className="inline-flex items-center gap-1"><Clock className="size-3" aria-hidden />{formatDuration(activity.duration_minutes)} · 至 {activity.end_time}</span>
+                  <span className="tabular">{isCostUnknown(activity.cost) ? '费用未知' : describeCost(activity.cost)}</span>
+                </div>
 
-      <div
-        className={cn(
-          'border-l-4 bg-surface transition-colors',
-          kindStyle.border,
-          'rounded-r-[var(--radius-card)] border border-l-4 border-line shadow-[0_1px_2px_rgba(26,25,23,0.04)]',
-          selected && 'ring-2 ring-brand/40',
-        )}
-      >
-        <div className="flex items-start gap-3 p-3.5">
-          <button
-            type="button"
-            onClick={onSelect}
-            className="min-w-0 flex-1 text-left"
-            aria-label={`选中 ${activity.title}`}
-          >
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="tabular text-[13px] font-semibold text-fg">
-                {formatClockRange(activity.start_time, activity.end_time)}
-              </span>
-              <Badge tone="neutral" className={cn('border-transparent', kindStyle.bg, kindStyle.text)}>
-                {ACTIVITY_KIND_LABELS[activity.kind]}
-              </Badge>
-              {activity.locked ? (
-                <Badge tone="info" icon={<Lock className="size-3" />}>
-                  已锁定
-                </Badge>
-              ) : null}
-            </div>
-
-            <div className="mt-1.5 flex items-start gap-2.5">
-              {/*
-               * 缩略图只占 56px 宽：面板本身只有 24rem，再大的图会把标题挤成折行。
-               * 比例固定为 4:3，保证不同地点之间卡片高度一致，不会因为图片比例参差
-               * 导致时间轴上下抖动。
-               */}
-              <PlaceImage
-                src={activity.place?.photo_urls?.[0] ?? image?.url}
-                alt={`${activity.title} 的缩略图`}
-                kind={activity.kind}
-                aspect="thumb"
-                rounded="rounded-md"
-                className="w-14 shrink-0"
-                attribution={null}
-              />
-              <div className="min-w-0 flex-1">
-                <h4 className="truncate text-sm font-medium text-fg">{activity.title}</h4>
-
-            <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-fg-muted">
-              <span className="inline-flex items-center gap-1">
-                <Clock className="size-3" />
-                {formatDuration(activity.duration_minutes)}
-              </span>
-              {activity.place?.address ? (
-                <span className="inline-flex min-w-0 items-center gap-1">
-                  <MapPin className="size-3 shrink-0" />
-                  <span className="truncate">{activity.place.address}</span>
-                </span>
-              ) : null}
-              {!isCostUnknown(activity.cost) ? (
-                <span className="tabular">{describeCost(activity.cost)}</span>
-              ) : (
-                <span className="text-fg-subtle">费用未知</span>
-              )}
-            </div>
-
+                {activity.schedule_window ? <Badge tone="info">指定时段 {activity.schedule_window.start}–{activity.schedule_window.end}</Badge> : null}
               </div>
             </div>
-
-            {/* 从上一站过来的交通摘要，让"交通耗时已计入"这件事可见 */}
-            {leg ? (
-              <div className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-lg bg-surface-2 px-2 py-1 text-[11px] text-fg-muted">
-                <Route className="size-3" />
-                <span>
-                  从上一站{TRANSIT_MODE_LABELS[leg.mode]}
-                  {leg.verified && leg.duration_minutes !== null
-                    ? ` ${leg.duration_minutes} 分钟`
-                    : '：耗时未知'}
-                </span>
-                {leg.verified && leg.distance_meters ? (
-                  <span className="tabular text-fg-muted">· {formatDistance(leg.distance_meters)}</span>
-                ) : null}
-                {!leg.verified ? (
-                  <span className="text-warning-fg">· 未取到实际路线，未计入时间</span>
-                ) : null}
-              </div>
-            ) : null}
+            {leg && showArrival ? <p className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-fg-muted"><Route className="size-3 shrink-0" aria-hidden />从上一站{TRANSIT_MODE_LABELS[leg.mode]} · {leg.verified && leg.duration_minutes !== null ? `${leg.duration_minutes} 分钟${leg.distance_meters ? ` / ${formatDistance(leg.distance_meters)}` : ''}` : <span className="text-warning-fg">耗时未知，未计入时间</span>}</p> : null}
           </button>
-
-          <div className="flex shrink-0 items-center gap-1">
-            <Button
-              variant="ghost"
-              size="sm"
-              aria-label={expanded ? '收起详情' : '展开详情'}
-              onClick={() => setExpanded((value) => !value)}
-            >
-              {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
-            </Button>
-          </div>
+          {image && !activity.place?.photo_urls?.length && safeSourceUrl(image.source_page_url) ? <a href={safeSourceUrl(image.source_page_url)!} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" title={`参考图署名：${image.attribution}；不保证是地点实拍`} aria-label={`图片来源与署名：${image.attribution}`} className="absolute left-[5.75rem] top-6 z-10 flex size-6 items-center justify-center rounded-pill bg-black/50 text-[10px] text-white">©</a> : null}
+          <Button variant="ghost" size="sm" aria-label={expanded ? '收起详情' : '展开详情'} onClick={() => setExpanded(value => !value)}>
+            {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+          </Button>
         </div>
 
         {expanded ? (
@@ -249,6 +171,7 @@ export function ActivityCard({
 
             {activity.place ? (
               <div className="grid gap-2 text-[12px] sm:grid-cols-2">
+                <DetailRow label="地址" value={activity.place.address ?? '未知'} />
                 <DetailRow label="地点标识" value={activity.place.provider_place_id} mono />
                 <DetailRow
                   label="营业时间"
@@ -257,13 +180,13 @@ export function ActivityCard({
                       ? `${activity.place.opening_hours.raw_text}（${
                           activity.place.opening_hours.verified ? '已核实' : '未核实，行程未按其约束'
                         }）`
-                      : '高德未提供，未知'
+                      : '地点来源未提供，未知'
                   }
                 />
                 <DetailRow label="坐标" value={`${activity.place.location.lng.toFixed(5)}, ${activity.place.location.lat.toFixed(5)}`} mono />
                 <DetailRow
                   label="评分"
-                  value={activity.place.rating !== null ? `${activity.place.rating} / 5` : '高德未提供'}
+                  value={activity.place.rating !== null ? String(activity.place.rating) : '地点来源未提供'}
                 />
                 <DetailRow label="数据可信度" value={CONFIDENCE_LABELS[activity.place.confidence] ?? activity.place.confidence} />
                 <DetailRow label="费用来源" value={describeCost(activity.cost)} />
@@ -307,11 +230,12 @@ export function ActivityCard({
             ) : null}
 
             <div className="flex flex-wrap items-center gap-2 pt-1">
-              {activity.place ? (
+              {navigation ? (
                 <a
-                  href={amapNavigationUrl(activity.place.location.lng, activity.place.location.lat, activity.place.name)}
+                  href={navigation.marker}
                   target="_blank"
                   rel="noreferrer noopener"
+                  referrerPolicy="no-referrer"
                   className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-line bg-surface px-3 text-[13px] font-medium text-fg transition-colors hover:bg-surface-2"
                 >
                   <ExternalLink className="size-3.5" />

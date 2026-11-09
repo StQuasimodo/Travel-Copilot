@@ -3,13 +3,14 @@
 import { CalendarDays, Clock, Footprints, Sun, Wallet } from 'lucide-react';
 
 import { ActivityCard } from '@/components/timeline/activity-card';
-import { Badge, Card, EmptyState } from '@/components/ui';
+import { Badge, EmptyState } from '@/components/ui';
 import { SOURCE_LABELS } from '@/lib/activity-kinds';
 import {
   WALKING_LABELS,
   formatDateLabel,
   formatDistance,
   formatDuration,
+  describeTransitTime,
   formatMoney,
 } from '@/lib/format';
 import type { DayPlan, WalkingTolerance } from '@/lib/types';
@@ -22,6 +23,7 @@ interface DayTimelineProps {
   onMoveActivity: (activityKey: string, direction: -1 | 1) => void;
   onToggleLock: (activityKey: string, locked: boolean) => void;
   busyKey: string | null;
+  readonly?: boolean;
   /** 用户设定的步行上限，用于提示是否超量 */
   walkingTolerance?: WalkingTolerance;
 }
@@ -49,8 +51,12 @@ export function DayTimeline({
   onMoveActivity,
   onToggleLock,
   busyKey,
+  readonly = false,
   walkingTolerance,
 }: DayTimelineProps) {
+  const editableActivities = day.activities.filter(activity => activity.kind !== 'transit');
+  const firstEditableKey = editableActivities[0]?.key;
+  const lastEditableKey = editableActivities.at(-1)?.key;
   // 只有真正有地点的活动才算"一站"，序号据此分配
   const placeKeys = day.activities
     .filter((activity) => activity.place !== null && activity.kind !== 'transit')
@@ -80,7 +86,11 @@ export function DayTimeline({
 
   return (
     <div className="space-y-3">
-      <Card padding="sm" variant="subtle">
+      <div className="day-heading space-y-1">
+        <h3 className="text-[14px] font-semibold leading-snug text-fg">Day {day.day_index + 1}{day.theme ? ` · ${day.theme}` : ''}</h3>
+        <details className="day-metrics text-[11px] text-fg-subtle">
+          <summary className="cursor-pointer leading-relaxed">{day.summary.activity_count} 个活动 · {formatDuration(day.summary.total_activity_minutes)} · {describeTransitTime(day)}</summary>
+          <div className="mt-2 rounded-lg bg-surface-2/70 p-2.5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-fg-muted">
           <span className="inline-flex items-center gap-1 font-medium text-fg">
             <CalendarDays className="size-3.5" />
@@ -92,7 +102,7 @@ export function DayTimeline({
           </span>
           <span className="tabular inline-flex items-center gap-1">
             <Sun className="size-3.5" />
-            交通 {formatDuration(day.summary.total_transit_minutes)}
+            {describeTransitTime(day)}
           </span>
           <span className="inline-flex items-center gap-1">
             <Footprints className="size-3.5" />
@@ -115,29 +125,26 @@ export function DayTimeline({
         </div>
         {day.summary.estimated_cost !== null ? (
           <p className="mt-1.5 text-[11px] leading-relaxed text-fg-muted">
-            费用仅累加来源已知的项目（高德 POI 字段或规则估算）；来源未知的项目未计入，
+            费用仅累加同币种的已记录参考数字（地图报价或规则估算）；报价计价口径未核实，未知项目未计入，
             实际支出可能更高。
           </p>
         ) : null}
-      </Card>
+          </div>
+        </details>
+      </div>
 
-      {day.theme ? (
-        <p className="px-1 text-[13px] text-fg-muted">
-          <span className="font-medium text-fg">当天主题：</span>
-          {day.theme}
-        </p>
-      ) : null}
-
-      <div className="timeline-rail relative space-y-3">
-        {day.activities.map((activity) => (
+      <div className="timeline-rail relative space-y-1">
+        {day.activities.map((activity, index) => (
           <ActivityCard
             key={activity.key}
             activity={activity}
             markerIndex={markerIndexOf(activity.key)}
+            incomingLeg={activity.kind === 'transit' && day.activities[index + 1]?.place && day.activities[index + 1]?.transit_from_previous?.to_key === day.activities[index + 1]?.key ? day.activities[index + 1]?.transit_from_previous : null}
+            showArrival={day.activities[index - 1]?.kind !== 'transit'}
             selected={activity.key === selectedKey}
-            busy={busyKey === activity.key}
-            canMoveUp={activity.order_index > 0}
-            canMoveDown={activity.order_index < day.activities.length - 1}
+            busy={readonly || busyKey === activity.key}
+            canMoveUp={activity.key !== firstEditableKey}
+            canMoveDown={activity.key !== lastEditableKey}
             onSelect={() => onSelectActivity(activity.key)}
             onDelete={() => onDeleteActivity(activity.key)}
             onMove={(direction) => onMoveActivity(activity.key, direction)}
@@ -146,10 +153,7 @@ export function DayTimeline({
         ))}
       </div>
 
-      <p className="px-1 text-[11px] leading-relaxed text-fg-subtle">
-        时间轴上的序号与地图上标记的序号一一对应；虚线表示该段未取到实际路线，耗时未计入行程。
-        {describePlaceSource(day)}。
-      </p>
+      <details className="px-1 text-[10px] leading-relaxed text-fg-subtle"><summary className="cursor-pointer">地点来源与路线口径</summary><p className="pt-1">时间轴序号与地图标记对应；未核实路线不当作真实耗时。{describePlaceSource(day)}。</p></details>
     </div>
   );
 }

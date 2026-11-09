@@ -123,7 +123,7 @@ export function LibraryToolbar({
               )}
             >
               {filter.label}
-              {/* 用 clay 而不是加粗来标记当前筛选：色相变化比字重变化更容易被扫到 */}
+              {/* 用品牌色标记当前筛选：色相变化比字重变化更容易被扫到 */}
               <span className={cn('tabular text-[11px]', selected ? 'text-accent' : 'text-fg-subtle')}>
                 {counts[filter.value]}
               </span>

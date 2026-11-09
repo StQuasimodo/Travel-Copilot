@@ -8,6 +8,7 @@
 
 import type {
   BudgetMode,
+  BudgetScope,
   Interest,
   Pace,
   Tolerance,
@@ -18,13 +19,14 @@ import type {
 } from '@/lib/types';
 
 /** 日期输入方式：按返程日期，或按天数。二者只能有一个进入请求，避免发出自相矛盾的需求。 */
-export type DateMode = 'end_date' | 'duration';
+export type DateMode = 'end_date' | 'duration' | 'flexible';
 
 /**
- * 表单状态。字段名与 `TravelRequest` 完全一致，只有两类表示差异，
+ * 表单状态主要对应 `TravelRequest`，并保留受控输入所需的表示差异：
  * 都是为了让受控输入好写：
  * - 可选文本用空字符串表示"未填写"，提交时由 `toTravelRequest` 转成 `null`；
- * - 可选数字用 `null` 表示"未填写"，避免 0 与"没填"混淆。
+ * - 可选数字用 `null` 表示"未填写"，避免 0 与"没填"混淆；
+ * - total_budget 是当前输入金额，人均口径提交为 budget_per_person，由后端换算总额。
  */
 export interface TripFormState {
   // 目的地与日期
@@ -38,6 +40,7 @@ export interface TripFormState {
   adults: number;
   children: number;
   total_budget: number | null;
+  budget_scope: BudgetScope;
   budget_includes_transport: boolean;
   budget_includes_lodging: boolean;
   currency: string;
@@ -101,7 +104,7 @@ export const FORM_LIMITS = {
 /**
  * 默认值让用户不填任何东西也能走完全程。
  * `start_date` 故意留空：只有浏览器知道用户所在时区的"今天"，
- * 挂载后再写入"明天"，这样服务端渲染的 HTML 与首次客户端渲染完全一致。
+ * 用户明确选择日期后才提交，不自动假设为明天。
  */
 export const DEFAULT_FORM_STATE: TripFormState = {
   destination: '',
@@ -113,6 +116,7 @@ export const DEFAULT_FORM_STATE: TripFormState = {
   adults: 1,
   children: 0,
   total_budget: null,
+  budget_scope: 'total',
   budget_includes_transport: false,
   budget_includes_lodging: false,
   currency: 'CNY',
@@ -150,7 +154,7 @@ export const STEP_TITLES: { title: string; description: string }[] = [
   },
   {
     title: '几个人、花多少',
-    description: '人数影响用餐与门票估算；预算会用于超支校验，不是装饰字段。',
+    description: '人数用于整趟预算和用餐估算；地图报价按每人或整组计价仍需核实。',
   },
   {
     title: '你想要什么',
@@ -236,15 +240,16 @@ function validateDestination(state: TripFormState, errors: TripFormErrors): void
 
 function validateSchedule(state: TripFormState, errors: TripFormErrors): void {
   const today = todayIso();
-  if (!state.start_date) {
-    errors.start_date = '请选择出发日期。';
-  } else if (!parseIsoDate(state.start_date)) {
-    errors.start_date = '出发日期格式不正确。';
-  } else if (state.start_date < today) {
-    errors.start_date = '出发日期不能早于今天。';
+  if (state.dateMode !== 'flexible') {
+    if (!state.start_date) {
+      errors.start_date = '请选择出发日期。';
+    } else if (!parseIsoDate(state.start_date)) {
+      errors.start_date = '出发日期格式不正确。';
+    } else if (state.start_date < today) {
+      errors.start_date = '出发日期不能早于今天。';
+    }
   }
-
-  if (state.dateMode === 'duration') {
+  if (state.dateMode !== 'end_date') {
     const days = state.duration_days;
     if (days === null) {
       errors.duration_days = '请填写旅行天数。';
@@ -305,6 +310,13 @@ function validateBudget(state: TripFormState, errors: TripFormErrors): void {
   }
 
   if (budget === null) return;
+  if (state.budget_scope === 'per_person') {
+    if (Math.abs(budget * 100 - Math.round(budget * 100)) > 0.000001) {
+      errors.total_budget = '人均预算最多保留两位小数。';
+    } else if (budget * (state.adults + state.children) > FORM_LIMITS.maxBudget) {
+      errors.total_budget = '按人数换算后的总预算不能超过 1,000,000 元。';
+    }
+  }
   if (!Number.isFinite(budget) || budget <= 0) {
     errors.total_budget = '预算需大于 0，或留空表示不设预算。';
   } else if (budget > FORM_LIMITS.maxBudget) {
@@ -416,19 +428,21 @@ function emptyToNull(value: string): string | null {
 }
 
 export function toTravelRequest(state: TripFormState): TravelRequest {
-  const useDuration = state.dateMode === 'duration';
+  const useDuration = state.dateMode !== 'end_date';
   const hasBudget = state.total_budget !== null;
 
   return {
     destination: state.destination.trim(),
-    start_date: state.start_date,
+    start_date: state.dateMode === 'flexible' ? null : state.start_date,
     // 两种日期输入方式互斥：只发其中一个，另一个显式置 null
     end_date: useDuration ? null : emptyToNull(state.end_date),
     duration_days: useDuration ? state.duration_days : null,
 
     adults: state.adults,
     children: state.children,
-    total_budget: state.total_budget,
+    total_budget: state.budget_scope === 'per_person' ? null : state.total_budget,
+    budget_scope: state.budget_scope,
+    budget_per_person: state.budget_scope === 'per_person' ? state.total_budget : null,
     // 没有预算时"是否包含交通/住宿"没有意义，置 false 而不是发出自相矛盾的请求
     budget_includes_transport: hasBudget && state.budget_includes_transport,
     budget_includes_lodging: hasBudget && state.budget_includes_lodging,
@@ -491,6 +505,7 @@ const FORM_FIELD_KEYS: (keyof TripFormState)[] = [
   'daily_end_time',
   'dietary_preferences',
   'budget_mode',
+  'budget_scope',
   'travel_preferences',
   'notes',
 ];
@@ -498,6 +513,7 @@ const FORM_FIELD_KEYS: (keyof TripFormState)[] = [
 /** 后端字段路径 → 表单字段名。对不上就返回 null，交给页面忽略。 */
 export function resolveFormFieldKey(field: string): keyof TripFormState | null {
   const leaf = field.split('.').pop() ?? '';
+  if (leaf === 'budget_per_person') return 'total_budget';
   return FORM_FIELD_KEYS.find((candidate) => candidate === leaf) ?? null;
 }
 
@@ -521,6 +537,7 @@ export function stepOfField(field: keyof TripFormState): number {
     case 'excluded_places':
     case 'daily_end_time':
     case 'transport_modes':
+    case 'budget_scope':
     case 'budget_mode':
       return 1;
     case 'interests':

@@ -41,7 +41,7 @@ export function WorkbenchSidebar({
           <div className="flex justify-between gap-2">
             <dt>日期</dt>
             <dd className="tabular text-right text-fg">
-              {summary.start_date.slice(5)} — {summary.end_date.slice(5)}
+              {summary.start_date?.slice(5) ?? '日期未定'} — {summary.end_date?.slice(5) ?? '日期未定'}
             </dd>
           </div>
           <div className="flex justify-between gap-2">
@@ -61,7 +61,7 @@ export function WorkbenchSidebar({
             </dd>
           </div>
           <div className="flex justify-between gap-2">
-            <dt>预计费用</dt>
+            <dt>已知费用小计</dt>
             <dd className="tabular text-right text-fg">
               {summary.estimated_total_cost === null
                 ? '未知'
@@ -81,7 +81,7 @@ export function WorkbenchSidebar({
           ).length;
           return (
             <button
-              key={day.date}
+              key={day.day_index}
               type="button"
               onClick={() => onSelectDay(index)}
               aria-current={active ? 'true' : undefined}
@@ -98,7 +98,7 @@ export function WorkbenchSidebar({
                 <span className="block text-[12px] font-medium">
                   第 {index + 1} 天
                   <span className={cn('ml-1.5 font-normal', active ? 'text-brand-fg/70' : 'text-fg-muted')}>
-                    {day.date.slice(5)}
+                    {day.date?.slice(5) ?? '日期未定'}
                   </span>
                 </span>
                 <span

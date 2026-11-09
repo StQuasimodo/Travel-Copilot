@@ -167,6 +167,7 @@ export default function LibraryPage() {
               </div>
 
               <div className="flex shrink-0 flex-wrap gap-3">
+                <Link href="/trips/backup" className={SECONDARY_LINK_CLASSES}>导入行程备份</Link>
                 <Link href="/trips/new" className={PRIMARY_LINK_CLASSES}>
                   <Plus className="size-4" aria-hidden />
                   新建行程
@@ -365,7 +366,7 @@ function selectVisibleTrips(
   // 复制一份再排序：直接 sort 会就地改动 state 里的数组
   return [...filtered].sort((left, right) => {
     if (sortMode === 'start_date_asc') {
-      const byDate = left.start_date.localeCompare(right.start_date);
+      const byDate = (left.start_date ?? '9999-12-31').localeCompare(right.start_date ?? '9999-12-31');
       if (byDate !== 0) return byDate;
     }
     // 同一天出发或按创建时间排序时，都用创建时间倒序兜底，保证顺序稳定可预期

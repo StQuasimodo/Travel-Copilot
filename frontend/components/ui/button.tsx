@@ -20,7 +20,7 @@ const VARIANT_CLASSES: Record<Variant, string> = {
   secondary:
     'bg-surface text-fg border border-line hover:bg-surface-2 active:bg-surface-2 disabled:text-fg-subtle',
   ghost: 'bg-transparent text-fg-muted hover:bg-surface-2 hover:text-fg',
-  danger: 'bg-danger-500 text-brand-fg hover:bg-danger-700 disabled:bg-danger-500/40',
+  danger: 'bg-danger text-brand-fg hover:bg-danger-fg disabled:bg-danger/40',
 };
 
 const SIZE_CLASSES: Record<Size, string> = {
