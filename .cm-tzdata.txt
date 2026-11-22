@@ -1,0 +1,37 @@
+fix(backend): 声明 tzdata 依赖，修复 Windows 上的时区失败
+
+一、现象
+
+从远程 pull 到 V3（17ad573）后跑 pytest，**22 项失败**，
+全部集中在涉及时区的功能上（预约、提醒、导出、汇率）：
+
+    ValueError: 请填写有效的 IANA 时区名称：Asia/Shanghai
+    ZoneInfoNotFoundError: No time zone found with key Asia/Shanghai
+
+`Asia/Shanghai` 是合法时区名，报错信息本身有误导性 —— 看起来像用户输入错了，
+实际是运行环境缺时区数据库。
+
+二、根因
+
+代码用 `zoneinfo.ZoneInfo` 处理 IANA 时区。`zoneinfo` 在系统自带时区库时
+（Linux / macOS）直接可用；**Windows 没有系统时区库**，必须依赖
+`tzdata` 包。而 requirements.txt 里没有声明它。
+
+远程环境是 Linux，所以 818 项全过；同一份代码在 Windows 上会成片失败。
+
+三、修复
+
+- `requirements.txt` 声明 `tzdata>=2024.1`，并写清楚为什么需要
+  （避免以后有人误以为是多余依赖而删掉）
+- 本机 venv 用 `uv pip install tzdata` 装上（该 venv 由 uv 创建，没有 pip）
+
+四、验证
+
+- 修复前：22 failed, 795 passed
+- 修复后：**817 passed, 7 skipped**（与远程记录的 824 总数一致，
+  passed/skipped 差 1 属平台差异）
+- 前端：tsc 0、lint 无警告、build 成功、178 项单元测试通过
+
+五、没有改动业务代码
+
+只补依赖声明。远程实现本身没有问题，是跨平台环境差异。
