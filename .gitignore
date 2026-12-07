@@ -65,6 +65,8 @@ data/
 
 # ── Node / Next.js ───────────────────────────────────────────
 node_modules/
+.next-desktop/
+/desktop-data/
 .pnp
 .pnp.js
 .yarn/install-state.gz

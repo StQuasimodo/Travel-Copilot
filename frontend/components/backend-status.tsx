@@ -1,7 +1,9 @@
 'use client';
 
-import { Alert, Card, Skeleton } from '@/components/ui';
+import { ChevronDown } from 'lucide-react';
+import { Alert, Skeleton } from '@/components/ui';
 import { ApiError, getHealth } from '@/lib/api';
+import { TRANSIT_MODE_LABELS } from '@/lib/format';
 import type { HealthResponse } from '@/lib/types';
 import { useEffect, useState } from 'react';
 
@@ -36,11 +38,10 @@ export function BackendStatus() {
 
   if (loading) {
     return (
-      <Card padding="lg">
+      <div role="status" className="flex min-h-11 items-center rounded-xl border border-line bg-surface px-4">
+        <span className="sr-only">正在读取服务状态…</span>
         <Skeleton className="h-4 w-32" />
-        <Skeleton className="mt-3 h-3 w-full" />
-        <Skeleton className="mt-2 h-3 w-2/3" />
-      </Card>
+      </div>
     );
   }
 
@@ -48,97 +49,71 @@ export function BackendStatus() {
     return (
       <Alert tone="danger" title="无法连接后端服务">
         <p>{error}</p>
-        <p className="mt-1">
-          请确认 FastAPI 已启动：在 <code className="rounded bg-surface-2 px-1">backend</code> 目录执行
-          <code className="ml-1 rounded bg-surface-2 px-1">
-            uv run uvicorn app.main:app --reload --port 8000
-          </code>
-        </p>
+        <p className="mt-1">如果你使用本地启动器，请检查运行 <code>start.py</code> 的终端是否仍在运行。</p>
       </Alert>
     );
   }
 
-  const { dependencies, ready_for_planning, hints, travel_notes_provider } = health;
-  /*
-   * 经验数据源不能只看依赖布尔值。
-   *
-   * 后端默认启用 FixtureNoteProvider（示例数据），`travel_notes` 因此为 true；
-   * 若照搬成绿色"已配置"，用户会以为已经接入了真实的游客经验数据源 ——
-   * 而实际上那些内容全是示例。这里按 provider 名称区分三态。
-   */
-  const notesIsFixture = /fixture|sample|mock/i.test(travel_notes_provider ?? '');
+  const { dependencies, database, hints, map, travel_notes_provider: notes } = health;
+  const configured = dependencies.deepseek && map?.place_search;
+  const notesStatus = notes === 'fixture' ? '仅示例数据'
+    : notes === 'disabled' ? '已关闭'
+    : dependencies.travel_notes ? '已配置 · 待确认连接与登录' : '未配置';
 
   return (
-    <Card padding="lg" className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <h2 className="text-sm font-semibold text-fg">服务状态</h2>
+    <details className="group rounded-xl border border-line bg-surface">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-2 text-sm font-medium text-fg">
+        服务状态
+        <ChevronDown className="size-4 shrink-0 text-fg-muted transition-transform duration-fast group-open:rotate-180" aria-hidden />
         <span
           className={
-            ready_for_planning
-              ? 'rounded-full bg-success-soft px-2.5 py-1 text-[11px] font-medium text-success-fg'
-              : 'rounded-full bg-warning-soft px-2.5 py-1 text-[11px] font-medium text-warning-fg'
+            database.ok && configured
+              ? 'ml-auto rounded-full bg-success-soft px-2.5 py-1 text-[11px] font-medium text-success-fg'
+              : 'ml-auto rounded-full bg-warning-soft px-2.5 py-1 text-[11px] font-medium text-warning-fg'
           }
         >
-          {ready_for_planning ? '已就绪，可生成行程' : '尚未配置完整'}
+          {!database.ok ? '数据库不可用' : configured ? '规划配置齐全 · 待联通验证' : '规划配置未齐全'}
         </span>
+      </summary>
+
+      <div className="space-y-3 border-t border-line px-4 py-3">
+        <ul className="grid gap-2 sm:grid-cols-2">
+          <StatusRow label="本地数据库" value={database.ok ? '已连接' : '无法连接'} />
+          <StatusRow label="DeepSeek 模型" value={dependencies.deepseek ? '已配置' : '未配置'} />
+          <StatusRow label="浏览器底图" value={map?.renderer === 'amap' ? '高德原生底图' : map ? 'MapLibre' : '待确认'} />
+          <StatusRow label="地点检索" value={map?.place_search ? `${map.provider_name} · 已配置` : '未启用'} />
+          <StatusRow label="路线规划" value={map?.route_modes.length ? map.route_modes.map(mode => TRANSIT_MODE_LABELS[mode]).join('、') : '未启用'} />
+          <StatusRow label={notes === 'xiaohongshu_mcp' ? '小红书经验' : '游客经验'} value={notesStatus} />
+        </ul>
+        <p className="text-[11px] text-fg-muted">外部服务状态来自配置。地图加载、路线返回和模型连通以实际请求为准。</p>
+
+        {hints.length > 0 ? (
+          <div className="rounded-xl border border-line bg-page p-3">
+            <p className="text-[12px] font-medium text-fg">待配置项</p>
+            <ul className="mt-1.5 space-y-1">
+              {hints.map((hint) => (
+                <li key={hint} className="flex gap-2 text-[12px] leading-relaxed text-fg-muted">
+                  <span aria-hidden className="mt-1.5 size-1 shrink-0 rounded-full bg-surface-3" />
+                  {hint}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-[11px] leading-relaxed text-fg-muted">
+              在项目根目录的 <code className="rounded bg-surface px-1">.env</code> 中填写后重启后端。
+              可参考 <code className="rounded bg-surface px-1">.env.example</code>。
+            </p>
+          </div>
+        ) : null}
       </div>
-
-      <ul className="grid gap-2 sm:grid-cols-2">
-        <StatusRow label="DeepSeek 模型（生成行程）" ready={dependencies.deepseek} />
-        <StatusRow label="高德 Web 服务（地点与路线）" ready={dependencies.amap_web_service} />
-        <StatusRow label="高德 JS API（前端地图）" ready={dependencies.amap_js_api} />
-        <StatusRow
-          label="游客经验数据源"
-          ready={dependencies.travel_notes && !notesIsFixture}
-          sample={dependencies.travel_notes && notesIsFixture}
-          sampleLabel="仅示例数据"
-        />
-      </ul>
-
-      {hints.length > 0 ? (
-        <div className="rounded-xl border border-line bg-page p-3">
-          <p className="text-[12px] font-medium text-fg">待配置项</p>
-          <ul className="mt-1.5 space-y-1">
-            {hints.map((hint) => (
-              <li key={hint} className="flex gap-2 text-[12px] leading-relaxed text-fg-muted">
-                <span aria-hidden className="mt-1.5 size-1 shrink-0 rounded-full bg-surface-3" />
-                {hint}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-[11px] leading-relaxed text-fg-muted">
-            在项目根目录的 <code className="rounded bg-surface px-1">.env</code> 中填写后重启后端。
-            可参考 <code className="rounded bg-surface px-1">.env.example</code>。
-          </p>
-        </div>
-      ) : null}
-    </Card>
+    </details>
   );
 }
 
-function StatusRow({
-  label,
-  ready,
-  sample,
-  sampleLabel = '示例数据',
-}: {
-  label: string;
-  ready: boolean;
-  /** 已接入但只是示例数据 —— 既不是"已配置"也不是"未配置"，必须单独表达 */
-  sample?: boolean;
-  sampleLabel?: string;
-}) {
-  // 已配置用绿色；"仅示例数据"与"未配置"都不是真实可用状态，同用琥珀色
-  const dotClass = ready
-    ? 'size-2 shrink-0 rounded-full bg-success'
-    : 'size-2 shrink-0 rounded-full bg-warning';
-  const textClass = ready ? 'text-success-fg' : sample ? 'text-warning-fg' : 'text-fg-muted';
-
+function StatusRow({ label, value }: { label: string; value: string }) {
   return (
-    <li className="flex items-center gap-2 text-[13px]">
-      <span aria-hidden className={dotClass} />
+    <li className="flex flex-wrap items-center gap-x-2 text-[13px]">
       <span className="text-fg">{label}</span>
-      <span className={textClass}>{ready ? '已配置' : sample ? sampleLabel : '未配置'}</span>
+      <span className="text-fg-muted">{value}</span>
     </li>
   );
 }

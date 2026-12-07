@@ -83,6 +83,9 @@ export type IssueCode =
   | 'MEAL_TIME_MISSING'
   | 'BACKTRACKING_DETECTED'
   | 'DAY_TOO_LONG'
+  | 'MUST_VISIT_MISSING'
+  | 'MUST_VISIT_NOT_FOUND'
+  | 'DAILY_WINDOW_EXCEEDED'
   | 'UNVERIFIED_DATA';
 export type PlanTrigger =
   | 'initial'
@@ -566,8 +569,16 @@ export interface HealthResponse {
   dependencies: {
     deepseek: boolean;
     amap_web_service: boolean;
+    baidu_web_service: boolean;
     amap_js_api: boolean;
     travel_notes: boolean;
+  };
+  map: {
+    provider: MapProviderId;
+    provider_name: string;
+    renderer: 'amap' | 'maplibre';
+    place_search: boolean;
+    route_modes: TransitMode[];
   };
   model: string;
   travel_notes_provider: string;

@@ -57,6 +57,42 @@ def test_health_reports_configuration_without_leaking_keys(client: TestClient) -
         assert marker not in serialized
 
 
+@pytest.mark.parametrize(
+    ("provider", "amap_key", "baidu_key", "renderer", "active", "place_search"),
+    [
+        ("none", "unused-key", "", "maplibre", "none", False),
+        ("baidu", "unused-key", "", "maplibre", "baidu", False),
+        ("auto", "", "baidu-placeholder", "maplibre", "baidu", True),
+        ("amap", "amap-placeholder", "", "amap", "amap", True),
+    ],
+)
+def test_health_uses_the_selected_search_provider(
+    client: TestClient, provider: str, amap_key: str, baidu_key: str,
+    renderer: str, active: str, place_search: bool,
+) -> None:
+    settings = get_settings().model_copy(update={
+        "deepseek_api_key": "unused-model-key", "map_provider": provider,
+        "amap_web_service_key": amap_key, "baidu_map_ak": baidu_key,
+        "map_renderer": renderer, "next_public_amap_js_key": "",
+    })
+    client.app.dependency_overrides[get_settings] = lambda: settings
+    try:
+        response = client.get("/api/health")
+        assert response.status_code == 200
+        body = response.json()
+        assert body["ready_for_planning"] is place_search
+        assert body["map"]["place_search"] is place_search
+        assert body["map"]["provider"] == active
+        assert body["map"]["renderer"] == "maplibre"
+        assert bool(body["map"]["route_modes"]) is place_search
+        assert any("NEXT_PUBLIC_AMAP_JS_KEY" in hint for hint in body["hints"]) is (renderer == "amap")
+        for key in ("unused-model-key", amap_key, baidu_key):
+            if key:
+                assert key not in response.text
+    finally:
+        client.app.dependency_overrides.pop(get_settings)
+
+
 def test_options_endpoint_exposes_enum_values(client: TestClient) -> None:
     response = client.get("/api/meta/options")
     assert response.status_code == 200

@@ -7,16 +7,15 @@ from __future__ import annotations
 
 from fastapi import APIRouter
 
-from app.core.config import get_settings
+from app.api.dependencies import MapRegistryDep, NotesDep, SettingsDep
 from app.db.session import get_engine
+from app.schemas.map import MapCapability, MapProviderId
 
 router = APIRouter(tags=["health"])
 
 
 @router.get("/health", summary="健康检查与依赖配置状态")
-def health() -> dict[str, object]:
-    settings = get_settings()
-
+def health(settings: SettingsDep, registry: MapRegistryDep, notes: NotesDep) -> dict[str, object]:
     database_ok = True
     database_error: str | None = None
     try:
@@ -27,15 +26,29 @@ def health() -> dict[str, object]:
         database_error = str(exc)[:200]
 
     dependencies = settings.dependency_status()
-    ready = database_ok and dependencies["deepseek"] and dependencies["amap_web_service"]
+    dependencies["travel_notes"] = notes.supports_search and (
+        notes.provider_id != "xiaohongshu_mcp" or bool(settings.travel_notes_api_base_url.strip())
+    )
+    map_config = registry.active_map_config()
+    capabilities = map_config.capabilities
+    place_search = capabilities.has(MapCapability.PLACE_SEARCH)
+    renderer = map_config.browser_config["renderer"]
+    ready = database_ok and dependencies["deepseek"] and place_search
 
     hints: list[str] = []
     if not dependencies["deepseek"]:
         hints.append("未配置 DEEPSEEK_API_KEY：无法生成 AI 行程。")
-    if not dependencies["amap_web_service"]:
-        hints.append("未配置 AMAP_WEB_SERVICE_KEY：无法查询真实地点与路线。")
-    if not dependencies["amap_js_api"]:
-        hints.append("未配置 NEXT_PUBLIC_AMAP_JS_KEY：前端地图无法显示。")
+    if not place_search:
+        if capabilities.provider == MapProviderId.AMAP:
+            hints.append("当前选用高德检索，请配置 AMAP_WEB_SERVICE_KEY。")
+        elif capabilities.provider == MapProviderId.BAIDU:
+            hints.append("当前选用百度检索，请配置 BAIDU_MAP_AK。")
+        elif settings.map_provider.strip().lower() not in {"", "auto"}:
+            hints.append("当前没有启用地点检索，请将 MAP_PROVIDER 设为 auto 或已配置的供应商。")
+        else:
+            hints.append("请配置 AMAP_WEB_SERVICE_KEY 或 BAIDU_MAP_AK，以启用真实地点检索。")
+    if settings.map_renderer.strip().lower() == "amap" and renderer != "amap":
+        hints.append("高德原生底图缺少 NEXT_PUBLIC_AMAP_JS_KEY，当前使用 MapLibre。")
 
     return {
         "status": "ok" if database_ok else "degraded",
@@ -43,8 +56,15 @@ def health() -> dict[str, object]:
         "environment": settings.app_env,
         "database": {"ok": database_ok, "error": database_error},
         "dependencies": dependencies,
+        "map": {
+            "provider": capabilities.provider,
+            "provider_name": capabilities.display_name,
+            "renderer": renderer,
+            "place_search": place_search,
+            "route_modes": capabilities.route_modes,
+        },
         "model": settings.deepseek_model,
-        "travel_notes_provider": settings.travel_notes_provider,
+        "travel_notes_provider": notes.provider_id,
         "limits": {
             "max_candidates": settings.planner_max_candidates,
             "external_api_concurrency": settings.external_api_concurrency,
