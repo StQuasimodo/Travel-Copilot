@@ -12,7 +12,7 @@ const TONE_STYLES: Record<
   info: {
     container: 'bg-brand-soft border-brand-soft-hover',
     icon: <Info className="size-4 text-brand" />,
-    title: 'text-brand',
+    title: 'text-brand-strong',
   },
   success: {
     container: 'bg-success-soft border-success/30',

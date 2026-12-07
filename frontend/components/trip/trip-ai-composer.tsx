@@ -39,8 +39,8 @@ export function TripAiComposer({ dayIndex, busy, onPlan, onOpenTools }: {
           title="Enter提交，Shift+Enter换行。当前日期只是理解上下文，增删地点可能重排整趟。" aria-describedby={`${id}-help`}
           className="block max-h-20 min-h-4 w-full resize-y bg-transparent text-[11px] leading-4 text-fg outline-none placeholder:text-fg-subtle disabled:opacity-50" />
       </div>
-      <button type="button" title="旅行设置" aria-label="旅行设置" onClick={onOpenTools} className="flex size-8 shrink-0 items-center justify-center rounded-pill text-fg-subtle hover:bg-brand-soft"><SlidersHorizontal className="size-3.5" aria-hidden /></button>
-      <button type="button" aria-label="提交行程修改" onClick={() => void submit()} disabled={busy || !instruction.trim()} className="composer-send flex size-8 shrink-0 items-center justify-center rounded-pill bg-brand text-brand-fg disabled:opacity-45"><ArrowUp className="size-4" aria-hidden /></button>
+      <button type="button" title="旅行设置" aria-label="旅行设置" onClick={onOpenTools} className="flex size-11 shrink-0 items-center justify-center rounded-pill text-fg-subtle hover:bg-brand-soft md:size-8"><SlidersHorizontal className="size-3.5" aria-hidden /></button>
+      <button type="button" aria-label="提交行程修改" onClick={() => void submit()} disabled={busy || !instruction.trim()} className="composer-send flex size-11 shrink-0 md:size-8 items-center justify-center rounded-pill bg-brand text-brand-fg disabled:opacity-45"><ArrowUp className="size-4" aria-hidden /></button>
     </div>
     <p id={`${id}-help`} className="sr-only">当前日期用于理解指代；增删地点、改节奏可能重排整趟。Enter提交，Shift+Enter换行；失败保留输入。</p>
   </div>;

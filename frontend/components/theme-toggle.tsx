@@ -30,6 +30,7 @@ const OPTIONS: { value: ThemeMode; label: string; icon: typeof Sun }[] = [
 export function ThemeToggle({ className, compact = false }: { className?: string; compact?: boolean }) {
   const [open, setOpen] = useState(false);
   const id = useId(), root = useRef<HTMLDivElement | null>(null), trigger = useRef<HTMLButtonElement | null>(null);
+  const options = useRef<HTMLDivElement>(null);
   const [mode, setMode] = useState<ThemeMode>('system');
   const [mounted, setMounted] = useState(false);
 
@@ -55,16 +56,38 @@ export function ThemeToggle({ className, compact = false }: { className?: string
     const close = (event: PointerEvent) => { if (!root.current?.contains(event.target as Node)) setOpen(false); };
     window.addEventListener('pointerdown', close); return () => window.removeEventListener('pointerdown', close);
   }, []);
-  const choose = (next: ThemeMode) => { setMode(next); setThemeMode(next); if (compact) { setOpen(false); trigger.current?.focus(); } };
+  const close = () => {
+    setOpen(false);
+    trigger.current?.focus();
+  };
+  const choose = (next: ThemeMode) => { setMode(next); setThemeMode(next); };
+  useEffect(() => {
+    if (compact && open) options.current?.querySelector<HTMLElement>('[aria-checked="true"]')?.focus();
+  }, [compact, open]);
   const ActiveIcon = OPTIONS.find(option => option.value === mode)?.icon ?? Monitor;
-  return <div ref={root} className={cn('relative', className)}>
+  return <div ref={root} className={cn('relative', className)} onBlur={event => {
+    if (compact && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
+  }}>
     {compact ? <button ref={trigger} type="button" aria-label="主题模式选择" title="浅色、深色或跟随系统" aria-expanded={open} aria-controls={id}
       onClick={() => setOpen(value => !value)} className="flex size-8 items-center justify-center rounded-pill border border-line/70 bg-surface/55 text-brand"><ActiveIcon className="size-3.5" aria-hidden /></button> : null}
-    <div id={id} role="radiogroup" aria-label="主题模式" hidden={compact && !open}
-      onKeyDown={event => { if (event.key === 'Escape' && compact) { setOpen(false); trigger.current?.focus(); } }}
-      className={cn('rounded-pill border border-line bg-surface/95 p-0.5', compact ? 'absolute right-0 top-full z-50 mt-2 w-max shadow-lg' : '')}>
+    <div ref={options} id={id} role="radiogroup" aria-label="主题模式" hidden={compact && !open}
+      onKeyDown={event => {
+        if (event.key === 'Escape' && compact) {
+          event.stopPropagation();
+          close();
+          return;
+        }
+        const direction = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key];
+        if (!direction) return;
+        event.preventDefault();
+        const currentIndex = OPTIONS.findIndex(option => option.value === mode);
+        const nextIndex = (currentIndex + direction + OPTIONS.length) % OPTIONS.length;
+        choose(OPTIONS[nextIndex].value);
+        options.current?.querySelectorAll('button')[nextIndex]?.focus();
+      }}
+      className={cn('rounded-pill border border-line bg-surface/95 p-0.5', compact ? 'absolute right-0 top-full z-50 mt-2 w-max animate-pop-in shadow-lg' : '')}>
       <div className="flex items-center gap-0.5">{OPTIONS.map(option => { const active = mounted && mode === option.value; const Icon = option.icon;
-        return <button key={option.value} type="button" role="radio" aria-checked={active} aria-label={option.label} title={option.label} onClick={() => choose(option.value)}
+        return <button key={option.value} type="button" role="radio" aria-checked={active} tabIndex={mode === option.value ? 0 : -1} aria-label={option.label} title={option.label} onClick={() => { choose(option.value); if (compact) close(); }}
           className={cn('flex size-8 items-center justify-center rounded-pill transition-colors duration-fast', active ? 'bg-brand-soft text-brand-strong' : 'text-fg-subtle hover:text-fg')}><Icon className="size-4" aria-hidden /></button>;
       })}</div>
     </div>

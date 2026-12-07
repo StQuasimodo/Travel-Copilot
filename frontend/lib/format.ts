@@ -147,23 +147,49 @@ export function percent(value: number, total: number): number {
 }
 
 /** 汇总值仅表示已知部分；缺失路段不能被表述为零通勤。 */
-export function describeTransitTime(day: DayPlan): string {
-  const visits = day.activities.filter(activity => activity.place !== null);
-  const unknown = day.activities.some(activity => activity.kind === 'transit' && activity.reason_source === 'backup') || visits.some((activity, index) => {
+export interface TransitGap {
+  from: string | null;
+  to: string;
+  activityKey: string;
+  reason: 'missing_route' | 'unverified_route' | 'missing_duration';
+}
+
+export function unconfirmedTransitLegs(day: DayPlan): TransitGap[] {
+  const visits = day.activities.filter(activity => activity.place !== null && activity.kind !== 'transit');
+  const gaps: TransitGap[] = [];
+  visits.forEach((activity, index) => {
+    const place = activity.place;
+    if (!place) return;
+    const previous = visits[index - 1];
     const leg = activity.transit_from_previous;
-    if (leg) return !leg.verified || leg.duration_minutes === null;
-    if (index === 0) return false;
-    const previous = visits[index - 1].place;
-    return previous?.provider !== activity.place?.provider ||
-      previous?.provider_place_id !== activity.place?.provider_place_id;
+    let reason: TransitGap['reason'];
+    if (leg) {
+      if (!leg.verified || leg.source === 'backup') reason = 'unverified_route';
+      else if (leg.duration_minutes === null) reason = 'missing_duration';
+      else return;
+    } else {
+      if (!previous || (previous.place?.provider === place.provider &&
+          previous.place?.provider_place_id === place.provider_place_id)) return;
+      reason = 'missing_route';
+    }
+    gaps.push({ from: previous?.place?.name ?? null, to: place.name, activityKey: activity.key, reason });
   });
+  return gaps;
+}
+
+export function hasBackupTravel(day: DayPlan): boolean {
+  return day.activities.some(activity => activity.kind === 'transit' && activity.reason_source === 'backup');
+}
+
+export function describeTransitTime(day: DayPlan): string {
+  const unknown = hasBackupTravel(day) || unconfirmedTransitLegs(day).length > 0;
   const duration = formatDuration(day.summary.total_transit_minutes);
   if (unknown) {
     return day.summary.total_transit_minutes > 0
       ? `已知交通 ${duration}，另有路段未知`
       : '交通耗时未知';
   }
-  if (day.summary.total_transit_minutes === 0 && !visits.some(activity => activity.transit_from_previous)) {
+  if (day.summary.total_transit_minutes === 0 && !day.activities.some(activity => activity.place && activity.transit_from_previous)) {
     return '暂无跨地点交通';
   }
   return `已知交通 ${duration}`;

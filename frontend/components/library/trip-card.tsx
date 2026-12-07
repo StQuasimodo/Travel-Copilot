@@ -52,7 +52,7 @@ export function TripCard({
       />
 
       <header className="flex items-start justify-between gap-3">
-        <h3 className="min-w-0 font-serif text-xl leading-snug text-fg">{trip.destination}</h3>
+        <h2 className="min-w-0 font-serif text-xl leading-snug text-fg">{trip.destination}</h2>
         <Badge tone={status.tone}>{status.label}</Badge>
       </header>
 

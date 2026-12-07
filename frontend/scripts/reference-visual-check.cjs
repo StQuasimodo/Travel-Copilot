@@ -46,7 +46,7 @@ async function capture(page, file) { await page.screenshot({ path: path.join(roo
    const initial = await measure(page), metrics = await page.evaluate(() => ({
     rail: document.querySelector('.workspace-rail').getBoundingClientRect().toJSON(), panel: document.querySelector('.itinerary-panel').getBoundingClientRect().toJSON(),
     composer: document.querySelector('[data-ai-composer]').getBoundingClientRect().toJSON(),
-    visibleCards: [...document.querySelectorAll('[id^="activity-"] h4')].filter(node => { const r = node.getBoundingClientRect(), scroll = document.querySelector('[data-itinerary-scroll]').getBoundingClientRect(); return r.y >= scroll.y && r.bottom <= scroll.bottom; }).map(node => node.textContent),
+    visibleCards: [...document.querySelectorAll('[id^="activity-"] h3')].filter(node => { const r = node.getBoundingClientRect(), scroll = document.querySelector('[data-itinerary-scroll]').getBoundingClientRect(); return r.y >= scroll.y && r.bottom <= scroll.bottom; }).map(node => node.textContent),
     loadedImages: [...document.querySelectorAll('.itinerary-panel img')].filter(image => image.complete && image.naturalWidth > 0).length,
     fullyVisibleThumbnails: [...document.querySelectorAll('.timeline-rail img')].filter(node => { const r = node.getBoundingClientRect(), scroll = document.querySelector('[data-itinerary-scroll]').getBoundingClientRect(); return r.y >= scroll.y && r.bottom <= scroll.bottom; }).length,
    }));

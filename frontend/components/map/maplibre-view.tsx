@@ -2,6 +2,7 @@
 
 import 'maplibre-gl/dist/maplibre-gl.css';
 
+import { prefersReducedMotion } from '@/lib/motion';
 import type { GeoJSONSource, Map as MapLibreMap, Marker, StyleSpecification } from 'maplibre-gl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { MapLegend } from '@/components/map/map-legend';
@@ -19,7 +20,7 @@ import { cn } from '@/lib/utils';
 export interface MapViewProps {
   activities: Activity[];
   selectedKey?: string | null;
-  onSelectActivity?: (activityKey: string) => void;
+  onSelectActivity?: (activityKey: string, focusDetails?: boolean) => void;
   className?: string;
   height?: number;
   sourceCoordSystem?: CoordSystem;
@@ -32,7 +33,7 @@ export interface MapViewProps {
 type Scene = ReturnType<typeof buildMapScene>;
 type MarkerEntry = { marker: Marker; element: HTMLButtonElement };
 const EMPTY_STYLE: StyleSpecification = { version: 8, sources: {}, layers: [] };
-const motionDuration = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 220;
+const motionDuration = () => prefersReducedMotion() ? 0 : 220;
 
 function paintRoute(map: MapLibreMap, id: string, paths: [number, number][][], color: string, dashed: boolean, width = 4): void {
   const data = { type: 'FeatureCollection' as const, features: paths.map(coordinates => ({
@@ -195,7 +196,7 @@ export function MapLibreView({ activities, selectedKey, onSelectActivity, classN
         let entry = entries.get(point.key);
         if (!entry) {
           const element = document.createElement('button'); element.type = 'button'; element.className = 'map-marker';
-          element.onclick = event => { event.stopPropagation(); selectRef.current?.(point.key); };
+          element.onclick = event => { event.stopPropagation(); selectRef.current?.(point.key, event.detail === 0); };
           entry = { element, marker: new library.Marker({ element }).setLngLat([point.lng, point.lat]).addTo(map) };
           entries.set(point.key, entry);
         }

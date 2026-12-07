@@ -2,10 +2,11 @@
 
 /** 地图、日期与详情共享控制器；所有修改保留原有后端校验和并发守卫。 */
 import Link from 'next/link';
+import dynamic from 'next/dynamic';
+import { useEffect, useState } from 'react';
 import { useParams } from 'next/navigation';
 import { MapPinned, RefreshCw, Sparkles } from 'lucide-react';
 import { AppHeader } from '@/components/app-header';
-import { MapView } from '@/components/map';
 import { DayTimeline } from '@/components/timeline/day-timeline';
 import { BudgetEditor } from '@/components/trip/budget-editor';
 import { DateEditor } from '@/components/trip/date-editor';
@@ -22,6 +23,7 @@ import { EditToolbar } from '@/components/trip/edit-toolbar';
 import { PlaceDetailCard } from '@/components/map/place-detail-card';
 import { DayExperiencePanel } from '@/components/trip/day-experience-panel';
 import { IssuesPanel } from '@/components/trip/issues-panel';
+import { PlanReview } from '@/components/trip/plan-review';
 import { MealPlanPanel } from '@/components/trip/meal-plan-panel';
 import { MobileTripDrawer } from '@/components/trip/mobile-trip-drawer';
 import { MobileWorkspaceTabs } from '@/components/trip/mobile-workspace-tabs';
@@ -32,13 +34,28 @@ import type { Activity, TripDetail } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { useTripWorkspace } from '@/lib/use-trip-workspace';
 
+const MapView = dynamic(() => import('@/components/map').then(module => module.MapView), {
+  ssr: false,
+  loading: () => <div role="status" className="grid h-full place-items-center bg-surface-2 text-sm text-fg-muted">正在加载地图…</div>,
+});
+
 const SECONDARY_LINK_CLASSES =
   'inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface px-3 text-[13px] font-medium text-fg transition-colors hover:bg-surface-2';
 
 export default function TripWorkspacePage() {
   const { id: tripId } = useParams<{ id: string }>();
+  const [desktop, setDesktop] = useState(false);
+  const [hasOpenedMap, setHasOpenedMap] = useState(false);
+
+  useEffect(() => {
+    const breakpoint = window.matchMedia('(min-width: 768px)');
+    const update = () => setDesktop(breakpoint.matches);
+    update();
+    breakpoint.addEventListener('change', update);
+    return () => breakpoint.removeEventListener('change', update);
+  }, []);
   const {
-    operationBusy, access, toolsRef, detailOpen, detail,
+    operationBusy, access, toolsRef, detailOpen, detailFocusRequest, detail,
     versionHistory, loading, error, notice, setNotice,
     selectedKey, panelCollapsed, busyKey, planning, budgetReport,
     preflightLoading, scheduleReport, scheduleLoading, scheduleError, budgetLoading,
@@ -92,7 +109,7 @@ export default function TripWorkspacePage() {
 
   return (
     <div className="min-h-screen">
-      <AppHeader context={detail?.summary.destination} search={detail && !isEmpty ? <TripPlaceSearch days={days} onSelect={(dayIndex, key) => { handleSelectDay(dayIndex); handleSelectActivity(key); }} /> : undefined} />
+      <AppHeader context={detail?.summary.destination} search={detail && !isEmpty ? <TripPlaceSearch days={days} onSelect={(dayIndex, key, focusDetails) => { handleSelectDay(dayIndex); handleSelectActivity(key, focusDetails); }} /> : undefined} />
       {/*
        * 宽屏下把垂直内边距收掉：地图要铺满 header 以下的整个视口，
        * main 的 py 会让"铺满"差掉那几十像素，面板也会因此超出视口底部。
@@ -190,7 +207,10 @@ export default function TripWorkspacePage() {
                 放在页头会让人以为切换的是整页。 */}
             <MobileWorkspaceTabs
               mode={mobileMode}
-              onChange={setMobileMode}
+              onChange={mode => {
+                if (mode === 'map') setHasOpenedMap(true);
+                setMobileMode(mode);
+              }}
               experienceCount={selectedDayEvidenceCount}
             />
 
@@ -242,17 +262,17 @@ export default function TripWorkspacePage() {
                     hideMapOnMobile && 'hidden md:block',
                   )}
                 >
-                  <MapCanvasLayer
+                  {desktop || hasOpenedMap ? <MapCanvasLayer
                     activities={selectedDayActivities}
                     selectedKey={selectedKey}
                     onSelectActivity={handleSelectActivity}
                     compactNotice={mobileMode === 'map'}
-                  />
+                  /> : null}
                 </div>
 
-                {detailOpen && selectedActivity?.place ? (
-                  <div className="place-details-shell pointer-events-none" data-map-obstacle>
-                    <PlaceDetailCard activity={selectedActivity} onClose={closeDetails} className="pointer-events-auto" />
+                {selectedActivity?.place ? (
+                  <div className="place-details-shell pointer-events-none" data-open={detailOpen} data-map-obstacle={detailOpen ? '' : undefined} inert={!detailOpen}>
+                    <PlaceDetailCard activity={selectedActivity} open={detailOpen} focusRequest={detailFocusRequest} onClose={closeDetails} className="pointer-events-auto" />
                   </div>
                 ) : null}
 
@@ -311,7 +331,7 @@ export default function TripWorkspacePage() {
                         )}
                         aria-busy={planning || undefined}
                       >
-                        {selectedDay && selectedDay.activities.length > 0 ? (
+                        {selectedDay ? (
                           <DayTimeline
                             day={selectedDay}
                             selectedKey={selectedKey}
@@ -321,6 +341,10 @@ export default function TripWorkspacePage() {
                             onToggleLock={handleToggleLock}
                             busyKey={busyKey}
                             readonly={readonly}
+                            review={<PlanReview detail={detail} onLocate={(dayIndex, key) => {
+                              handleSelectDay(dayIndex);
+                              handleSelectActivity(key);
+                            }} />}
                           />
                         ) : (
                           <EmptyState
@@ -372,8 +396,9 @@ export default function TripWorkspacePage() {
               {describeDataSource(detail)}
             </p>
 
-            {mobileMode === 'map' && selectedDay && !detailOpen ? (
+            {mobileMode === 'map' && selectedDay ? (
               <MobileTripDrawer
+                covered={detailOpen}
                 title={`第 ${safeDayIndex + 1} 天 · ${selectedDayActivities.filter((a) => a.place !== null).length} 个地点`}
                 subtitle={`${selectedDay.activities.length} 个活动 · 点条目可在地图上高亮`}
               >
@@ -384,7 +409,7 @@ export default function TripWorkspacePage() {
                       <li key={activity.key}>
                         <button
                           type="button"
-                          onClick={() => handleSelectActivity(activity.key)}
+                          onClick={event => handleSelectActivity(activity.key, event.detail === 0)}
                           className={cn(
                             'flex w-full items-baseline gap-2 rounded-md px-2 py-2 text-left text-[13px] transition-colors',
                             selectedKey === activity.key
@@ -439,7 +464,7 @@ function MapCanvasLayer({
 }: {
   activities: Activity[];
   selectedKey: string | null;
-  onSelectActivity: (activityKey: string) => void;
+  onSelectActivity: (activityKey: string, focusDetails?: boolean) => void;
   compactNotice: boolean;
 }) {
   return (

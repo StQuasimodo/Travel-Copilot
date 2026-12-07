@@ -1,7 +1,7 @@
 'use client';
 
 import { Clock, MapPin, Navigation, Star, X } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { PlaceImage } from '@/components/ui/place-image';
 import { buildImageQuery, usePlaceImage } from '@/lib/use-place-image';
 import { ACTIVITY_KIND_CLASSES, ACTIVITY_KIND_LABELS, SOURCE_LABELS } from '@/lib/activity-kinds';
@@ -10,17 +10,32 @@ import { navigationTarget } from '@/lib/place-navigation';
 import type { Activity } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-export function PlaceDetailCard({ activity, onClose, className }: { activity: Activity; onClose: () => void; className?: string }) {
+export function PlaceDetailCard({ activity, open, focusRequest, onClose, className }: {
+  activity: Activity;
+  open: boolean;
+  focusRequest: number;
+  onClose: () => void;
+  className?: string;
+}) {
+  const closeButton = useRef<HTMLButtonElement>(null);
   const place = activity.place;
   const isReal = Boolean(place && ['amap', 'baidu', 'huawei'].includes(place.provider) && place.source === place.provider);
   const { image } = usePlaceImage(place && isReal ? buildImageQuery(place) : null, { enabled: isReal && !place?.photo_urls?.length });
-  useEffect(() => { const close = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose(); }; window.addEventListener('keydown', close); return () => window.removeEventListener('keydown', close); }, [onClose]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented) onClose(); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [open, onClose]);
+  useEffect(() => {
+    if (open && focusRequest) closeButton.current?.focus({ preventScroll: true });
+  }, [open, focusRequest]);
   if (!place) return null;
   const { target: navigation, reason } = navigationTarget(place, 'walk');
   const leg = activity.transit_from_previous, evidence = activity.evidence;
   const kind = ACTIVITY_KIND_CLASSES[place.kind];
   const sourceLabel = SOURCE_LABELS[place.source] ?? place.source;
-  return <aside aria-label={`地点详情：${place.name}`} className={cn('place-detail-card glass-panel-solid animate-pop-in flex max-h-full w-full flex-col overflow-hidden rounded-panel', className)}>
+  return <aside aria-label={`地点详情：${place.name}`} className={cn('place-detail-card glass-panel-solid flex max-h-full w-full flex-col overflow-hidden rounded-panel', className)}>
     <div className="relative flex shrink-0 items-start gap-3 p-3.5 pr-9">
       <PlaceImage src={isReal ? (place.photo_urls?.[0] ?? image?.url) : null} alt={`${place.name}的图片`} kind={place.kind} aspect="square" rounded="rounded-lg" className="w-20 shrink-0" />
       <div className="min-w-0 flex-1 space-y-1.5">
@@ -28,7 +43,7 @@ export function PlaceDetailCard({ activity, onClose, className }: { activity: Ac
         {place.rating !== null ? <p className="flex flex-wrap items-center gap-1 text-[11px]"><Star className="size-3 fill-warning text-warning" aria-hidden /><strong className="tabular text-warning-fg">{place.rating.toFixed(1)}</strong><span className="text-[10px] text-fg-subtle">· {sourceLabel}</span></p> : <p className="text-[10px] text-fg-subtle">{sourceLabel}</p>}
         <div className="flex flex-wrap gap-1"><span className={cn('rounded-pill px-2 py-0.5 text-[10px]', kind.bg, kind.text)}>{ACTIVITY_KIND_LABELS[place.kind]}</span>{place.confidence !== 'verified' ? <span className="rounded-pill bg-surface-2 px-2 py-0.5 text-[10px] text-fg-muted">待核实</span> : null}</div>
       </div>
-      <button type="button" aria-label="关闭地点详情" onClick={onClose} className="absolute right-1.5 top-1.5 flex size-9 items-center justify-center rounded-pill text-fg-subtle hover:bg-surface-2 md:size-7"><X className="size-3.5" aria-hidden /></button>
+      <button ref={closeButton} type="button" aria-label="关闭地点详情" onClick={onClose} className="absolute right-1.5 top-1.5 flex size-9 items-center justify-center rounded-pill text-fg-subtle hover:bg-surface-2 md:size-7"><X className="size-3.5" aria-hidden /></button>
     </div>
     <div className="scrollbar-slim min-h-0 space-y-3 overflow-y-auto px-3.5 pb-3.5">
       {!place.photo_urls?.length && image ? <p className="text-[10px] leading-relaxed text-fg-subtle">关键词参考图，不保证是该地点实拍。{image.source_page_url ? <a href={safeSourceUrl(image.source_page_url) ?? undefined} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="underline">{image.attribution}</a> : image.attribution}</p> : null}

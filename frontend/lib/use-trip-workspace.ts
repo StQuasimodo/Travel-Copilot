@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { scrollBehavior } from '@/lib/motion';
 import type { WorkspaceNotice as Notice } from '@/components/trip/workspace-status';
 import type { WorkspaceMode } from '@/components/trip/mobile-workspace-tabs';
 import { ApiError, advancedRequest, deleteActivity, getActiveMapConfig, getTrip, lockActivity, moveActivity, planTrip, setTripDates, restoreVersion, reviewRequirements, getBudget, saveBudget, getTripExport, getPreflight, savePreflight, getSchedule, scheduleActivity } from '@/lib/api';
@@ -58,6 +59,7 @@ export function useTripWorkspace(tripId: string) {
   const selectionTrigger = useRef<HTMLElement | null>(null);
   const toolsRef = useRef<HTMLDetailsElement | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [detailFocusRequest, setDetailFocusRequest] = useState(0);
   const [detail, setDetail] = useState<TripDetail | null>(null);
   const versionHistory = usePlanVersions(tripId, detail?.plan_version ?? 0);
   const [loading, setLoading] = useState(true);
@@ -159,7 +161,7 @@ export function useTripWorkspace(tripId: string) {
   useEffect(() => {
     if (!selectedKey || typeof document === 'undefined') return;
     const node = document.getElementById(`activity-${selectedKey}`);
-    if (node?.getClientRects().length) node.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'nearest' });
+    if (node?.getClientRects().length) node.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
   }, [selectedKey]);
 
   const applyReplanResponse = useCallback((response: ReplanResponse, title: string) => {
@@ -191,7 +193,14 @@ export function useTripWorkspace(tripId: string) {
         );
         return true;
       } catch (caught: unknown) {
-        setNotice(noticeFromApiError(caught, '规划失败'));
+        const notice = noticeFromApiError(caught, '规划失败');
+        if (caught instanceof ApiError && !notice.hint) {
+          if (caught.isConfigurationError) notice.hint = '请回首页查看模型和地点检索的配置状态。修改 .env 后重启应用。';
+          else if (['PLAN_DEADLINE_EXCEEDED', 'PLAN_BUDGET_EXCEEDED'].includes(caught.code)) {
+            notice.hint = '可先减少必去地点或缩小规划范围，再提交。';
+          }
+        }
+        setNotice(notice);
         return false;
       } finally {
         inFlightRef.current = false;
@@ -292,16 +301,20 @@ export function useTripWorkspace(tripId: string) {
     }
   };
 
-  const handleSelectActivity = useCallback((activityKey: string) => {
+  const handleSelectActivity = useCallback((activityKey: string, focusDetails = false) => {
     selectionTrigger.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     setSelectedKey(activityKey);
+    setDetailFocusRequest(previous => focusDetails ? previous + 1 : 0);
     setDetailOpen(true);
   }, []);
 
   const closeDetails = useCallback(() => {
     setDetailOpen(false);
     // 保留地图选择，关闭详情不会重建标记或丢失原有选中上下文。
-    requestAnimationFrame(() => selectionTrigger.current?.isConnected && selectionTrigger.current.focus({ preventScroll: true }));
+    requestAnimationFrame(() => {
+      const trigger = selectionTrigger.current;
+      if (trigger?.getClientRects().length) trigger.focus({ preventScroll: true });
+    });
   }, []);
 
   const openTools = useCallback(() => {
@@ -459,7 +472,7 @@ export function useTripWorkspace(tripId: string) {
     if (target) {
       setSelectedKey(target);
       // 已选中的活动不会再次触发选中 effect；显式定位也支持连续查看同一项。
-      requestAnimationFrame(() => document.getElementById(`activity-${target}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }));
+      requestAnimationFrame(() => document.getElementById(`activity-${target}`)?.scrollIntoView({ behavior: scrollBehavior(), block: 'center' }));
     }
   };
 
@@ -519,7 +532,7 @@ export function useTripWorkspace(tripId: string) {
 
   
   return {
-    operationBusy, access, toolsRef, detailOpen, detail,
+    operationBusy, access, toolsRef, detailOpen, detailFocusRequest, detail,
     versionHistory, loading, error, notice, setNotice,
     selectedKey, panelCollapsed, busyKey, planning, budgetReport,
     preflightLoading, scheduleReport, scheduleLoading, scheduleError, budgetLoading,

@@ -117,7 +117,7 @@ export interface AmapViewProps {
   activities: Activity[];
   /** 当前选中的活动 key，用于高亮与联动 */
   selectedKey?: string | null;
-  onSelectActivity?: (activityKey: string) => void;
+  onSelectActivity?: (activityKey: string, focusDetails?: boolean) => void;
   className?: string;
   /** 地图高度，默认填满容器 */
   height?: number;
@@ -179,7 +179,7 @@ export function AmapView({ activities, selectedKey, onSelectActivity, className,
       const element = elements.get(point.key) ?? document.createElement('button');
       element.type = 'button'; element.className = 'map-marker'; element.textContent = String(point.index);
       element.setAttribute('aria-label', `${point.index}. ${point.title}`); element.title = point.title; element.dataset.label = point.title;
-      element.onclick = () => selectRef.current?.(point.key);
+      element.onclick = event => selectRef.current?.(point.key, event.detail === 0);
       elements.set(point.key, element);
       const marker = new AMap.Marker({ position: [point.lng, point.lat], title: point.title, content: element, offset: new AMap.Pixel(-18, -18), zIndex: 100 });
       marker.setMap(map); markers.set(point.key, marker);

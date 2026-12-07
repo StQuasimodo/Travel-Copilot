@@ -74,7 +74,7 @@
   --success-fg: #047857;
   --warning: #f59e0b;
   --warning-soft: #fef3c7;
-  --warning-fg: #b45309;
+  --warning-fg: #92400e;
   --danger: #ef4444;
   --danger-soft: #fee2e2;
   --danger-fg: #b91c1c;
@@ -539,10 +539,61 @@
   .rail-item { flex-direction: row; justify-content: flex-start; gap: 12px; padding-inline: 14px; }
 }
 
+.place-details-shell, .mobile-drawer-content {
+  opacity: 0;
+  transform: translateY(8px);
+  visibility: hidden;
+  transition:
+    opacity var(--dur-fast) var(--ease-out-soft),
+    transform var(--dur-fast) var(--ease-out-soft),
+    visibility 0s var(--dur-fast);
+}
+.place-details-shell[data-open="true"], .mobile-drawer-content[data-open="true"] {
+  opacity: 1;
+  transform: translateY(0);
+  visibility: visible;
+  transition:
+    opacity var(--dur-base) var(--ease-out-soft),
+    transform var(--dur-base) var(--ease-out-soft);
+}
+@starting-style {
+  .place-details-shell[data-open="true"], .mobile-drawer-content[data-open="true"] { opacity: 0; transform: translateY(8px); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .place-details-shell, .place-details-shell[data-open="true"],
+  .mobile-drawer-content, .mobile-drawer-content[data-open="true"] {
+    transform: none;
+    transition: none;
+  }
+}
+
 @media (max-width: 767px) {
-  body:has(.place-details-shell) .map-status, body:has(.place-details-shell) .map-legend { display: none; }
+  /* 滤镜会让面板成为 fixed 输入栏的定位容器，导致输入栏被面板裁切。 */
+  .itinerary-panel.glass-panel {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  body:has(.place-details-shell[data-open="true"]) .map-status, body:has(.place-details-shell[data-open="true"]) .map-legend { display: none; }
 }
 
 .itinerary-heading { padding: 0; }
 .itinerary-heading .trip-cover { border-radius: var(--radius-panel) var(--radius-panel) 0 0; }
 .itinerary-heading > .scrollbar-slim { margin: 0; padding: 6px 12px; }
+
+/* 首页展示同一工作台的两种主题，预留画面尺寸以避免首屏跳动。 */
+.discover-hero {
+  background: radial-gradient(ellipse at 78% 28%, color-mix(in srgb, var(--brand-soft) 54%, transparent), transparent 68%);
+}
+.discover-title {
+  font-size: clamp(1.75rem, 3.05vw, 3.1rem);
+  line-height: 1.19;
+}
+.discover-preview {
+  animation: fade-in var(--dur-base) var(--ease-out-soft) both;
+  box-shadow: var(--glass-shadow-lg);
+}
+.discover-preview-image {
+  aspect-ratio: 1238 / 704;
+  background: var(--surface-2) url('/workbench-preview-light.webp') center / cover no-repeat;
+}
+[data-theme="dark"] .discover-preview-image { background-image: url('/workbench-preview-dark.webp'); }

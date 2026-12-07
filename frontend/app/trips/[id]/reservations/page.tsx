@@ -9,6 +9,7 @@ import { ReservationList } from '@/components/trip/reservation-list';
 import { TripExport } from '@/components/trip/trip-export';
 import { Alert, Badge, Button, LoadingState } from '@/components/ui';
 import { createReservation, deleteReservation, getReservations, getTripExport, saveReservationTimezone, updateReservation } from '@/lib/api';
+import { scrollBehavior } from '@/lib/motion';
 import type { ReservationEntry, ReservationInput, ReservationReport, TripExportSnapshot } from '@/lib/types';
 
 export default function TripReservationsPage() {
@@ -53,8 +54,10 @@ export default function TripReservationsPage() {
   };
   const blocked = loading || saving || exporting || !!error;
   return <><AppHeader /><main className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-    <header className="space-y-3"><h1 className="break-words text-xl font-semibold">{report ? `${report.detail.summary.destination} · 交通、住宿与预约` : '交通、住宿与预约'}</h1>
-      {report ? <Badge tone="info">对照当前方案 v{report.detail.plan_version}</Badge> : null}
+    <header className="space-y-3"><h1 className="text-xl font-semibold">交通、住宿与预约</h1>
+      <p className="flex h-6 min-w-0 items-center gap-2 text-[12px] text-fg-muted">
+        {report ? <><span className="min-w-0 truncate">{report.detail.summary.destination}</span><Badge tone="info">对照当前方案 v{report.detail.plan_version}</Badge></> : null}
+      </p>
       <div className="flex flex-wrap gap-3 text-[13px] text-brand"><Link href={`/trips/${encodeURIComponent(tripId)}`}>返回工作台</Link><Link href={`/trips/${encodeURIComponent(tripId)}/go`}>打开出行视图</Link><Link href={`/trips/${encodeURIComponent(tripId)}/recap`}>实付账本</Link><Button size="sm" variant="secondary" disabled={loading || saving || exporting} onClick={() => setReload(value => value + 1)}>刷新预约记录</Button></div>
     </header>
     <p className="text-[13px] text-fg-muted">手工登记交通、住宿和场所预约；不会下单、取消真实订单、证明已付款或替你确认预约。改期、重新规划和恢复旧方案保留记录原日期，请重新核对。</p>
@@ -68,11 +71,11 @@ export default function TripReservationsPage() {
         onCancel={() => { setEditing(null); setFormVersion(value => value + 1); }} />
       {report.entries.length >= report.max_entries ? <p className="text-[12px] text-warning-fg">已达 {report.max_entries} 条上限，可编辑或移除已有记录。</p> : null}
       <ReservationList report={report} busy={blocked} deleting={deleting} onAskDelete={setDeleting}
-        onEdit={entry => { setEditing(entry); setDeleting(null); setFormVersion(value => value + 1); document.querySelector('[aria-label="预约记录表单"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+        onEdit={entry => { setEditing(entry); setDeleting(null); setFormVersion(value => value + 1); document.querySelector('[aria-label="预约记录表单"]')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }); }}
         onDelete={id => mutate(() => deleteReservation(tripId, id, report.state_token), '手工记录已移除；未向服务方取消订单。', editing?.id === id)} />
     </> : null}
-    <TripExport key={tripId} days={report?.detail.itinerary.days ?? []}
+    <div hidden={loading}><TripExport key={tripId} days={report?.detail.itinerary.days ?? []}
       available={!!report && report.detail.plan_version > 0 && report.detail.itinerary.days.some(day => day.activities.length > 0)} busy={blocked}
-      loading={exporting} error={exportError} reservationState={saving || error ? undefined : report?.state_token} onPrepare={prepareExport} />
+      loading={exporting} error={exportError} reservationState={saving || error ? undefined : report?.state_token} onPrepare={prepareExport} /></div>
   </main></>;
 }

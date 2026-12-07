@@ -1,6 +1,7 @@
 'use client';
 
 import { CalendarDays, Clock, Footprints, Sun, Wallet } from 'lucide-react';
+import type { ReactNode } from 'react';
 
 import { ActivityCard } from '@/components/timeline/activity-card';
 import { Badge, EmptyState } from '@/components/ui';
@@ -18,12 +19,13 @@ import type { DayPlan, WalkingTolerance } from '@/lib/types';
 interface DayTimelineProps {
   day: DayPlan;
   selectedKey: string | null;
-  onSelectActivity: (activityKey: string) => void;
+  onSelectActivity: (activityKey: string, focusDetails?: boolean) => void;
   onDeleteActivity: (activityKey: string) => void;
   onMoveActivity: (activityKey: string, direction: -1 | 1) => void;
   onToggleLock: (activityKey: string, locked: boolean) => void;
   busyKey: string | null;
   readonly?: boolean;
+  review?: ReactNode;
   /** 用户设定的步行上限，用于提示是否超量 */
   walkingTolerance?: WalkingTolerance;
 }
@@ -52,6 +54,7 @@ export function DayTimeline({
   onToggleLock,
   busyKey,
   readonly = false,
+  review,
   walkingTolerance,
 }: DayTimelineProps) {
   const editableActivities = day.activities.filter(activity => activity.kind !== 'transit');
@@ -74,21 +77,11 @@ export function DayTimeline({
     day.summary.estimated_walking_meters !== null &&
     day.summary.estimated_walking_meters > limit;
 
-  if (day.activities.length === 0) {
-    return (
-      <EmptyState
-        icon={<CalendarDays className="size-6" />}
-        title="这一天还没有安排"
-        description="重新规划可以为这一天补充地点；也可以先看看其他日期，或调整偏好与节奏后再生成。"
-      />
-    );
-  }
-
   return (
     <div className="space-y-3">
-      <div className="day-heading space-y-1">
-        <h3 className="text-[14px] font-semibold leading-snug text-fg">Day {day.day_index + 1}{day.theme ? ` · ${day.theme}` : ''}</h3>
-        <details className="day-metrics text-[11px] text-fg-subtle">
+      <div className="day-heading relative">
+        <h2 className={`text-[14px] font-semibold leading-snug text-fg ${review ? 'pr-24' : ''}`}>Day {day.day_index + 1}{day.theme ? ` · ${day.theme}` : ''}</h2>
+        <details className="day-metrics mt-1 text-[11px] text-fg-subtle">
           <summary className="cursor-pointer leading-relaxed">{day.summary.activity_count} 个活动 · {formatDuration(day.summary.total_activity_minutes)} · {describeTransitTime(day)}</summary>
           <div className="mt-2 rounded-lg bg-surface-2/70 p-2.5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-[12px] text-fg-muted">
@@ -131,7 +124,14 @@ export function DayTimeline({
         ) : null}
           </div>
         </details>
+        {review}
       </div>
+
+      {day.activities.length === 0 ? <EmptyState
+        icon={<CalendarDays className="size-6" />}
+        title="这一天还没有安排"
+        description="可以先看看其他日期，或在旅行设置中调整偏好后重新规划。"
+      /> : null}
 
       <div className="timeline-rail relative space-y-1">
         {day.activities.map((activity, index) => (
@@ -145,7 +145,7 @@ export function DayTimeline({
             busy={readonly || busyKey === activity.key}
             canMoveUp={activity.key !== firstEditableKey}
             canMoveDown={activity.key !== lastEditableKey}
-            onSelect={() => onSelectActivity(activity.key)}
+            onSelect={focusDetails => onSelectActivity(activity.key, focusDetails)}
             onDelete={() => onDeleteActivity(activity.key)}
             onMove={(direction) => onMoveActivity(activity.key, direction)}
             onToggleLock={(locked) => onToggleLock(activity.key, locked)}

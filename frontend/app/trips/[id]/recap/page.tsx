@@ -10,6 +10,7 @@ import { RecapSummary } from '@/components/trip/recap-summary';
 import { TripExport } from '@/components/trip/trip-export';
 import { Alert, Badge, Button, LoadingState } from '@/components/ui';
 import { createExpense, deleteExpense, getRecap, getTripExport, saveReflection, updateExpense } from '@/lib/api';
+import { scrollBehavior } from '@/lib/motion';
 import type { ExpenseEntry, ExpenseInput, RecapReport, TripExportSnapshot } from '@/lib/types';
 
 export default function TripRecapPage() {
@@ -51,8 +52,10 @@ export default function TripRecapPage() {
   };
   const blocked = loading || saving || exporting || !!error;
   return <><AppHeader /><main className="mx-auto max-w-3xl space-y-6 px-4 py-6 sm:px-6 sm:py-8">
-    <header className="space-y-3"><h1 className="break-words text-xl font-semibold">{report ? `${report.detail.summary.destination} · 出行复盘与实付账本` : '出行复盘与实付账本'}</h1>
-      {report ? <Badge tone="info">参考当前方案 v{report.detail.plan_version}</Badge> : null}
+    <header className="space-y-3"><h1 className="text-xl font-semibold">出行复盘与实付账本</h1>
+      <p className="flex h-6 min-w-0 items-center gap-2 text-[12px] text-fg-muted">
+        {report ? <><span className="min-w-0 truncate">{report.detail.summary.destination}</span><Badge tone="info">参考当前方案 v{report.detail.plan_version}</Badge></> : null}
+      </p>
       <div className="flex flex-wrap gap-2"><Link className="text-[13px] text-brand" href={`/trips/${encodeURIComponent(tripId)}`}>返回工作台</Link><Link className="text-[13px] text-brand" href={`/trips/${encodeURIComponent(tripId)}/go`}>打开出行视图</Link><Button size="sm" variant="secondary" disabled={loading || saving || exporting} onClick={() => setReload(value => value + 1)}>刷新复盘</Button></div>
     </header>
     <Link className="inline-block text-[13px] text-brand" href={`/trips/${encodeURIComponent(tripId)}/reservations`}>交通、住宿与预约</Link>
@@ -66,12 +69,12 @@ export default function TripRecapPage() {
       <ExpenseForm key={`${editing?.id ?? 'new'}:${formVersion}`} entry={editing} currency={report.currency} busy={blocked || !editing && report.entries.length >= report.max_entries} onSave={saveEntry}
         onCancel={() => { setEditing(null); setFormVersion(value => value + 1); }} />
       {report.entries.length >= report.max_entries ? <p className="text-[12px] text-warning-fg">已达 {report.max_entries} 笔上限，可编辑或移除已有记录。</p> : null}
-      <ExpenseList report={report} busy={blocked} onEdit={entry => { setEditing(entry); setFormVersion(value => value + 1); document.querySelector('[aria-label="实付记账表单"]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }}
+      <ExpenseList report={report} busy={blocked} onEdit={entry => { setEditing(entry); setFormVersion(value => value + 1); document.querySelector('[aria-label="实付记账表单"]')?.scrollIntoView({ behavior: scrollBehavior(), block: 'start' }); }}
         onDelete={id => mutate(() => deleteExpense(tripId, id, report.state_token), '实付记录已移除。', editing?.id === id)} />
       <ReflectionForm key={report.reflection} value={report.reflection} busy={blocked} onSave={value => mutate(() => saveReflection(tripId, report.state_token, value), '复盘备注已保存。')} />
     </> : null}
-    {loading || report && report.detail.plan_version > 0 ? <TripExport key={tripId} days={report?.detail.itinerary.days ?? []}
+    {loading || report && report.detail.plan_version > 0 ? <div hidden={loading}><TripExport key={tripId} days={report?.detail.itinerary.days ?? []}
       available={!!report && report.detail.plan_version > 0 && report.detail.itinerary.days.some(day => day.activities.length > 0)} busy={blocked}
-      loading={exporting} error={exportError} recapState={saving || error ? undefined : report?.state_token} onPrepare={prepareExport} /> : null}
+      loading={exporting} error={exportError} recapState={saving || error ? undefined : report?.state_token} onPrepare={prepareExport} /></div> : null}
   </main></>;
 }

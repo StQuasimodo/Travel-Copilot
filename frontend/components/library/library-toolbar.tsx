@@ -118,7 +118,7 @@ export function LibraryToolbar({
               className={cn(
                 'inline-flex min-h-8 items-center gap-1.5 rounded-pill border px-3 text-[13px] font-medium transition-colors',
                 selected
-                  ? 'border-brand bg-brand-soft text-brand'
+                  ? 'border-brand bg-brand-soft text-brand-strong'
                   : 'border-line bg-surface text-fg hover:bg-surface-2',
               )}
             >

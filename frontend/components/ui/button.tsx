@@ -16,7 +16,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const VARIANT_CLASSES: Record<Variant, string> = {
   primary:
-    'bg-brand text-brand-fg hover:bg-brand active:bg-brand disabled:bg-brand shadow-sm',
+    'bg-brand text-brand-fg hover:bg-brand-hover active:bg-brand-strong dark:active:bg-brand-hover disabled:bg-brand shadow-sm',
   secondary:
     'bg-surface text-fg border border-line hover:bg-surface-2 active:bg-surface-2 disabled:text-fg-subtle',
   ghost: 'bg-transparent text-fg-muted hover:bg-surface-2 hover:text-fg',
@@ -47,7 +47,7 @@ export function Button({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex items-center justify-center font-medium transition-colors',
+        'inline-flex items-center justify-center font-medium transition-[background-color,border-color,color,box-shadow,scale] duration-fast ease-out active:enabled:scale-[0.98] motion-reduce:active:scale-100',
         'disabled:cursor-not-allowed',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],

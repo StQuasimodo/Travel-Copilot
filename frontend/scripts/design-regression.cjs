@@ -81,7 +81,7 @@ async function measure(page) {
   return page.evaluate(() => {
     const rect = element => element?.getBoundingClientRect().toJSON() ?? null;
     const visible = element => { if (!element) return false; const r = element.getBoundingClientRect(); return !!r.width && !!r.height && (!element.checkVisibility || element.checkVisibility()); };
-    const card = document.querySelector('[id^="activity-"] h4'), canvas = document.querySelector('.maplibregl-canvas'), scroll = document.querySelector('[data-itinerary-scroll]');
+    const card = document.querySelector('[id^="activity-"] h3'), canvas = document.querySelector('.maplibregl-canvas'), scroll = document.querySelector('[data-itinerary-scroll]');
     return { width: innerWidth, height: innerHeight, overflow: document.documentElement.scrollWidth - innerWidth, theme: document.documentElement.dataset.theme,
       firstCard: rect(card), scroller: rect(scroll), panelRadius: getComputedStyle(document.querySelector('.itinerary-panel')).borderRadius,
       canvas: rect(canvas), canvasFilter: canvas ? getComputedStyle(canvas).filter : null,
@@ -99,7 +99,9 @@ async function main() {
       check(`${mode.width}-${mode.theme} 无横向溢出`, initial.overflow === 0);
       check(`${mode.width}-${mode.theme} 首个活动在首屏`, initial.firstCard.y < (initial.scroller ? Math.min(initial.scroller.bottom, mode.height - 180) : mode.height) && initial.firstCard.y >= 0, initial.firstCard);
       check(`${mode.width}-${mode.theme} 主面板令牌`, initial.panelRadius === '16px');
-      if (mode.width >= 768) {
+      if (mode.width < 768) {
+        check(`${mode.width}-${mode.theme} 默认行程暂不加载地图`, await page.locator('.map-frame').count() === 0);
+      } else {
         check(`${mode.width}-${mode.theme} 画布铺满工作区`, Math.abs(initial.canvas.height - (mode.height - 56)) <= 3, initial.canvas);
         check(`${mode.width}-${mode.theme} 地图缩放与全览可见`, initial.toolButtons.length === 3);
         check(`${mode.width}-${mode.theme} canvas无滤镜`, initial.canvasFilter === 'none');
@@ -146,7 +148,8 @@ async function main() {
     const { context, page, traffic, setPlanMode } = await environment(browser);
     const marker = page.locator('.map-marker').first(); await marker.focus(); await page.evaluate(() => { window.__marker = document.activeElement; window.__canvas = document.querySelector('canvas'); });
     await page.keyboard.press('Enter'); await pause(page);
-    check('键盘选择保留marker身份与焦点', await page.evaluate(() => document.activeElement === window.__marker && window.__marker.isConnected));
+    check('键盘选择保留标记节点', await page.evaluate(() => window.__marker.isConnected));
+    check('键盘选择后焦点进入地点详情', await page.getByRole('button', { name: '关闭地点详情' }).evaluate(element => document.activeElement === element));
     await page.keyboard.press('Escape'); await pause(page);
     check('关闭详情恢复触发焦点', await page.evaluate(() => document.activeElement === window.__marker));
     await page.getByRole('button', { name: '查看当日全部地点' }).click(); await pause(page);

@@ -27,6 +27,6 @@ export function WorkspaceStatus({ detail, notice, planning, onDismiss, compact =
       <p>{notice.message}</p>{notice.hint ? <p>{notice.hint}</p> : null}
       {notice.fields?.length ? <ul className="list-disc pl-4">{notice.fields.map(field => <li key={field.field}>{field.field}：{field.message}</li>)}</ul> : null}
     </Alert> : null}
-    {planning ? <p role="status" className="rounded-lg bg-brand-soft p-3 text-[12px] text-brand">正在解析、排程与校验，通常需要30秒至2分钟，请勿重复提交。</p> : null}
+    {planning ? <p role="status" className="rounded-lg bg-brand-soft p-3 text-[12px] text-brand">正在等待规划结果，可能需要几分钟。结果返回后会更新行程。</p> : null}
   </div>;
 }

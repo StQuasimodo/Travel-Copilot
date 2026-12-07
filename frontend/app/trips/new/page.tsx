@@ -9,7 +9,7 @@
 
 import { ArrowLeft, ArrowRight, Check } from 'lucide-react';
 import { useRouter } from 'next/navigation';
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 
 import { AppHeader } from '@/components/app-header';
 import {
@@ -652,7 +652,7 @@ function StepIndicator({ current }: { current: number }) {
               <span
                 className={cn(
                   'truncate text-[13px]',
-                  isCurrent ? 'font-semibold text-brand' : 'font-medium text-fg-muted',
+                  isCurrent ? 'font-semibold text-brand-strong' : 'font-medium text-fg-muted',
                 )}
               >
                 {step.title}
@@ -672,6 +672,11 @@ export default function NewTripPage() {
   const [form, setForm] = useState<TripFormState>(DEFAULT_FORM_STATE);
   const [step, setStep] = useState(0);
   const [errors, setErrors] = useState<TripFormErrors>({});
+  const [focusTarget, setFocusTarget] = useState<'step' | 'error' | null>(null);
+  const formRef = useRef<HTMLFormElement>(null);
+  const stepHeading = useRef<HTMLHeadingElement>(null);
+  const errorSummary = useRef<HTMLDivElement>(null);
+
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<{
     tone: 'config' | 'danger';
@@ -679,6 +684,15 @@ export default function NewTripPage() {
     hint: string | null;
   } | null>(null);
   const [minStartDate, setMinStartDate] = useState('');
+
+  useEffect(() => {
+    if (!focusTarget) return;
+    const target = focusTarget === 'error'
+      ? formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]') ?? errorSummary.current
+      : stepHeading.current;
+    target?.focus();
+    setFocusTarget(null);
+  }, [focusTarget]);
 
   useEffect(() => {
     // 挂载后读取本地今天，仅用于日期下限，不代填出发日期。
@@ -731,14 +745,17 @@ export default function NewTripPage() {
     const stepErrors = validateStep(step, form);
     if (Object.keys(stepErrors).length > 0) {
       setErrors(stepErrors);
+      setFocusTarget('error');
       return;
     }
     setErrors({});
+    setFocusTarget('step');
     setStep((previous) => Math.min(previous + 1, STEP_TITLES.length - 1));
   }
 
   function goToPreviousStep() {
     setErrors({});
+    setFocusTarget('step');
     setStep((previous) => Math.max(previous - 1, 0));
   }
 
@@ -755,6 +772,7 @@ export default function NewTripPage() {
     if (firstInvalidStep !== -1) {
       setErrors(mergedErrors);
       setStep(firstInvalidStep);
+      setFocusTarget('error');
       return;
     }
 
@@ -780,6 +798,7 @@ export default function NewTripPage() {
       if (affectedFields.length > 0) {
         setErrors((previous) => ({ ...previous, ...fieldErrors }));
         setStep(stepOfField(affectedFields[0]));
+        setFocusTarget('error');
       }
       setSubmitError({
         tone: error.isConfigurationError ? 'config' : 'danger',
@@ -809,7 +828,7 @@ export default function NewTripPage() {
       <AppHeader />
       <main className="mx-auto max-w-3xl space-y-5 px-4 py-8 sm:px-6">
         <header className="space-y-1">
-          <h1 className="text-xl font-semibold text-fg">新建行程</h1>
+          <h1 className="font-serif text-3xl font-medium tracking-tight text-fg">新建行程</h1>
           <p className="text-[13px] leading-relaxed text-fg-muted">
             分四步收集旅行需求。必填信息会明确标注，其余选项可按需填写。
           </p>
@@ -817,19 +836,21 @@ export default function NewTripPage() {
 
         <StepIndicator current={step} />
 
-        <form className="space-y-5" onSubmit={handleFormSubmit} noValidate>
+        <form ref={formRef} className="space-y-5" onSubmit={handleFormSubmit} noValidate>
           <Card padding="lg" className="space-y-5">
             <div className="space-y-1 border-b border-line pb-4">
-              <h2 className="text-base font-semibold text-fg">
+              <h2 ref={stepHeading} tabIndex={-1} className="font-serif text-xl font-semibold text-fg">
                 {step + 1}. {STEP_TITLES[step].title}
               </h2>
               <p className="text-[13px] leading-relaxed text-fg-muted">{STEP_TITLES[step].description}</p>
             </div>
 
             {errorCount > 0 ? (
-              <Alert tone="danger" title={`有 ${errorCount} 项需要修正`}>
-                <p>修正下方标红的字段后即可继续。</p>
-              </Alert>
+              <div ref={errorSummary} tabIndex={-1}>
+                <Alert tone="danger" title={`有 ${errorCount} 项需要修正`}>
+                  <p>修正下方标红的字段后即可继续。</p>
+                </Alert>
+              </div>
             ) : null}
 
             {step === 0 ? (
@@ -862,7 +883,7 @@ export default function NewTripPage() {
             </Alert>
           ) : null}
 
-          <div className="flex items-center justify-between gap-3">
+          <div className="sticky bottom-[var(--mobile-nav-height)] z-10 -mx-4 flex items-center justify-between gap-3 border-t border-line bg-page/95 px-4 py-3 backdrop-blur-sm sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
             <Button
               variant="secondary"
               icon={<ArrowLeft className="size-4" />}

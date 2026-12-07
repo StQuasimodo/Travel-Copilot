@@ -23,7 +23,12 @@ export function useMapViewport(ref: RefObject<HTMLDivElement | null>): MapInsets
     const resize = new ResizeObserver(schedule);
     resize.observe(container);
     const mutation = new MutationObserver(schedule);
-    mutation.observe(document.body, { childList: true, subtree: true });
+    mutation.observe(document.body, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['data-map-obstacle'],
+    });
     window.addEventListener('resize', schedule);
     schedule();
     return () => { cancelAnimationFrame(frame); resize.disconnect(); mutation.disconnect(); window.removeEventListener('resize', schedule); };

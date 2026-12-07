@@ -52,9 +52,11 @@ export default function TripExecutionPage() {
   const day = days.find(value => value.day_index === selectedDay) ?? days[0];
   const planned = !!report && report.detail.plan_version > 0 && days.some(value => value.activities.some(activity => activity.kind !== 'transit'));
   return <><AppHeader /><main className="mx-auto max-w-3xl space-y-5 px-4 py-6 sm:px-6 sm:py-8">
-    <header className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0 space-y-2">
-      <h1 className="break-words text-xl font-semibold">{report?.detail.summary.destination ? `${report.detail.summary.destination} · 出行视图` : '出行视图'}</h1>
-      {report ? <Badge tone="info">已保存方案 v{report.detail.plan_version}</Badge> : null}
+    <header className="space-y-3"><div className="min-w-0 space-y-2">
+      <h1 className="text-xl font-semibold">出行视图</h1>
+      <p className="flex h-6 min-w-0 items-center gap-2 text-[12px] text-fg-muted">
+        {report ? <><span className="min-w-0 truncate">{report.detail.summary.destination}</span><Badge tone="info">已保存方案 v{report.detail.plan_version}</Badge></> : null}
+      </p>
     </div><div className="flex flex-wrap gap-2"><Link href={`/trips/${encodeURIComponent(tripId)}`} className="inline-flex min-h-9 items-center rounded-lg border border-line bg-surface px-3 text-[13px] text-fg">返回工作台</Link>
       <Link href={`/trips/${encodeURIComponent(tripId)}/recap`} className="inline-flex min-h-9 items-center rounded-lg border border-line bg-surface px-3 text-[13px] text-fg">出行复盘与实付账本</Link>
       <Link href={`/trips/${encodeURIComponent(tripId)}/reservations`} className="inline-flex min-h-9 items-center rounded-lg border border-line bg-surface px-3 text-[13px] text-fg">交通、住宿与预约</Link>
@@ -72,7 +74,7 @@ export default function TripExecutionPage() {
       <ExecutionDay day={day} report={report} busy={saving || exporting || !!error} onComplete={complete} />
       <p className="text-[12px] text-fg-muted">方案、日期或安排变化后，过去的完成记录需重新确认；本页暂不提供离线写入或同步。时间均为已保存计划时间，未自动换算目的地时区。</p>
     </> : null}
-    {loading || planned ? <TripExport key={tripId} days={days} available={planned} busy={loading || saving || exporting || !!error}
-      loading={exporting} error={exportError} executionState={saving || error ? undefined : report?.state_token} onPrepare={prepareExport} /> : null}
+    {loading || planned ? <div hidden={loading}><TripExport key={tripId} days={days} available={planned} busy={loading || saving || exporting || !!error}
+      loading={exporting} error={exportError} executionState={saving || error ? undefined : report?.state_token} onPrepare={prepareExport} /></div> : null}
   </main></>;
 }

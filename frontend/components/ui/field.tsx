@@ -109,7 +109,7 @@ export function OptionCard({ selected, title, description, icon, onClick, disabl
       )}
     >
       {icon ? (
-        <span className={cn('mt-0.5 shrink-0', selected ? 'text-brand' : 'text-fg-muted')}>
+        <span className={cn('mt-0.5 shrink-0', selected ? 'text-brand-strong' : 'text-fg-muted')}>
           {icon}
         </span>
       ) : null}
@@ -117,7 +117,7 @@ export function OptionCard({ selected, title, description, icon, onClick, disabl
         <span
           className={cn(
             'block text-sm font-medium',
-            selected ? 'text-brand' : 'text-fg',
+            selected ? 'text-brand-strong' : 'text-fg',
           )}
         >
           {title}

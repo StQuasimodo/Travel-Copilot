@@ -42,7 +42,7 @@ interface ActivityCardProps {
   busy: boolean;
   canMoveUp: boolean;
   canMoveDown: boolean;
-  onSelect: () => void;
+  onSelect: (focusDetails: boolean) => void;
   onDelete: () => void;
   onMove: (direction: -1 | 1) => void;
   onToggleLock: (locked: boolean) => void;
@@ -131,13 +131,13 @@ export function ActivityCard({
       </span>
       <div className={cn('rounded-xl border border-transparent bg-transparent transition-colors hover:bg-surface/60', selected && 'border-brand/35 bg-brand-soft/35 ring-1 ring-brand/15')}>
         <div className="flex items-start gap-1 px-1 py-0.5">
-          <button type="button" onClick={onSelect} className="min-w-0 flex-1 text-left" aria-label={`选中 ${activity.title}`}>
+          <button type="button" onClick={event => onSelect(event.detail === 0)} className="min-w-0 flex-1 text-left" aria-label={`选中 ${activity.title}`}>
             <span className="sr-only">{formatClockRange(activity.start_time, activity.end_time)}</span>
             <div className="flex items-start gap-2.5">
               <PlaceImage src={isRealPlace ? (activity.place?.photo_urls?.[0] ?? image?.url) : null} alt={`${activity.title} 的缩略图`} kind={activity.kind} aspect="thumb" rounded="rounded-lg" className="w-14 shrink-0 lg:w-15" attribution={null} />
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <h4 className="break-words text-[13px] font-semibold leading-snug text-fg">{activity.title}</h4>
+                  <h3 className="break-words text-[13px] font-semibold leading-snug text-fg">{activity.title}</h3>
                   <Badge tone="neutral" className={cn('border-transparent', kindStyle.bg, kindStyle.text)}>{ACTIVITY_KIND_LABELS[activity.kind]}</Badge>
                   {activity.locked ? <Lock className="size-3 text-brand" aria-label="已锁定" /> : null}
                 </div>

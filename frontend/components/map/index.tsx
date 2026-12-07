@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils';
 export interface MapRendererProps {
   activities: Activity[];
   selectedKey?: string | null;
-  onSelectActivity?: (activityKey: string) => void;
+  onSelectActivity?: (activityKey: string, focusDetails?: boolean) => void;
   className?: string;
   height?: number;
 }
