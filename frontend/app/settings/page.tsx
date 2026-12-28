@@ -4,8 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import {
   Activity,
+  BarChart3,
   CheckCircle2,
   Database,
+  Download,
   KeyRound,
   RefreshCw,
   Save,
@@ -19,14 +21,17 @@ import { Alert, Badge, Button, Card, EmptyState, Field, Input, LoadingState } fr
 import {
   ApiError,
   createDatabaseBackup,
+  databaseBackupDownloadUrl,
   diagnoseMapProvider,
   getHealth,
   getLocalSettings,
+  getLocalUsage,
   getTravelNotesStatus,
   listDatabaseBackups,
   updateLocalSettings,
   type DatabaseBackupList,
   type LocalSettings,
+  type LocalUsageReport,
   type TravelNotesStatus,
   type UpdateLocalSettingsPayload,
 } from '@/lib/api';
@@ -42,6 +47,9 @@ function formatBytes(bytes: number): string {
 export default function LocalSettingsPage() {
   const [settings, setSettings] = useState<LocalSettings | null>(null);
   const [backups, setBackups] = useState<DatabaseBackupList | null>(null);
+  const [usage, setUsage] = useState<LocalUsageReport | null>(null);
+  const [usageDays, setUsageDays] = useState<number>(30);
+  const [usageLoading, setUsageLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -88,21 +96,35 @@ export default function LocalSettingsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [s, b, n] = await Promise.all([
+      const [s, b, n, u] = await Promise.all([
         getLocalSettings(),
         listDatabaseBackups(),
         getTravelNotesStatus(),
+        getLocalUsage(usageDays),
       ]);
       setSettings(s);
       syncForm(s);
       setBackups(b);
       setNotesStatus(n);
+      setUsage(u);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : '无法读取本地设置，请确认后端服务已启动。');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [usageDays]);
+
+  const handleChangeUsageDays = async (nextDays: number) => {
+    setUsageDays(nextDays);
+    setUsageLoading(true);
+    try {
+      setUsage(await getLocalUsage(nextDays));
+    } catch {
+      // 保留旧统计
+    } finally {
+      setUsageLoading(false);
+    }
+  };
 
   useEffect(() => {
     void loadAll();
@@ -611,9 +633,19 @@ export default function LocalSettingsPage() {
                   {backups.backups.map((item) => (
                     <li key={item.filename} className="flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-[13px]">
                       <span className="font-mono text-fg">{item.filename}</span>
-                      <span className="text-[12px] text-fg-muted">
-                        {formatBytes(item.size_bytes)} · {formatDateTime(item.created_at)}
-                      </span>
+                      <div className="flex items-center gap-3">
+                        <span className="text-[12px] text-fg-muted">
+                          {formatBytes(item.size_bytes)} · {formatDateTime(item.created_at)}
+                        </span>
+                        <a
+                          href={databaseBackupDownloadUrl(item.filename)}
+                          download={item.filename}
+                          className="inline-flex items-center gap-1 rounded-md border border-line bg-surface px-2 py-1 text-[12px] text-fg hover:bg-surface-2"
+                        >
+                          <Download className="size-3.5" aria-hidden />
+                          下载
+                        </a>
+                      </div>
                     </li>
                   ))}
                 </ul>
@@ -621,6 +653,105 @@ export default function LocalSettingsPage() {
                 <EmptyState
                   title="还没有手动或启动备份"
                   description="点击上方「立即备份数据库」即可用 SQLite 在线热备份保存完整快照（最多保留最近 20 份）。"
+                />
+              )}
+
+              <details className="rounded-lg border border-line bg-surface-2/40 px-3 py-2 text-[12px] text-fg-muted">
+                <summary className="cursor-pointer font-medium text-fg">如何安全回看或恢复历史数据库快照？</summary>
+                <p className="mt-1.5 leading-relaxed">
+                  先在终端按 Ctrl+C 停止应用，把下载或位于 <code className="rounded bg-surface-2 px-1">desktop-data/backups/</code> 的快照复制为一个新文件，再运行
+                  <code className="mx-1 rounded bg-surface-2 px-1">backend\.venv\Scripts\python.exe start.py --database 副本路径.db</code>
+                  即可在不覆盖原库的前提下打开检查。确认无误后再替换主数据库文件。
+                </p>
+              </details>
+            </Card>
+
+            {/* 4. 本地 API 用量与缓存统计 */}
+            <Card padding="lg" className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <BarChart3 className="size-4 text-brand" aria-hidden />
+                  <h2 className="text-[15px] font-semibold text-fg">API 用量与缓存统计</h2>
+                </div>
+                <div className="flex items-center gap-1 rounded-lg bg-surface-2 p-1 text-[12px]">
+                  {[
+                    { days: 7, label: '近 7 天' },
+                    { days: 30, label: '近 30 天' },
+                    { days: 0, label: '全部' },
+                  ].map((option) => (
+                    <button
+                      key={option.days}
+                      type="button"
+                      disabled={usageLoading}
+                      onClick={() => void handleChangeUsageDays(option.days)}
+                      className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
+                        usageDays === option.days
+                          ? 'bg-surface text-brand-strong shadow-xs'
+                          : 'text-fg-muted hover:text-fg'
+                      }`}
+                    >
+                      {option.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {usage && usage.providers.length > 0 ? (
+                <div className="space-y-4">
+                  <div className="grid gap-3 sm:grid-cols-4">
+                    <div className="rounded-lg border border-line bg-surface-2/40 p-3">
+                      <p className="text-[11px] text-fg-muted">外部请求次数</p>
+                      <p className="tabular mt-1 text-lg font-semibold text-fg">{usage.total_calls}</p>
+                    </div>
+                    <div className="rounded-lg border border-line bg-surface-2/40 p-3">
+                      <p className="text-[11px] text-fg-muted">缓存命中（省配额）</p>
+                      <p className="tabular mt-1 text-lg font-semibold text-fg">{usage.total_cache_hits}</p>
+                    </div>
+                    <div className="rounded-lg border border-line bg-surface-2/40 p-3">
+                      <p className="text-[11px] text-fg-muted">累计消耗 Token</p>
+                      <p className="tabular mt-1 text-lg font-semibold text-fg">
+                        {usage.total_tokens.toLocaleString()}
+                      </p>
+                    </div>
+                    <div className="rounded-lg border border-line bg-surface-2/40 p-3">
+                      <p className="text-[11px] text-fg-muted">失败/异常次数</p>
+                      <p className="tabular mt-1 text-lg font-semibold text-fg">{usage.total_errors}</p>
+                    </div>
+                  </div>
+
+                  <div className="overflow-x-auto rounded-lg border border-line">
+                    <table className="w-full text-left text-[12px]">
+                      <thead className="border-b border-line bg-surface-2/60 text-fg-muted">
+                        <tr>
+                          <th className="px-3 py-2 font-medium">服务商</th>
+                          <th className="px-3 py-2 font-medium">调用</th>
+                          <th className="px-3 py-2 font-medium">缓存命中</th>
+                          <th className="px-3 py-2 font-medium">Token</th>
+                          <th className="px-3 py-2 font-medium">平均耗时</th>
+                          <th className="px-3 py-2 font-medium">错误</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line">
+                        {usage.providers.map((row) => (
+                          <tr key={row.provider}>
+                            <td className="px-3 py-2 font-medium text-fg">{row.provider}</td>
+                            <td className="tabular px-3 py-2">{row.total_calls}</td>
+                            <td className="tabular px-3 py-2">
+                              {row.cache_hits} ({row.cache_hit_rate}%)
+                            </td>
+                            <td className="tabular px-3 py-2">{row.total_tokens.toLocaleString()}</td>
+                            <td className="tabular px-3 py-2">{row.avg_duration_ms} ms</td>
+                            <td className="tabular px-3 py-2">{row.errors}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              ) : (
+                <EmptyState
+                  title="该时间范围内暂无外部调用记录"
+                  description="当你触发真实规划、地点检索或路径规划后，这里会自动统计各服务商的调用次数、Token 消耗与缓存命中率。"
                 />
               )}
             </Card>

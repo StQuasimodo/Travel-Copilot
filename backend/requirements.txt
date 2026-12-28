@@ -23,6 +23,9 @@ httpx>=0.27,<1.0
 # 预约/提醒/导出等涉及时区的接口在 Windows 上会成片失败。
 tzdata>=2024.1
 
+# ── PDF 文本提取（纯 Python，使 Windows 本机无需 Linux pdftotext/prlimit）─
+pypdf>=5.0,<7.0
+
 # ── 测试 ─────────────────────────────────────────────────────
 pytest>=8.3,<9.0
 pytest-asyncio>=0.24,<2.0

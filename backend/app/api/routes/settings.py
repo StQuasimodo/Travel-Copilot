@@ -9,21 +9,27 @@
 from __future__ import annotations
 
 import os
+import re
 import sqlite3
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter
+from fastapi import APIRouter, Query
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+from sqlalchemy import func, select
 
+from app.api.dependencies import SessionDep
 from app.core.config import PROJECT_ROOT, Settings, get_settings
-from app.core.errors import AppError, ErrorCode
+from app.core.errors import AppError, ErrorCode, NotFoundError
+from app.db.models import ApiUsage
 from app.services.travel_notes.deepseek_search import clear_deepseek_search_cache
 
 router = APIRouter(prefix="/settings", tags=["settings"])
 
 _MAX_BACKUPS = 20
+_BACKUP_FILENAME_RE = re.compile(r"^travel-[0-9\-]+\.db$")
 
 
 def _env_file_path() -> Path:
@@ -123,6 +129,39 @@ class DatabaseBackupListResponse(BaseModel):
     database_path: str
     backup_dir: str
     backups: list[DatabaseBackupItem]
+
+
+class ProviderUsageSummary(BaseModel):
+    provider: str
+    total_calls: int
+    cache_hits: int
+    cache_hit_rate: float
+    prompt_tokens: int
+    completion_tokens: int
+    total_tokens: int
+    errors: int
+    avg_duration_ms: float
+
+
+class RecentUsageEntry(BaseModel):
+    provider: str
+    operation: str
+    calls: int
+    cache_hits: int
+    total_tokens: int
+    errors: int
+    duration_ms: float
+    created_at: datetime
+
+
+class LocalUsageReport(BaseModel):
+    days: int
+    total_calls: int
+    total_cache_hits: int
+    total_tokens: int
+    total_errors: int
+    providers: list[ProviderUsageSummary]
+    recent: list[RecentUsageEntry]
 
 
 def _build_response(settings: Settings) -> LocalSettingsResponse:
@@ -333,4 +372,130 @@ def create_database_backup() -> DatabaseBackupItem:
         filename=target.name,
         size_bytes=stat.st_size,
         created_at=datetime.fromtimestamp(stat.st_mtime, tz=timezone.utc),
+    )
+
+
+@router.get("/backups/{filename}", summary="下载指定的本地 SQLite 快照")
+def download_database_backup(filename: str) -> FileResponse:
+    if not _BACKUP_FILENAME_RE.match(filename):
+        raise AppError(
+            ErrorCode.VALIDATION_FAILED,
+            "快照文件名格式无效。",
+            status_code=400,
+        )
+    bdir = _backup_dir().resolve()
+    target = (bdir / filename).resolve()
+    if target.parent != bdir or not target.is_file():
+        raise NotFoundError("未找到对应的数据库快照文件", resource="backup", resource_id=filename)
+    return FileResponse(
+        path=target,
+        media_type="application/octet-stream",
+        filename=filename,
+        headers={"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"},
+    )
+
+
+@router.get("/usage", response_model=LocalUsageReport, summary="查看本地 API 用量与缓存统计")
+def read_local_usage(
+    session: SessionDep,
+    days: Annotated[int, Query(ge=0, le=3650)] = 30,
+) -> LocalUsageReport:
+    conditions = []
+    if days > 0:
+        cutoff = datetime.now(timezone.utc) - timedelta(days=days)
+        conditions.append(ApiUsage.created_at >= cutoff)
+
+    grouped_stmt = (
+        select(
+            ApiUsage.provider,
+            func.coalesce(func.sum(ApiUsage.calls), 0),
+            func.coalesce(func.sum(ApiUsage.cache_hits), 0),
+            func.coalesce(func.sum(ApiUsage.prompt_tokens), 0),
+            func.coalesce(func.sum(ApiUsage.completion_tokens), 0),
+            func.coalesce(func.sum(ApiUsage.total_tokens), 0),
+            func.coalesce(func.sum(ApiUsage.errors), 0),
+            func.coalesce(func.avg(ApiUsage.duration_ms), 0.0),
+        )
+        .where(*conditions)
+        .group_by(ApiUsage.provider)
+        .order_by(func.sum(ApiUsage.calls).desc())
+    )
+    rows = session.execute(grouped_stmt).all()
+
+    providers: list[ProviderUsageSummary] = []
+    total_calls = 0
+    total_cache_hits = 0
+    total_tokens = 0
+    total_errors = 0
+
+    for (
+        provider,
+        calls,
+        cache_hits,
+        prompt_tokens,
+        completion_tokens,
+        tokens,
+        errors,
+        avg_ms,
+    ) in rows:
+        calls_i = int(calls or 0)
+        hits_i = int(cache_hits or 0)
+        tokens_i = int(tokens or 0)
+        errors_i = int(errors or 0)
+        denom = calls_i + hits_i
+        hit_rate = round((hits_i / denom) * 100.0, 1) if denom > 0 else 0.0
+        total_calls += calls_i
+        total_cache_hits += hits_i
+        total_tokens += tokens_i
+        total_errors += errors_i
+        providers.append(
+            ProviderUsageSummary(
+                provider=str(provider),
+                total_calls=calls_i,
+                cache_hits=hits_i,
+                cache_hit_rate=hit_rate,
+                prompt_tokens=int(prompt_tokens or 0),
+                completion_tokens=int(completion_tokens or 0),
+                total_tokens=tokens_i,
+                errors=errors_i,
+                avg_duration_ms=round(float(avg_ms or 0.0), 1),
+            )
+        )
+
+    recent_rows = (
+        session.execute(
+            select(ApiUsage)
+            .where(*conditions)
+            .order_by(ApiUsage.created_at.desc(), ApiUsage.id.desc())
+            .limit(15)
+        )
+        .scalars()
+        .all()
+    )
+    recent: list[RecentUsageEntry] = []
+    for row in recent_rows:
+        ts = row.created_at
+        if ts.tzinfo is None:
+            ts = ts.replace(tzinfo=timezone.utc)
+        recent.append(
+            RecentUsageEntry(
+                provider=row.provider,
+                operation=row.operation,
+                calls=row.calls,
+                cache_hits=row.cache_hits,
+                total_tokens=row.total_tokens,
+                errors=row.errors,
+                duration_ms=round(float(row.duration_ms), 1),
+                created_at=ts,
+            )
+        )
+
+    return LocalUsageReport(
+        days=days,
+        total_calls=total_calls,
+        total_cache_hits=total_cache_hits,
+        total_tokens=total_tokens,
+        total_errors=total_errors,
+        providers=providers,
+        recent=recent,
     )

@@ -257,6 +257,8 @@ async def test_live_end_to_end_planning_produces_valid_itinerary() -> None:
 
     request = _sample_request(days=1, destination="杭州").model_copy(update={"total_budget": 2000})
 
+    from app.services.planner.map_tools import RegistryPlannerTools
+
     registry = MapProviderRegistry(settings)
     llm = LLMService(settings)
     try:
@@ -264,7 +266,7 @@ async def test_live_end_to_end_planning_produces_valid_itinerary() -> None:
             trip_id="live-e2e",
             request=request,
             llm=llm,
-            amap=registry,
+            amap=RegistryPlannerTools(registry),
             settings=settings,
         )
     finally:

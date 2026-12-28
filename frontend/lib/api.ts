@@ -507,4 +507,43 @@ export const listDatabaseBackups = () => request<DatabaseBackupList>('/settings/
 export const createDatabaseBackup = () =>
   request<DatabaseBackupItem>('/settings/backups', { method: 'POST' });
 
+export interface ProviderUsageSummary {
+  provider: string;
+  total_calls: number;
+  cache_hits: number;
+  cache_hit_rate: number;
+  prompt_tokens: number;
+  completion_tokens: number;
+  total_tokens: number;
+  errors: number;
+  avg_duration_ms: number;
+}
+
+export interface RecentUsageEntry {
+  provider: string;
+  operation: string;
+  calls: number;
+  cache_hits: number;
+  total_tokens: number;
+  errors: number;
+  duration_ms: number;
+  created_at: string;
+}
+
+export interface LocalUsageReport {
+  days: number;
+  total_calls: number;
+  total_cache_hits: number;
+  total_tokens: number;
+  total_errors: number;
+  providers: ProviderUsageSummary[];
+  recent: RecentUsageEntry[];
+}
+
+export const getLocalUsage = (days = 30) =>
+  request<LocalUsageReport>(`/settings/usage?days=${encodeURIComponent(String(days))}`);
+
+export const databaseBackupDownloadUrl = (filename: string) =>
+  `${API_BASE}/api/settings/backups/${encodeURIComponent(filename)}`;
+
 export const getTravelNotesStatus = () => request<TravelNotesStatus>('/travel-notes/status');

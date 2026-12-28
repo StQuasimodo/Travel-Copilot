@@ -141,9 +141,16 @@ def file_text(payload: ExtractInput) -> dict:
     )
     if not pdf and not image:
         fail("仅支持文本、PDF、PNG或JPEG；文件内容与扩展名必须一致。")
+    if pdf:
+        extracted = _extract_pdf_with_pypdf(raw)
+        if extracted is not None:
+            return result(extracted, "pdf", file_name=payload.file_name)
     tool = "pdftotext" if pdf else "tesseract"
     if not shutil.which(tool) or not shutil.which("prlimit"):
-        fail("当前运行环境未安装提取工具及资源限制器；请先粘贴原文。", 409)
+        fail(
+            "当前运行环境未安装图片 OCR 工具（tesseract / prlimit）；文本与 PDF 已原生支持，图片内容请先粘贴原文。",
+            409,
+        )
     with tempfile.TemporaryDirectory(prefix="travel-extract-") as directory:
         source = Path(directory) / ("source" + suffix)
         source.write_bytes(raw)
@@ -168,6 +175,30 @@ def file_text(payload: ExtractInput) -> dict:
         except (OSError, subprocess.TimeoutExpired):
             fail("文件提取不可用或超时。")
     return result(content, "pdf" if pdf else "ocr", file_name=payload.file_name)
+
+
+def _extract_pdf_with_pypdf(raw: bytes) -> str | None:
+    """使用纯 Python 的 pypdf 提取前 20 页文字（Windows/macOS/Linux 通用）。"""
+    try:
+        from io import BytesIO
+        from pypdf import PdfReader
+    except ImportError:
+        return None
+    try:
+        reader = PdfReader(BytesIO(raw))
+        if reader.is_encrypted:
+            fail("不支持加密或受密码保护的 PDF；请先解密或粘贴原文。")
+        pages_text: list[str] = []
+        for page in reader.pages[:20]:
+            text = (page.extract_text() or "").strip()
+            if text:
+                pages_text.append(text)
+        return "\n\n".join(pages_text)
+    except AppError:
+        raise
+    except Exception as exc:  # noqa: BLE001
+        fail("PDF 文件已损坏或格式不受支持；请确认文件完整或粘贴原文。")
+        raise AssertionError from exc
 
 
 def result(content: str, method: str, **values) -> dict:

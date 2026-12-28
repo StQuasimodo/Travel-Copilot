@@ -83,3 +83,65 @@ def test_database_backup_snapshot_create_and_list(tmp_path: Path, monkeypatch) -
         assert after.status_code == 200
         assert len(after.json()["backups"]) == 1
         assert after.json()["backups"][0]["filename"] == item["filename"]
+
+        # 下载合法快照
+        dl = client.get(f"/api/settings/backups/{item['filename']}")
+        assert dl.status_code == 200
+        assert dl.content.startswith(b"SQLite format 3")
+
+        # 路径穿越或非法文件名拒绝
+        assert client.get("/api/settings/backups/..%2Ftravel.db").status_code in {400, 404}
+        assert client.get("/api/settings/backups/evil.db").status_code == 400
+        assert client.get("/api/settings/backups/travel-99999999-000000.db").status_code == 404
+
+
+def test_local_usage_stats_aggregation() -> None:
+    from app.db.models import ApiUsage
+    from app.db.session import get_session_factory
+
+    with TestClient(app) as client:
+        empty = client.get("/api/settings/usage?days=30")
+        assert empty.status_code == 200
+        assert empty.json()["total_calls"] == 0
+        assert empty.json()["providers"] == []
+
+        with get_session_factory()() as db:
+            db.add_all(
+                [
+                    ApiUsage(
+                        provider="deepseek",
+                        operation="plan_selection",
+                        calls=2,
+                        cache_hits=0,
+                        duration_ms=1200.0,
+                        prompt_tokens=1000,
+                        completion_tokens=500,
+                        total_tokens=1500,
+                        errors=0,
+                    ),
+                    ApiUsage(
+                        provider="amap",
+                        operation="place_text",
+                        calls=3,
+                        cache_hits=7,
+                        duration_ms=200.0,
+                        prompt_tokens=0,
+                        completion_tokens=0,
+                        total_tokens=0,
+                        errors=1,
+                    ),
+                ]
+            )
+            db.commit()
+
+        report = client.get("/api/settings/usage?days=30")
+        assert report.status_code == 200, report.text
+        data = report.json()
+        assert data["total_calls"] == 5
+        assert data["total_cache_hits"] == 7
+        assert data["total_tokens"] == 1500
+        assert data["total_errors"] == 1
+        by_provider = {row["provider"]: row for row in data["providers"]}
+        assert by_provider["amap"]["cache_hit_rate"] == 70.0
+        assert by_provider["deepseek"]["total_tokens"] == 1500
+        assert len(data["recent"]) == 2

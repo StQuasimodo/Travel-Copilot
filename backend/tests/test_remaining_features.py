@@ -359,6 +359,49 @@ def test_file_extraction_never_saves_and_rejects_mismatch(client, monkeypatch):
     monkeypatch.setattr(get_settings(), "import_allowed_hosts", "zh.wikipedia.org")
     assert client.post("/api/imports/extract", json={"url": "https://example.com/not-allowed"}).status_code == 422
 
+    # Windows 原生支持纯 Python pypdf 文本提取，且损坏 PDF 明确报 422
+    from io import BytesIO
+    from pypdf import PdfWriter
+
+    writer = PdfWriter()
+    page = writer.add_blank_page(width=200, height=200)
+    from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
+
+    font = DictionaryObject(
+        {
+            NameObject("/Type"): NameObject("/Font"),
+            NameObject("/Subtype"): NameObject("/Type1"),
+            NameObject("/BaseFont"): NameObject("/Helvetica"),
+        }
+    )
+    page[NameObject("/Resources")] = DictionaryObject(
+        {NameObject("/Font"): DictionaryObject({NameObject("/F1"): writer._add_object(font)})}
+    )
+    stream = DecodedStreamObject()
+    stream.set_data(b"BT /F1 12 Tf 10 100 Td (Flight MU5101 Confirmed) Tj ET")
+    page[NameObject("/Contents")] = writer._add_object(stream)
+    buf = BytesIO()
+    writer.write(buf)
+    pdf_res = client.post(
+        "/api/imports/extract",
+        json={
+            "file_name": "ticket.pdf",
+            "content_base64": base64.b64encode(buf.getvalue()).decode(),
+        },
+    )
+    assert pdf_res.status_code == 200, pdf_res.text
+    assert "Flight MU5101 Confirmed" in pdf_res.json()["content"]
+    assert pdf_res.json()["method"] == "pdf"
+
+    corrupt_pdf = client.post(
+        "/api/imports/extract",
+        json={
+            "file_name": "broken.pdf",
+            "content_base64": base64.b64encode(b"%PDF-1.4\ncorrupted-bytes").decode(),
+        },
+    )
+    assert corrupt_pdf.status_code == 422
+
 
 @pytest.mark.asyncio
 async def test_weather_and_authorized_observations_typed_bounded_and_fresh():
