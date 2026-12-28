@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { scrollBehavior } from '@/lib/motion';
 import type { WorkspaceNotice as Notice } from '@/components/trip/workspace-status';
 import type { WorkspaceMode } from '@/components/trip/mobile-workspace-tabs';
-import { ApiError, deleteActivity, getActiveMapConfig, getTrip, lockActivity, moveActivity, planTrip, setTripDates, restoreVersion, reviewRequirements, getBudget, saveBudget, getTripExport, getPreflight, savePreflight, getSchedule, scheduleActivity } from '@/lib/api';
+import { ApiError, deleteActivity, duplicateTrip, getActiveMapConfig, getTrip, lockActivity, moveActivity, planTrip, reorderDay, setTripDates, restoreVersion, reviewRequirements, getBudget, saveBudget, getTripExport, getPreflight, savePreflight, getSchedule, scheduleActivity, updateActivity } from '@/lib/api';
 import { usePlanVersions } from '@/lib/use-plan-versions';
 import { preflightContext } from '@/lib/preflight';
 import type { ActiveMapConfig, Activity, PreflightItem, PreflightReport, PlanRequestPayload, PlanTrigger, ReplanResponse, TripDetail, RestoreVersionPayload, RequirementReview, BudgetReport, SaveBudgetPayload, TripExportSnapshot, ScheduleReport, SchedulePayload } from '@/lib/types';
@@ -390,6 +390,84 @@ export function useTripWorkspace(tripId: string) {
     }
   };
 
+  const handleUpdateActivity = async (
+    activityKey: string,
+    payload: { duration_minutes?: number; tips?: string[] },
+  ): Promise<boolean> => {
+    if (!tripId || inFlightRef.current) return false;
+    inFlightRef.current = true;
+    setBusyKey(activityKey);
+    setNotice(null);
+    try {
+      const response = await updateActivity(tripId, activityKey, payload);
+      applyReplanResponse(response, '已更新活动时长与备注');
+      return true;
+    } catch (caught: unknown) {
+      setNotice(noticeFromApiError(caught, '更新活动失败'));
+      return false;
+    } finally {
+      inFlightRef.current = false;
+      setBusyKey(null);
+    }
+  };
+
+  const handleReorderDay = async (dayIndex: number, orderedKeys: string[]): Promise<void> => {
+    if (!tripId || inFlightRef.current) return;
+    inFlightRef.current = true;
+    setBusyKey(orderedKeys[0] ?? 'reorder');
+    setNotice(null);
+    try {
+      const response = await reorderDay(tripId, dayIndex, orderedKeys);
+      applyReplanResponse(response, '已按拖拽顺序重排当天行程');
+    } catch (caught: unknown) {
+      setNotice(noticeFromApiError(caught, '拖拽排序失败'));
+    } finally {
+      inFlightRef.current = false;
+      setBusyKey(null);
+    }
+  };
+
+  const handleMoveActivityToDay = async (activityKey: string, targetDayIndex: number): Promise<void> => {
+    if (!tripId || !detail || inFlightRef.current) return;
+    const source = findActivity(detail, activityKey);
+    if (!source || source.day_index === targetDayIndex) return;
+    inFlightRef.current = true;
+    setBusyKey(activityKey);
+    setNotice(null);
+    try {
+      const currentSchedule = await getSchedule(tripId);
+      const response = await scheduleActivity(tripId, activityKey, {
+        state_token: currentSchedule.state_token,
+        expected_current_version: detail.plan_version,
+        source_day_index: source.day_index,
+        target_day_index: targetDayIndex,
+      });
+      applyReplanResponse(response, `已将「${source.title}」移至第 ${targetDayIndex + 1} 天`);
+      setSelectedDayIndex(targetDayIndex);
+      setSelectedKey(activityKey);
+    } catch (caught: unknown) {
+      setNotice(noticeFromApiError(caught, '跨日拖拽移动失败'));
+    } finally {
+      inFlightRef.current = false;
+      setBusyKey(null);
+    }
+  };
+
+  const handleDuplicateTrip = async (): Promise<string | null> => {
+    if (!tripId || inFlightRef.current) return null;
+    inFlightRef.current = true;
+    setNotice(null);
+    try {
+      const cloned = await duplicateTrip(tripId);
+      return cloned.summary.id;
+    } catch (caught: unknown) {
+      setNotice(noticeFromApiError(caught, '复制行程失败'));
+      return null;
+    } finally {
+      inFlightRef.current = false;
+    }
+  };
+
   const days = detail ? detail.itinerary.days : [];
   // 重新规划后日期数量可能变化，这里夹紧索引，保证不会越界崩溃
   const safeDayIndex = days.length === 0 ? 0 : Math.min(Math.max(selectedDayIndex, 0), days.length - 1);
@@ -537,7 +615,8 @@ export function useTripWorkspace(tripId: string) {
     handlePlanRequest, handleSaveDates, handleRegenerate, handleLoadBudget, handleBudgetPlan,
     handleSaveBudget, handleReviewRequirements, handleClarifiedPlan, handleRestoreVersion, handleSelectActivity,
     closeDetails, openTools, handleSelectDay, handleDeleteActivity, handleMoveActivity,
-    handleToggleLock, days, safeDayIndex, selectedDay, selectedDayActivities,
+    handleToggleLock, handleUpdateActivity, handleReorderDay, handleMoveActivityToDay, handleDuplicateTrip,
+    days, safeDayIndex, selectedDay, selectedDayActivities,
     selectedActivity, isEmpty, readonly, mutationBlocked, currentPreflight,
     handleLoadSchedule, handleSchedule, handleLoadPreflight, handleCheckPreflight, handleLocatePreflight,
     handlePrepareExport, mealReplaceBlockedReason, showTimeline, showExperience, hideMapOnMobile,

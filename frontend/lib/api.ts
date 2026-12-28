@@ -113,7 +113,7 @@ export class ApiError extends Error {
 }
 
 interface RequestOptions {
-  method?: 'GET' | 'POST' | 'PUT' | 'DELETE';
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   body?: unknown;
   timeoutMs?: number;
   signal?: AbortSignal;
@@ -545,5 +545,24 @@ export const getLocalUsage = (days = 30) =>
 
 export const databaseBackupDownloadUrl = (filename: string) =>
   `${API_BASE}/api/settings/backups/${encodeURIComponent(filename)}`;
+
+export const duplicateTrip = (tripId: string) =>
+  request<TripDetail>(`/trips/${encodeURIComponent(tripId)}/duplicate`, { method: 'POST' });
+
+export const updateActivity = (
+  tripId: string,
+  activityKey: string,
+  payload: { duration_minutes?: number; tips?: string[] },
+) =>
+  request<ReplanResponse>(
+    `/trips/${encodeURIComponent(tripId)}/activities/${encodeURIComponent(activityKey)}`,
+    { method: 'PATCH', body: payload },
+  );
+
+export const reorderDay = (tripId: string, dayIndex: number, orderedKeys: string[]) =>
+  request<ReplanResponse>(
+    `/trips/${encodeURIComponent(tripId)}/days/${dayIndex}/reorder`,
+    { method: 'POST', body: { ordered_keys: orderedKeys } },
+  );
 
 export const getTravelNotesStatus = () => request<TravelNotesStatus>('/travel-notes/status');

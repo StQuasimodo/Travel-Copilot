@@ -135,6 +135,183 @@ def create_trip(session: Session, request: TravelRequest) -> Trip:
     return trip
 
 
+def duplicate_trip(session: Session, source: Trip) -> Trip:
+    """将整趟行程（含偏好、地点、日程、路线、校验与最新版本快照）复制为一份独立新行程。
+
+    保留所有原始数据来源与可信度标记，绝不将示例或未核实数据升级为已核实。
+    """
+    copy_trip = Trip(
+        destination=source.destination,
+        start_date=source.start_date,
+        end_date=source.end_date,
+        duration_days=source.duration_days,
+        adults=source.adults,
+        children=source.children,
+        total_budget=source.total_budget,
+        budget_includes_transport=source.budget_includes_transport,
+        budget_includes_lodging=source.budget_includes_lodging,
+        currency=source.currency,
+        lodging_name=source.lodging_name,
+        lodging_area=source.lodging_area,
+        lodging_lng=source.lodging_lng,
+        lodging_lat=source.lodging_lat,
+        status=source.status,
+        current_version=1 if source.current_version > 0 else 0,
+    )
+    session.add(copy_trip)
+    session.flush()
+
+    if source.preferences is not None:
+        pref = source.preferences
+        session.add(
+            TripPreference(
+                trip_id=copy_trip.id,
+                interests=list(pref.interests or []),
+                pace=pref.pace,
+                walking_tolerance=pref.walking_tolerance,
+                wake_up_time=pref.wake_up_time,
+                queue_tolerance=pref.queue_tolerance,
+                crowd_tolerance=pref.crowd_tolerance,
+                transfer_tolerance=pref.transfer_tolerance,
+                notes=pref.notes,
+                departure_location=pref.departure_location,
+                transport_modes=list(pref.transport_modes or []),
+                must_visit_places=list(pref.must_visit_places or []),
+                excluded_places=list(pref.excluded_places or []),
+                travel_preferences=list(pref.travel_preferences or []),
+                daily_end_time=pref.daily_end_time,
+                dietary_preferences=pref.dietary_preferences,
+                budget_mode=pref.budget_mode,
+                budget_scope=pref.budget_scope,
+                budget_per_person=pref.budget_per_person,
+            )
+        )
+
+    place_id_map: dict[int, int] = {}
+    for day_row in sorted(source.days, key=lambda d: d.day_index):
+        new_day = DayRow(
+            trip_id=copy_trip.id,
+            day_index=day_row.day_index,
+            date=day_row.date,
+            title=day_row.title,
+            theme=day_row.theme,
+            total_activity_minutes=day_row.total_activity_minutes,
+            total_transit_minutes=day_row.total_transit_minutes,
+            estimated_cost=day_row.estimated_cost,
+            estimated_walking_meters=day_row.estimated_walking_meters,
+        )
+        session.add(new_day)
+        session.flush()
+
+        for act in sorted(day_row.activities, key=lambda a: a.order_index):
+            new_place_id: int | None = None
+            if act.place is not None:
+                if act.place.id not in place_id_map:
+                    src_place = act.place
+                    cloned_place = PlaceRow(
+                        trip_id=copy_trip.id,
+                        provider=src_place.provider,
+                        provider_place_id=src_place.provider_place_id,
+                        name=src_place.name,
+                        kind=src_place.kind,
+                        category=src_place.category,
+                        lng=src_place.lng,
+                        lat=src_place.lat,
+                        address=src_place.address,
+                        city=src_place.city,
+                        tel=src_place.tel,
+                        rating=src_place.rating,
+                        opening_hours=dict(src_place.opening_hours) if src_place.opening_hours else None,
+                        ticket_amount=src_place.ticket_amount,
+                        ticket_source=src_place.ticket_source,
+                        coordinate_system=src_place.coordinate_system,
+                        source=src_place.source,
+                        confidence=src_place.confidence,
+                        raw_tags=list(src_place.raw_tags or []),
+                        photo_urls=list(src_place.photo_urls or []),
+                        fetched_at=src_place.fetched_at,
+                    )
+                    session.add(cloned_place)
+                    session.flush()
+                    place_id_map[src_place.id] = cloned_place.id
+                new_place_id = place_id_map[act.place.id]
+
+            session.add(
+                ActivityRow(
+                    day_id=new_day.id,
+                    place_id=new_place_id,
+                    activity_key=act.activity_key,
+                    order_index=act.order_index,
+                    kind=act.kind,
+                    title=act.title,
+                    start_time=act.start_time,
+                    end_time=act.end_time,
+                    duration_minutes=act.duration_minutes,
+                    reason=act.reason,
+                    reason_source=act.reason_source,
+                    tips=list(act.tips or []),
+                    cost_amount=act.cost_amount,
+                    cost_source=act.cost_source,
+                    locked=act.locked,
+                    schedule_window=dict(act.schedule_window) if act.schedule_window else None,
+                )
+            )
+
+        for leg in day_row.route_legs:
+            session.add(
+                RouteLegRow(
+                    day_id=new_day.id,
+                    from_key=leg.from_key,
+                    to_key=leg.to_key,
+                    mode=leg.mode,
+                    distance_meters=leg.distance_meters,
+                    duration_minutes=leg.duration_minutes,
+                    verified=leg.verified,
+                    confidence=leg.confidence,
+                    source=leg.source,
+                    polyline=[list(pt) for pt in (leg.polyline or [])],
+                    instruction=leg.instruction,
+                    error_code=leg.error_code,
+                    fetched_at=leg.fetched_at,
+                )
+            )
+
+    if source.current_version > 0:
+        for issue in source.issues:
+            if issue.plan_version == source.current_version:
+                session.add(
+                    ValidationIssueRecord(
+                        trip_id=copy_trip.id,
+                        plan_version=1,
+                        code=issue.code,
+                        severity=issue.severity,
+                        message=issue.message,
+                        day_index=issue.day_index,
+                        activity_key=issue.activity_key,
+                        place_name=issue.place_name,
+                        suggestion=issue.suggestion,
+                        details=dict(issue.details or {}),
+                    )
+                )
+        latest_ver = max(source.versions, key=lambda v: v.version, default=None)
+        if latest_ver is not None:
+            session.add(
+                PlanVersion(
+                    trip_id=copy_trip.id,
+                    version=1,
+                    trigger=PlanTrigger.INITIAL.value,
+                    model=latest_ver.model,
+                    total_tokens=0,
+                    duration_ms=0.0,
+                    issue_count=latest_ver.issue_count,
+                    snapshot_json=dict(latest_ver.snapshot_json or {}),
+                )
+            )
+
+    session.flush()
+    return get_trip(session, copy_trip.id) or copy_trip
+
+
 def update_preferences(
     session: Session, trip: Trip, updates: dict[str, object]
 ) -> None:

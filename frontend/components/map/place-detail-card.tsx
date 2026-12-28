@@ -11,16 +11,24 @@ import { navigationTarget } from '@/lib/place-navigation';
 import type { Activity } from '@/lib/types';
 import { cn } from '@/lib/utils';
 
-export function PlaceDetailCard({ activity, open, focusRequest, onClose, className }: {
+export function PlaceDetailCard({ activity, open, focusRequest, onClose, onUpdateActivity, updating, className }: {
   activity: Activity;
   open: boolean;
   focusRequest: number;
   onClose: () => void;
+  onUpdateActivity?: (activityKey: string, payload: { duration_minutes?: number; tips?: string[] }) => Promise<boolean>;
+  updating?: boolean;
   className?: string;
 }) {
   const closeButton = useRef<HTMLButtonElement>(null);
   const [savedId, setSavedId] = useState<string | null>(null);
   const [savingBookmark, setSavingBookmark] = useState(false);
+  const [durationDraft, setDurationDraft] = useState(activity.duration_minutes);
+  const [tipsDraft, setTipsDraft] = useState(activity.tips.join('\n'));
+  useEffect(() => {
+    setDurationDraft(activity.duration_minutes);
+    setTipsDraft(activity.tips.join('\n'));
+  }, [activity.key, activity.duration_minutes, activity.tips]);
   const place = activity.place;
   const isReal = Boolean(place && ['amap', 'baidu', 'huawei'].includes(place.provider) && place.source === place.provider);
   const { image } = usePlaceImage(place && isReal ? buildImageQuery(place) : null, { enabled: isReal && !place?.photo_urls?.length });
@@ -93,6 +101,50 @@ export function PlaceDetailCard({ activity, open, focusRequest, onClose, classNa
         {activity.reason ? <><p>{activity.reason}</p><p className="text-[10px] text-fg-subtle">{SOURCE_LABELS[activity.reason_source] ?? activity.reason_source}；理由不等同于地点事实。</p></> : <p>暂无安排理由。</p>}
         <p>{leg ? leg.verified && leg.duration_minutes !== null ? `从上一站${formatDistance(leg.distance_meters)}，约${leg.duration_minutes}分钟` : '从上一站的路程未取得真实路线，耗时未知。' : '当日首个地点。'}</p>
       </div></details>
+      {onUpdateActivity && activity.kind !== 'transit' ? (
+        <details className="border-t border-line/60 pt-3 text-[11px]">
+          <summary className="cursor-pointer font-medium text-fg">调整停留时长与个人备注</summary>
+          <div className="mt-2 space-y-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="text-fg-subtle">时长（分钟）</span>
+              <button type="button" disabled={updating} onClick={() => setDurationDraft((v) => Math.max(15, v - 15))} className="rounded border border-line px-1.5 py-0.5 text-[10px] hover:bg-surface-2">-15</button>
+              <input
+                type="number"
+                min={15}
+                max={480}
+                step={5}
+                value={durationDraft}
+                onChange={(e) => setDurationDraft(Number(e.target.value) || 15)}
+                className="w-16 rounded border border-line bg-surface px-1.5 py-0.5 text-center tabular text-fg"
+              />
+              <button type="button" disabled={updating} onClick={() => setDurationDraft((v) => Math.min(480, v + 15))} className="rounded border border-line px-1.5 py-0.5 text-[10px] hover:bg-surface-2">+15</button>
+              <button type="button" disabled={updating} onClick={() => setDurationDraft((v) => Math.min(480, v + 30))} className="rounded border border-line px-1.5 py-0.5 text-[10px] hover:bg-surface-2">+30</button>
+            </div>
+            <div>
+              <label htmlFor={`tips-${activity.key}`} className="block text-[10px] text-fg-subtle">个人备注（每行一条，最多 8 条）</label>
+              <textarea
+                id={`tips-${activity.key}`}
+                rows={2}
+                value={tipsDraft}
+                onChange={(e) => setTipsDraft(e.target.value)}
+                placeholder="例如：提前预约讲解、带学生证"
+                className="mt-1 w-full rounded border border-line bg-surface p-1.5 text-[11px] text-fg"
+              />
+            </div>
+            <button
+              type="button"
+              disabled={updating}
+              onClick={() => {
+                const nextTips = tipsDraft.split('\n').map((s) => s.trim()).filter(Boolean);
+                void onUpdateActivity(activity.key, { duration_minutes: durationDraft, tips: nextTips });
+              }}
+              className="inline-flex h-7 items-center rounded-md bg-brand px-2.5 text-[11px] font-medium text-brand-fg hover:bg-brand-hover disabled:opacity-50"
+            >
+              {updating ? '保存并重排中…' : '保存并重排当天'}
+            </button>
+          </div>
+        </details>
+      ) : null}
       <details open={evidence.length > 0} className="border-t border-line/60 pt-3 text-[11px]"><summary className="cursor-pointer font-medium text-fg">相关经验 <span className="ml-1 font-normal text-fg-subtle">({evidence.length})</span></summary>
         {evidence.length ? <ul className="space-y-2 pt-2">{evidence.slice(0, 3).map((item, index) => <li key={`${item.source}-${index}`} className="rounded-lg bg-surface-2/65 p-2.5 leading-relaxed">
           <p className="line-clamp-3 text-fg-muted">{item.summary}</p><p className="mt-1 text-[10px] text-fg-subtle">{item.source_label}{item.is_sample_data ? ' · 示例数据，非真实笔记' : ''}{item.contradictory ? ' · 说法矛盾' : ''}{item.published_at ? ` · ${item.published_at.slice(0, 10)}` : ''}</p>

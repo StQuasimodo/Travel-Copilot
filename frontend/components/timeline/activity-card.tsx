@@ -8,6 +8,7 @@ import {
   Clock,
   ExternalLink,
   Footprints,
+  GripVertical,
   Lock,
   LockOpen,
   Route,
@@ -48,6 +49,13 @@ interface ActivityCardProps {
   onToggleLock: (locked: boolean) => void;
   incomingLeg?: RouteLeg | null;
   showArrival?: boolean;
+  draggable?: boolean;
+  dragOver?: boolean;
+  onDragStart?: (event: React.DragEvent<HTMLDivElement>) => void;
+  onDragOver?: (event: React.DragEvent<HTMLDivElement>) => void;
+  onDragLeave?: () => void;
+  onDrop?: (event: React.DragEvent<HTMLDivElement>) => void;
+  onDragEnd?: () => void;
 }
 
 /**
@@ -71,6 +79,13 @@ export function ActivityCard({
   onToggleLock,
   incomingLeg,
   showArrival = true,
+  draggable = false,
+  dragOver = false,
+  onDragStart,
+  onDragOver,
+  onDragLeave,
+  onDrop,
+  onDragEnd,
 }: ActivityCardProps) {
   const [expanded, setExpanded] = useState(false);
   const navigation = navigationTarget(activity.place, 'walk').target;
@@ -123,7 +138,17 @@ export function ActivityCard({
   }
 
   return (
-    <div ref={cardRef} className="relative pl-14" id={`activity-${activity.key}`}>
+    <div
+      ref={cardRef}
+      draggable={draggable && !busy}
+      onDragStart={onDragStart}
+      onDragOver={onDragOver}
+      onDragLeave={onDragLeave}
+      onDrop={onDrop}
+      onDragEnd={onDragEnd}
+      className={cn('relative pl-14 transition-transform', dragOver && 'border-t-2 border-brand pt-1')}
+      id={`activity-${activity.key}`}
+    >
       <time className="absolute left-0 top-1 w-9 rounded bg-surface/90 text-center text-[11px] tabular text-fg-muted">{activity.start_time}</time>
       <span aria-hidden className={cn('absolute left-[0.65rem] top-7 flex size-4 items-center justify-center rounded-full text-[9px] font-semibold', selected && 'ring-2 ring-brand ring-offset-2 ring-offset-surface')}
         style={{ backgroundColor: `var(--kind-${activity.kind})`, color: `var(--kind-${activity.kind}-fg)` }}>
@@ -131,6 +156,11 @@ export function ActivityCard({
       </span>
       <div className={cn('rounded-xl border border-transparent bg-transparent transition-colors hover:bg-surface/60', selected && 'border-brand/35 bg-brand-soft/35 ring-1 ring-brand/15')}>
         <div className="flex items-start gap-1 px-1 py-0.5">
+          {draggable && !busy ? (
+            <span className="mt-2 cursor-grab text-fg-subtle hover:text-fg active:cursor-grabbing" title="拖拽调整顺序，或拖到上方日期标签跨日移动" aria-hidden>
+              <GripVertical className="size-3.5" />
+            </span>
+          ) : null}
           <button type="button" onClick={event => onSelect(event.detail === 0)} className="min-w-0 flex-1 text-left" aria-label={`选中 ${activity.title}`}>
             <span className="sr-only">{formatClockRange(activity.start_time, activity.end_time)}</span>
             <div className="flex items-start gap-2.5">

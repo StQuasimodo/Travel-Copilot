@@ -1,7 +1,7 @@
 'use client';
 
 import { CalendarDays, Clock, Footprints, Sun, Wallet } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 
 import { ActivityCard } from '@/components/timeline/activity-card';
 import { Badge, EmptyState } from '@/components/ui';
@@ -22,6 +22,7 @@ interface DayTimelineProps {
   onSelectActivity: (activityKey: string, focusDetails?: boolean) => void;
   onDeleteActivity: (activityKey: string) => void;
   onMoveActivity: (activityKey: string, direction: -1 | 1) => void;
+  onReorderDay?: (dayIndex: number, orderedKeys: string[]) => void;
   onToggleLock: (activityKey: string, locked: boolean) => void;
   busyKey: string | null;
   readonly?: boolean;
@@ -51,12 +52,15 @@ export function DayTimeline({
   onSelectActivity,
   onDeleteActivity,
   onMoveActivity,
+  onReorderDay,
   onToggleLock,
   busyKey,
   readonly = false,
   review,
   walkingTolerance,
 }: DayTimelineProps) {
+  const [draggingKey, setDraggingKey] = useState<string | null>(null);
+  const [dragOverKey, setDragOverKey] = useState<string | null>(null);
   const editableActivities = day.activities.filter(activity => activity.kind !== 'transit');
   const firstEditableKey = editableActivities[0]?.key;
   const lastEditableKey = editableActivities.at(-1)?.key;
@@ -149,6 +153,41 @@ export function DayTimeline({
             onDelete={() => onDeleteActivity(activity.key)}
             onMove={(direction) => onMoveActivity(activity.key, direction)}
             onToggleLock={(locked) => onToggleLock(activity.key, locked)}
+            draggable={!readonly && Boolean(onReorderDay) && activity.kind !== 'transit'}
+            dragOver={dragOverKey === activity.key && draggingKey !== activity.key}
+            onDragStart={(event) => {
+              setDraggingKey(activity.key);
+              event.dataTransfer.effectAllowed = 'move';
+              event.dataTransfer.setData('text/plain', activity.key);
+            }}
+            onDragOver={(event) => {
+              if (!draggingKey || draggingKey === activity.key || activity.kind === 'transit') return;
+              event.preventDefault();
+              event.dataTransfer.dropEffect = 'move';
+              if (dragOverKey !== activity.key) setDragOverKey(activity.key);
+            }}
+            onDragLeave={() => {
+              if (dragOverKey === activity.key) setDragOverKey(null);
+            }}
+            onDrop={(event) => {
+              event.preventDefault();
+              const sourceKey = draggingKey || event.dataTransfer.getData('text/plain');
+              setDraggingKey(null);
+              setDragOverKey(null);
+              if (!sourceKey || sourceKey === activity.key || !onReorderDay) return;
+              const keys = editableActivities.map((item) => item.key);
+              const fromIdx = keys.indexOf(sourceKey);
+              const toIdx = keys.indexOf(activity.key);
+              if (fromIdx === -1 || toIdx === -1) return;
+              const reordered = [...keys];
+              const [moved] = reordered.splice(fromIdx, 1);
+              reordered.splice(toIdx, 0, moved);
+              onReorderDay(day.day_index, reordered);
+            }}
+            onDragEnd={() => {
+              setDraggingKey(null);
+              setDragOverKey(null);
+            }}
           />
         ))}
       </div>

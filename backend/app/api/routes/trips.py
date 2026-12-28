@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Query, status
+from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import (
@@ -353,6 +354,110 @@ def move_activity(
             plan_version=trip.current_version,
             trigger=PlanTrigger.MANUAL_EDIT,
             applied_summary=description + "，并已重新校验行程",
+            detail=trips_repository.build_trip_detail(
+                session, trip, usage=result.usage, degraded=result.degraded
+            ),
+        )
+
+
+class UpdateActivityRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    duration_minutes: int | None = Field(default=None, ge=15, le=480)
+    tips: list[str] | None = Field(default=None, max_length=8)
+
+
+class ReorderDayRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    ordered_keys: list[str] = Field(min_length=1, max_length=40)
+
+
+@router.post(
+    "/{trip_id}/duplicate",
+    response_model=TripDetail,
+    status_code=status.HTTP_201_CREATED,
+    summary="复制当前行程为一份独立副本（用于 A/B 方案对比）",
+)
+def duplicate_trip(trip_id: str, session: SessionDep) -> TripDetail:
+    source = _load_trip(session, trip_id)
+    cloned = trips_repository.duplicate_trip(session, source)
+    session.commit()
+    return trips_repository.build_trip_detail(session, cloned)
+
+
+@router.patch(
+    "/{trip_id}/activities/{activity_key}",
+    response_model=ReplanResponse,
+    summary="修改单个活动的停留时长或个人备注，并重新排程与校验",
+)
+def update_activity(
+    trip_id: str,
+    activity_key: str,
+    payload: UpdateActivityRequest,
+    session: SessionDep,
+) -> ReplanResponse:
+    with mutation_guard(trip_id):
+        trip = _load_trip(session, trip_id)
+        editor = TripEditor(session, trip)
+        description = editor.update_activity(
+            activity_key,
+            duration_minutes=payload.duration_minutes,
+            tips=payload.tips,
+        )
+        if description is None:
+            return ReplanResponse(
+                trip_id=trip.id,
+                plan_version=trip.current_version,
+                trigger=PlanTrigger.MANUAL_EDIT,
+                applied_summary="未检测到时长或备注变更。",
+                detail=trips_repository.build_trip_detail(session, trip),
+            )
+        result = editor.rebuild(
+            trigger=PlanTrigger.MANUAL_EDIT,
+            description=description,
+            action=RevisionAction.UPDATE_ACTIVITY,
+        )
+        session.commit()
+        session.refresh(trip)
+        return ReplanResponse(
+            trip_id=trip.id,
+            plan_version=trip.current_version,
+            trigger=PlanTrigger.MANUAL_EDIT,
+            applied_summary=description + "，并已重新排程与校验",
+            detail=trips_repository.build_trip_detail(
+                session, trip, usage=result.usage, degraded=result.degraded
+            ),
+        )
+
+
+@router.post(
+    "/{trip_id}/days/{day_index}/reorder",
+    response_model=ReplanResponse,
+    summary="按拖拽后的顺序重排当天活动并重新校验",
+)
+def reorder_day(
+    trip_id: str,
+    day_index: int,
+    payload: ReorderDayRequest,
+    session: SessionDep,
+) -> ReplanResponse:
+    with mutation_guard(trip_id):
+        trip = _load_trip(session, trip_id)
+        editor = TripEditor(session, trip)
+        description = editor.reorder_day(day_index, payload.ordered_keys)
+        result = editor.rebuild(
+            trigger=PlanTrigger.MANUAL_EDIT,
+            description=description,
+            action=RevisionAction.REORDER_DAY,
+        )
+        session.commit()
+        session.refresh(trip)
+        return ReplanResponse(
+            trip_id=trip.id,
+            plan_version=trip.current_version,
+            trigger=PlanTrigger.MANUAL_EDIT,
+            applied_summary=description + "，并已重新排程与校验",
             detail=trips_repository.build_trip_detail(
                 session, trip, usage=result.usage, degraded=result.degraded
             ),

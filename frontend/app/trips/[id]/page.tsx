@@ -4,8 +4,8 @@
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useEffect, useState } from 'react';
-import { useParams } from 'next/navigation';
-import { MapPinned, RefreshCw, Sparkles } from 'lucide-react';
+import { useParams, useRouter } from 'next/navigation';
+import { Copy, MapPinned, RefreshCw, Sparkles } from 'lucide-react';
 import { AppHeader } from '@/components/app-header';
 import { DayTimeline } from '@/components/timeline/day-timeline';
 import { BudgetEditor } from '@/components/trip/budget-editor';
@@ -57,9 +57,12 @@ export default function TripWorkspacePage() {
 }
 
 function TripWorkspaceContent({ tripId }: { tripId: string }) {
+  const router = useRouter();
   const [desktop, setDesktop] = useState(false);
   const [hasOpenedMap, setHasOpenedMap] = useState(false);
   const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>('itinerary');
+  const [dropDayIndex, setDropDayIndex] = useState<number | null>(null);
+  const [duplicating, setDuplicating] = useState(false);
 
   useEffect(() => {
     const breakpoint = window.matchMedia('(min-width: 768px)');
@@ -78,7 +81,8 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
     handlePlanRequest, handleSaveDates, handleRegenerate, handleLoadBudget, handleBudgetPlan,
     handleSaveBudget, handleReviewRequirements, handleClarifiedPlan, handleRestoreVersion, handleSelectActivity,
     closeDetails, openTools, handleSelectDay, handleDeleteActivity, handleMoveActivity,
-    handleToggleLock, days, safeDayIndex, selectedDay, selectedDayActivities,
+    handleToggleLock, handleUpdateActivity, handleReorderDay, handleMoveActivityToDay, handleDuplicateTrip,
+    days, safeDayIndex, selectedDay, selectedDayActivities,
     selectedActivity, isEmpty, readonly, mutationBlocked, currentPreflight,
     handleLoadSchedule, handleSchedule, handleLoadPreflight, handleCheckPreflight, handleLocatePreflight,
     handlePrepareExport, mealReplaceBlockedReason, showTimeline, showExperience, hideMapOnMobile,
@@ -92,6 +96,23 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
       <Link href={`/trips/${encodeURIComponent(tripId)}/reservations`} className={SECONDARY_LINK_CLASSES}>交通、住宿与预约</Link>
       <Link href={`/trips/${encodeURIComponent(tripId)}/backup`} className={SECONDARY_LINK_CLASSES}>备份与恢复</Link>
       <Link href={`/trips/${encodeURIComponent(tripId)}/workspace`} className={SECONDARY_LINK_CLASSES}>Agent、提醒与扩展功能</Link>
+      <Button
+        size="sm"
+        variant="secondary"
+        loading={duplicating}
+        disabled={mutationBlocked}
+        icon={<Copy className="size-3.5" />}
+        onClick={() => {
+          setDuplicating(true);
+          void handleDuplicateTrip()
+            .then((copyId) => {
+              if (copyId) router.push(`/trips/${encodeURIComponent(copyId)}`);
+            })
+            .finally(() => setDuplicating(false));
+        }}
+      >
+        复制为新行程（A/B 对比）
+      </Button>
       {!isEmpty ? <ScheduleEditor key={`schedule:${tripId}:${detail.plan_version}`} report={scheduleReport} version={detail.plan_version}
         busy={mutationBlocked} loading={scheduleLoading} error={scheduleError} onLoad={handleLoadSchedule} onSave={handleSchedule} onReload={() => setReloadToken(value => value + 1)} /> : null}
       <PreflightChecklist key={`preflight:${tripId}:${detail.plan_version}`} report={currentPreflight?.report ?? null}
@@ -312,7 +333,15 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
 
                 {selectedActivity?.place ? (
                   <div className="place-details-shell pointer-events-none" data-open={detailOpen} data-map-obstacle={detailOpen ? '' : undefined} inert={!detailOpen}>
-                    <PlaceDetailCard activity={selectedActivity} open={detailOpen} focusRequest={detailFocusRequest} onClose={closeDetails} className="pointer-events-auto" />
+                    <PlaceDetailCard
+                      activity={selectedActivity}
+                      open={detailOpen}
+                      focusRequest={detailFocusRequest}
+                      onClose={closeDetails}
+                      onUpdateActivity={handleUpdateActivity}
+                      updating={busyKey === selectedActivity.key}
+                      className="pointer-events-auto"
+                    />
                   </div>
                 ) : null}
 
@@ -360,17 +389,37 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                         <div className="scrollbar-slim -mx-1 flex gap-1.5 overflow-x-auto px-1">
                           {days.map((day, index) => {
                             const active = index === safeDayIndex;
+                            const isDropTarget = dropDayIndex === day.day_index && index !== safeDayIndex;
                             return (
                               <button
                                 key={day.day_index}
                                 type="button"
                                 aria-pressed={active}
                                 onClick={() => handleSelectDay(index)}
+                                onDragOver={(event) => {
+                                  if (index === safeDayIndex || mutationBlocked) return;
+                                  event.preventDefault();
+                                  event.dataTransfer.dropEffect = 'move';
+                                  if (dropDayIndex !== day.day_index) setDropDayIndex(day.day_index);
+                                }}
+                                onDragLeave={() => {
+                                  if (dropDayIndex === day.day_index) setDropDayIndex(null);
+                                }}
+                                onDrop={(event) => {
+                                  event.preventDefault();
+                                  setDropDayIndex(null);
+                                  const key = event.dataTransfer.getData('text/plain');
+                                  if (key && index !== safeDayIndex) {
+                                    void handleMoveActivityToDay(key, day.day_index);
+                                  }
+                                }}
                                 className={cn(
                                   'flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[11px] transition-colors',
-                                  active
-                                    ? 'border-brand/25 bg-brand-soft text-brand-strong'
-                                    : 'border-line bg-surface/70 text-fg hover:bg-surface-2',
+                                  isDropTarget
+                                    ? 'border-brand bg-brand/15 text-brand-strong ring-2 ring-brand/40'
+                                    : active
+                                      ? 'border-brand/25 bg-brand-soft text-brand-strong'
+                                      : 'border-line bg-surface/70 text-fg hover:bg-surface-2',
                                 )}
                               >
                                 <span className="font-medium">第 {index + 1} 天</span>
@@ -411,6 +460,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                                 onSelectActivity={handleSelectActivity}
                                 onDeleteActivity={handleDeleteActivity}
                                 onMoveActivity={handleMoveActivity}
+                                onReorderDay={(dayIndex, keys) => void handleReorderDay(dayIndex, keys)}
                                 onToggleLock={handleToggleLock}
                                 busyKey={busyKey}
                                 readonly={readonly}

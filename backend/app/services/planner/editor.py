@@ -116,6 +116,48 @@ class TripEditor:
         self._session.flush()
         return f"{'锁定' if locked else '解锁'}活动「{activity_row.title}」"
 
+    def update_activity(
+        self,
+        activity_key: str,
+        *,
+        duration_minutes: int | None = None,
+        tips: list[str] | None = None,
+    ) -> str | None:
+        day_row, activity_row = self._find_activity(activity_key)
+        if activity_row.kind == ActivityKind.TRANSIT.value:
+            raise AppError(ErrorCode.VALIDATION_FAILED, "交通段不支持直接修改停留时长或备注。", status_code=422)
+
+        changes: list[str] = []
+        if duration_minutes is not None and duration_minutes != activity_row.duration_minutes:
+            if duration_minutes < 15 or duration_minutes > 480:
+                raise AppError(ErrorCode.VALIDATION_FAILED, "停留时长需在 15 至 480 分钟之间。", status_code=422)
+            window = activity_row.schedule_window
+            if isinstance(window, dict) and window.get("start") and window.get("end"):
+                s_h, s_m = (int(p) for p in str(window["start"]).split(":")[:2])
+                e_h, e_m = (int(p) for p in str(window["end"]).split(":")[:2])
+                span = (e_h * 60 + e_m) - (s_h * 60 + s_m)
+                if span > 0 and duration_minutes > span:
+                    raise AppError(
+                        ErrorCode.VALIDATION_FAILED,
+                        f"停留时长 {duration_minutes} 分钟超过了该活动指定时段（{window['start']}–{window['end']}，共 {span} 分钟）。",
+                        status_code=422,
+                    )
+            activity_row.duration_minutes = duration_minutes
+            changes.append(f"停留时长调整为 {duration_minutes} 分钟")
+
+        if tips is not None:
+            cleaned_tips = [item.strip()[:200] for item in tips if item and item.strip()][:8]
+            if cleaned_tips != list(activity_row.tips or []):
+                activity_row.tips = cleaned_tips
+                changes.append("更新个人备注")
+
+        if not changes:
+            return None
+
+        self._session.flush()
+        self._changed_days.add(day_row.day_index)
+        return f"修改活动「{activity_row.title}」：{'，'.join(changes)}"
+
     def reorder_day(self, day_index: int, ordered_keys: list[str]) -> str:
         day_row = self._day(day_index)
         non_transit = [item for item in day_row.activities if item.kind != ActivityKind.TRANSIT.value]
