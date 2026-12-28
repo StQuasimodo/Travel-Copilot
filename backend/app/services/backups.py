@@ -17,7 +17,7 @@ WARNINGS = [
     '文件包含完整旅行需求、历史、金额、复盘、预约及备注，请自行妥善保存；不加密、不自动脱敏。',
     '文件校验和只检测一致性，不证明来源真实。导入的地点、营业、路线、报价与经验均待重新核实；路线耗时、距离、轨迹及图片不作为可用数据恢复。',
     '人工核对与自报完成保留历史时间，导入后需重新确认；自报预约和实付不代表厂商或支付核验。',
-    '备份只含这趟行程；不含全局经验库、图片缓存、环境配置、API凭据或小红书登录状态。',
+    '备份只含这趟行程；不含全局经验库、图片缓存、环境配置或API凭据。',
 ]
 
 
@@ -59,6 +59,8 @@ def existing_result(session: Session, key: str, expected: str) -> BackupImportRe
     if origin.checksum != expected:
         raise AppError(ErrorCode.VALIDATION_FAILED, '本次导入标识已用于另一份文件，请重新选择文件。', status_code=409)
     trip = trips.get_trip(session, origin.trip_id)
+    if trip is None:
+        raise AppError(ErrorCode.VALIDATION_FAILED, '历史导入对应的行程副本已不存在或不可访问，请重新选择文件导入。', status_code=409)
     return BackupImportResult(trip_id=trip.id, detail=trips.build_trip_detail(session, trip), reused=True, warnings=WARNINGS)
 
 

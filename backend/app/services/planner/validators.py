@@ -165,6 +165,17 @@ class PlanValidator:
             if current_start < previous_end:
                 continue  # 时间重叠由另一条规则负责
             gap = current_start - previous_end
+            intervening_non_transit = sum(
+                activity.duration_minutes
+                for activity in activities
+                if activity.place is None
+                and activity.kind != ActivityKind.TRANSIT
+                and _clock_to_minutes(activity.start_time) is not None
+                and _clock_to_minutes(activity.end_time) is not None
+                and _clock_to_minutes(activity.start_time) >= previous_end
+                and _clock_to_minutes(activity.end_time) <= current_start
+            )
+            effective_gap = gap - intervening_non_transit
             transit_between = [
                 activity
                 for activity in activities
@@ -174,14 +185,14 @@ class PlanValidator:
                 and _clock_to_minutes(activity.start_time) >= previous_end
                 and _clock_to_minutes(activity.end_time) <= current_start
             ]
-            if not transit_between and gap > 0:
+            if not transit_between and effective_gap > 0:
                 issues.append(
                     ValidationIssue(
                         code=IssueCode.TRANSIT_TIME_MISSING,
                         severity=IssueSeverity.WARNING,
                         message=(
                             f"「{previous.title}」到「{current.title}」之间没有安排交通时间，"
-                            f"但时间轴上有 {gap} 分钟空档。"
+                            f"但时间轴上有 {effective_gap} 分钟空档。"
                         ),
                         day_index=day_index,
                         activity_key=current.key,
@@ -434,46 +445,51 @@ class PlanValidator:
         visits = [a for a in activities if a.place is not None]
         issues: list[ValidationIssue] = []
 
-        # 检测连续的三个点是否构成远距离往返
+        # 检测连续的三个点是否构成远距离折返（A→B→C 且 C 折返回靠近 A 的区域）
         for first, second, third in zip(visits, visits[1:], visits[2:]):
             if first.place is None or second.place is None or third.place is None:
                 continue
-            distance = _haversine_meters(
+            ab = _haversine_meters(
                 first.place.location.lng,
                 first.place.location.lat,
-                third.place.location.lng,
-                third.place.location.lat,
-            )
-            if distance <= BACKTRACK_DISTANCE_METERS:
-                continue
-            second_to_first = _haversine_meters(
                 second.place.location.lng,
                 second.place.location.lat,
-                first.place.location.lng,
-                first.place.location.lat,
             )
-            second_to_third = _haversine_meters(
+            bc = _haversine_meters(
                 second.place.location.lng,
                 second.place.location.lat,
                 third.place.location.lng,
                 third.place.location.lat,
             )
-            # 只有当中间点明显偏向一端时，才说明存在绕路
-            if min(second_to_first, second_to_third) < distance * 0.4:
+            ac = _haversine_meters(
+                first.place.location.lng,
+                first.place.location.lat,
+                third.place.location.lng,
+                third.place.location.lat,
+            )
+            detour = (ab + bc) - ac
+            # 真正的折返：绕路增量超过阈值、两段均走出较远距离，且起终点明显比经过 B 更近
+            if (
+                detour > BACKTRACK_DISTANCE_METERS
+                and min(ab, bc) > BACKTRACK_DISTANCE_METERS * 0.5
+                and ac < min(ab, bc) * 0.8
+            ):
                 issues.append(
                     ValidationIssue(
                         code=IssueCode.BACKTRACKING_DETECTED,
                         severity=IssueSeverity.WARNING,
                         message=(
-                            f"「{first.place.name}」与「{third.place.name}」相距约 "
-                            f"{distance / 1000:.1f} 公里，中间却安排了「{second.place.name}」，"
-                            "存在来回折返。"
+                            f"「{first.place.name}」先绕行「{second.place.name}」再折返至「{third.place.name}」，"
+                            f"直线绕路约 {detour / 1000:.1f} 公里，存在来回折返。"
                         ),
                         day_index=day_index,
                         activity_key=second.key,
                         place_name=second.place.name,
                         suggestion="建议把同一区域的地点排在一起。",
-                        details={"straight_distance_meters": int(distance)},
+                        details={
+                            "straight_distance_meters": int(ac),
+                            "detour_meters": int(detour),
+                        },
                     )
                 )
         return issues
@@ -592,6 +608,7 @@ class PlanValidator:
             ValidationIssue(
                 code=IssueCode.DAILY_WINDOW_EXCEEDED,
                 severity=IssueSeverity.WARNING,
+                day_index=day_index,
                 message=(
                     f"第 {day_index + 1} 天的安排比设定的结束时间晚了约 {over} 分钟。"
                     "可以减少当天景点或提前出发。"
@@ -651,5 +668,4 @@ def summarise_issues(issues: list[ValidationIssue]) -> dict[str, int]:
 __all__ = [
     "PlanValidator",
     "summarise_issues",
-    "Confidence",
 ]

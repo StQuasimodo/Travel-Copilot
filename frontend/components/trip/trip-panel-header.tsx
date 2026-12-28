@@ -28,7 +28,7 @@ export function TripPanelHeader({ detail }: { detail: TripDetail }) {
       <div className="flex flex-wrap gap-1 text-[10px]">
         {[PACE_LABELS[preferences.pace], ...preferences.interests.slice(0, 2).map(interest => INTEREST_LABELS[interest] ?? interest)].map(label => <span key={label} className={cn('rounded-pill px-2 py-0.5', coverUrl ? 'bg-[var(--cover-scrim)]' : 'bg-surface/65 text-fg-muted')}>{label}</span>)}
       </div>
-      {cover ? <p className="sr-only">行程地点配图：{cover.name}</p> : image ? <p className="absolute bottom-1 right-2 max-w-[55%] truncate text-[8px] opacity-90">参考图 · <a href={safeSourceUrl(image.source_page_url) ?? undefined} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="underline">{image.attribution}</a></p> : null}
+      {cover ? <p className="sr-only">行程地点配图：{cover.name}</p> : image ? <p className="absolute bottom-1 right-2 max-w-[55%] truncate text-[8px] opacity-90">参考图 · {safeSourceUrl(image.source_page_url) ? <a href={safeSourceUrl(image.source_page_url)!} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="underline">{image.attribution}</a> : image.attribution}</p> : null}
     </div>
   </div>;
 }

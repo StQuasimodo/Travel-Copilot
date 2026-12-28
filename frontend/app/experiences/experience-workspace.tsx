@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { ImportPanel } from '@/components/experience/import-panel';
 import { Alert, Badge, Button, Card, Field, Input } from '@/components/ui';
 import { ApiError, deleteExperience, getExperience, importExperience, listExperiences } from '@/lib/api';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, safeSourceUrl } from '@/lib/format';
 import type { ExperienceListResponse, ImportExperiencePayload } from '@/lib/types';
 
 const errorMessage=(caught: unknown): string=>caught instanceof ApiError||caught instanceof Error?caught.message:'操作失败，请稍后重试。';
@@ -80,7 +80,7 @@ export function ExperienceWorkspace() {
           <p className="break-words text-sm text-fg-muted">{record.city} · {record.place_name}</p>
           <p className="whitespace-pre-wrap break-words text-sm text-fg">{record.excerpt}</p>
           <p className="break-words text-[12px] text-fg-muted">导入于 {formatDateTime(record.imported_at)} · {record.file_name?`文件 ${record.file_name}`:'粘贴文本'} · 原文发布日期{record.published_at?formatDateTime(record.published_at):'未知'}</p>
-          {record.source_url?<a href={record.source_url} target="_blank" rel="noreferrer noopener" className="text-sm text-brand underline">查看用户填写的原文出处</a>:<p className="text-[12px] text-fg-muted">未提供原文出处链接</p>}
+          {safeSourceUrl(record.source_url) ? <a href={safeSourceUrl(record.source_url)!} target="_blank" rel="noreferrer noopener" referrerPolicy="no-referrer" className="text-sm text-brand underline">查看用户填写的原文出处</a> : <p className="text-[12px] text-fg-muted">{record.source_url ? '原文出处链接格式不受支持' : '未提供原文出处链接'}</p>}
           <details onToggle={event=>{if(event.currentTarget.open)void read(record.id);}} className="rounded-lg border border-line p-3">
             <summary className="cursor-pointer text-sm text-fg">查看完整原文</summary>
             {reading[record.id]?<p role="status" className="text-sm text-fg-muted">正在读取…</p>:null}

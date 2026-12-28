@@ -250,7 +250,7 @@ function EmptyLibrary({ backendDown }: { backendDown: boolean }) {
       <div className="mt-4 flex flex-wrap gap-3">
         <Link
           href="/trips/new"
-          className="inline-flex min-h-10 items-center gap-2 rounded-md bg-brand px-4 text-[13px] font-medium text-brand-fg transition-colors hover:bg-brand"
+          className="inline-flex min-h-10 items-center gap-2 rounded-md bg-brand px-4 text-[13px] font-medium text-brand-fg transition-colors hover:bg-brand-hover"
         >
           开始规划
           <ArrowRight className="size-3.5" aria-hidden />

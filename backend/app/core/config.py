@@ -33,11 +33,9 @@ class Settings(BaseSettings):
     backend_port: int = 8000
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     database_url: str = "sqlite:///./travel.db"
-    accounts_enabled: bool = False
-    accounts_bootstrap_token: str = Field(default='',repr=False)
 
     # ── DeepSeek ──────────────────────────────────────────────
-    deepseek_api_key: str = ""
+    deepseek_api_key: str = Field(default="", repr=False)
     deepseek_base_url: str = "https://api.deepseek.com"
     deepseek_model: str = "deepseek-flash"
     deepseek_timeout_seconds: float = Field(default=60.0, gt=0, le=120)
@@ -46,8 +44,8 @@ class Settings(BaseSettings):
     deepseek_thinking_enabled: bool = False
 
     # ── 高德 · 服务端（Web 服务 API）──────────────────────────
-    amap_web_service_key: str = ""
-    amap_web_service_secret: str = ""
+    amap_web_service_key: str = Field(default="", repr=False)
+    amap_web_service_secret: str = Field(default="", repr=False)
     amap_sign_enabled: bool = False
 
     # ── 高德 · 浏览器端（JS API 2.0）──────────────────────────
@@ -58,7 +56,7 @@ class Settings(BaseSettings):
 
     # ── 百度地图 ──────────────────────────────────────────────
     # 百度使用 AK（服务端）与浏览器端 AK 两种；两者不能混用。
-    baidu_map_ak: str = ""
+    baidu_map_ak: str = Field(default="", repr=False)
     next_public_baidu_map_ak: str = ""
 
     # ── 地图 Provider 选择 ────────────────────────────────────
@@ -88,7 +86,7 @@ class Settings(BaseSettings):
     # 高德免费 Key 的并发额度很小（实测规划流程并发检索会触发 10021），
     # 默认降到 2；追求速度可在 .env 调高，但要自己承担限流风险
     external_api_concurrency: int = Field(default=2, ge=1, le=16)
-    plan_rate_limit_seconds: int = Field(default=60, ge=0, le=3600)
+    plan_rate_limit_seconds: int = Field(default=3, ge=0, le=3600)
     planner_timeout_seconds: float = Field(default=150, gt=0, le=170)
     planner_max_map_requests: int = Field(default=200, ge=1, le=2000)
     planner_max_llm_requests: int = Field(default=4, ge=1, le=12)
@@ -99,14 +97,14 @@ class Settings(BaseSettings):
     # auto: 配了 Key 就用对应图源，没配则降级为本地渐变占位
     image_provider: str = "auto"
     # 密钥只允许存在于服务端环境变量，绝不进入响应体、日志或构建产物
-    unsplash_access_key: str = ""
+    unsplash_access_key: str = Field(default="", repr=False)
     unsplash_timeout_seconds: float = 8.0
     # 检索结果缓存时长（秒）。默认 24h；配合持久映射可把配额消耗降到最低
     image_cache_ttl_seconds: float = 86400.0
 
     # ── 游客经验数据源 ────────────────────────────────────────
     travel_notes_provider: str = "fixture"
-    travel_notes_api_key: str = ""
+    travel_notes_api_key: str = Field(default="", repr=False)
     travel_notes_api_base_url: str = ""
     travel_notes_timeout_seconds: float = Field(default=10, gt=0, le=60)
     travel_notes_total_timeout_seconds: float = Field(default=30, gt=0, le=120)
@@ -116,7 +114,7 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     travel_data_base_url: str = ''
     travel_data_api_key: str = Field(default='', repr=False)
-    import_allowed_hosts: str = 'zh.wikipedia.org,en.wikipedia.org'
+    import_allowed_hosts: str = ''
     ocr_tessdata_dir: str = ''
     log_json: bool = False
 
@@ -173,8 +171,7 @@ class Settings(BaseSettings):
             "baidu_web_service": self.baidu_configured,
             "amap_js_api": bool(self.next_public_amap_js_key.strip()),
             "baidu_js_api": bool(self.next_public_baidu_map_ak.strip()),
-            "travel_notes": self.travel_notes_provider != "disabled" and (
-                self.travel_notes_provider != "xiaohongshu_mcp" or bool(self.travel_notes_api_base_url.strip())),
+            "travel_notes": self.travel_notes_provider != "disabled",
         }
 
 

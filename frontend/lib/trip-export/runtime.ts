@@ -4,14 +4,20 @@ export const EXPORT_SCRIPT = `(() => {
   controls.hidden = false;
   let selected = 'all';
   const search = document.querySelector('[data-search-input]');
-  const days = Array.from(document.querySelectorAll('[data-day]'));
+  const days = Array.from(document.querySelectorAll('[data-day]')).map(day => ({
+    day,
+    items: Array.from(day.querySelectorAll('[data-activity]')).map(activity => ({
+      activity,
+      text: (activity.textContent || '').toLocaleLowerCase(),
+    })),
+  }));
   const filter = () => {
     const query = search.value.trim().toLocaleLowerCase();
     let count = 0;
-    days.forEach(day => {
+    days.forEach(({ day, items }) => {
       let shown = 0;
-      day.querySelectorAll('[data-activity]').forEach(activity => {
-        activity.hidden = !activity.textContent.toLocaleLowerCase().includes(query);
+      items.forEach(({ activity, text }) => {
+        activity.hidden = !text.includes(query);
         if (!activity.hidden) shown++;
       });
       day.hidden = (selected !== 'all' && day.dataset.day !== selected) || (query !== '' && shown === 0);

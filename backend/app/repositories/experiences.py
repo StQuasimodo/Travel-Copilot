@@ -8,22 +8,16 @@ from sqlalchemy.orm import Session
 
 from app.core.text import normalized_name
 from app.db.models import ImportedExperience
-from app.db.models import ExperienceOwner
-from app.core.actor import current_actor
 from app.schemas.experience import ImportExperienceRequest, ImportedExperienceDetail, ImportedExperienceRecord
 from app.services.travel_notes.base import ExperienceNote
 
 
 def fingerprint(payload: ImportExperienceRequest) -> str:
     identity = [normalized_name(payload.city), normalized_name(payload.place_name), payload.content.replace('\r\n','\n')]
-    if (actor:=current_actor.get()) is not None:identity.append(actor.id)
     return hashlib.sha256(json.dumps(identity,ensure_ascii=False).encode()).hexdigest()
 
 
 def find(session: Session, identity: str) -> ImportedExperience | None:
-    if (actor:=current_actor.get()) is not None:
-        owner=session.get(ExperienceOwner,identity)
-        if owner is None or owner.account_id!=actor.id:return None
     return session.get(ImportedExperience, identity)
 
 
@@ -33,8 +27,6 @@ def insert(session: Session, payload: ImportExperienceRequest) -> ImportedExperi
         content=payload.content, import_method=payload.import_method, file_name=payload.file_name,
         source_url=payload.source_url, published_at=payload.published_at)
     session.add(row);session.flush()
-    if (actor:=current_actor.get()) is not None:
-        session.add(ExperienceOwner(experience_id=row.id,account_id=actor.id));session.flush()
     return row
 
 
@@ -54,8 +46,6 @@ def detail(row: ImportedExperience) -> ImportedExperienceDetail:
 
 def listing(session: Session, city: str | None, place: str | None, limit: int, offset: int) -> tuple[list[ImportedExperienceRecord],int]:
     conditions = []
-    if (actor:=current_actor.get()) is not None:
-        conditions.append(ImportedExperience.id.in_(select(ExperienceOwner.experience_id).where(ExperienceOwner.account_id==actor.id)))
     if city: conditions.append(ImportedExperience.city_key == normalized_name(city))
     if place: conditions.append(ImportedExperience.place_key == normalized_name(place))
     total = session.scalar(select(func.count()).select_from(ImportedExperience).where(*conditions)) or 0
@@ -66,8 +56,6 @@ def listing(session: Session, city: str | None, place: str | None, limit: int, o
 
 def planning_notes(session: Session, city: str) -> list[ExperienceNote]:
     statement=select(ImportedExperience).where(ImportedExperience.city_key == normalized_name(city))
-    if (actor:=current_actor.get()) is not None:
-        statement=statement.where(ImportedExperience.id.in_(select(ExperienceOwner.experience_id).where(ExperienceOwner.account_id==actor.id)))
     rows = session.scalars(statement.order_by(ImportedExperience.imported_at.desc(),ImportedExperience.id).limit(200)).all()
     return [ExperienceNote(note_id=row.id,title=row.title,summary=row.content[:600],
         source_label='用户导入（未经独立核实）',url=row.source_url,published_at=utc(row.published_at),

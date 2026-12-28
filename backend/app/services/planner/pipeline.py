@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from app.core.config import Settings, get_settings
 from app.core.errors import AppError, ErrorCode
 from app.core.logging import get_logger, timed
-from app.schemas.enums import ActivityKind, Interest, PlanTrigger
+from app.schemas.enums import ActivityKind, DataSource, Interest, PlanTrigger
 from app.schemas.place import Activity, DayPlan, Place
 from app.schemas.plan import (
     DegradedFeature,
@@ -356,6 +356,21 @@ async def plan_trip(
             raise AppError(ErrorCode.NO_CANDIDATE_PLACES, "排除条件过滤后没有可用地点，请调整需求。", status_code=422)
         if len({place.provider for place in candidates}) > 1:
             raise AppError(ErrorCode.UPSTREAM_INVALID_RESPONSE, '单次规划不能混合多个地图服务的地点。', status_code=502)
+        active_provider = candidates[0].provider
+        # 优先并入同地图服务商、非备份来源的已锁定既有地点，避免调整兴趣偏好后锁定地点因未在本次检索词命中而 422。
+        if locked_days and existing_places:
+            existing_ids = {place.provider_place_id for place in candidates}
+            for place in existing_places:
+                if (
+                    place.provider_place_id in locked_days
+                    and place.provider_place_id not in existing_ids
+                    and place.provider_place_id not in excluded
+                    and not is_excluded(place.name, request.excluded_places)
+                    and place.provider == active_provider
+                    and place.source != DataSource.BACKUP
+                ):
+                    candidates.append(place)
+                    existing_ids.add(place.provider_place_id)
         candidate_ids = {place.provider_place_id for place in candidates}
         missing = [key for key, day in locked_days.items()
                    if key not in candidate_ids or not 0 <= day < constraints.duration_days]
@@ -731,8 +746,12 @@ def _assemble_itinerary(
 
 
 def _merge_notes(existing: str | None, addition: str) -> str:
-    merged = f"{existing}；{addition}" if existing else addition
-    return merged[:500]
+    if not existing:
+        return addition[:500]
+    if len(existing) + 1 + len(addition) <= 500:
+        return f"{existing}；{addition}"
+    keep = max(0, 500 - len(addition) - 1)
+    return f"{existing[:keep]}；{addition}"[:500] if keep else addition[:500]
 
 
 def activity_signature(activity: Activity) -> str:

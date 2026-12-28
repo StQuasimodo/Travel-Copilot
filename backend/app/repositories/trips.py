@@ -26,8 +26,6 @@ def _parse_clock(raw: str | None, fallback):
 
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session, selectinload
-from app.core.actor import current_actor
-from app.db.models import TripMember
 
 from app.db.models import (
     Activity as ActivityRow,
@@ -71,9 +69,6 @@ def _trip_query():
 
 
 def get_trip(session: Session, trip_id: str) -> Trip | None:
-    actor=current_actor.get()
-    if actor and not session.scalar(select(TripMember.id).where(TripMember.trip_id==trip_id,TripMember.account_id==actor.id)):
-        return None
     return session.execute(_trip_query().where(Trip.id == trip_id)).scalar_one_or_none()
 
 
@@ -88,8 +83,6 @@ def list_trips(session: Session, *, limit: int = 50, offset: int = 0) -> list[Tr
         .limit(limit)
         .offset(offset)
     )
-    if (actor:=current_actor.get()) is not None:
-        statement=statement.where(Trip.id.in_(select(TripMember.trip_id).where(TripMember.account_id==actor.id)))
     return list(session.execute(statement).scalars().all())
 
 
@@ -113,9 +106,6 @@ def create_trip(session: Session, request: TravelRequest) -> Trip:
     )
     session.add(trip)
     session.flush()
-    if (actor:=current_actor.get()) is not None:
-        session.add(TripMember(trip_id=trip.id,account_id=actor.id,role='owner'))
-        session.flush()
 
     session.add(
         TripPreference(

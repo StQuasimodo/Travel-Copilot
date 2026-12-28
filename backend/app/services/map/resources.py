@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import asyncio
+from collections import OrderedDict
 import hashlib
 import threading
 from typing import Any
@@ -10,7 +11,9 @@ from weakref import WeakKeyDictionary
 from app.core.cache import TtlCache
 from app.core.config import Settings
 
-_pool: TtlCache[str, dict[str, TtlCache[str, Any]]] = TtlCache(maxsize=32, ttl_seconds=3600)
+# 外层按命名空间做有界 LRU（永不整桶过期），由各子 TtlCache 独立控制 POI/路线 TTL。
+_POOL_MAXSIZE = 32
+_pool: OrderedDict[str, dict[str, TtlCache[str, Any]]] = OrderedDict()
 _lock = threading.Lock()
 _semaphores: WeakKeyDictionary[Any, dict[str, asyncio.Semaphore]] = WeakKeyDictionary()
 
@@ -26,12 +29,16 @@ def map_caches(settings: Settings, provider: str, base_url: str, *, shared: bool
     namespace = _namespace(settings, provider, base_url)
     with _lock:
         cached = _pool.get(namespace) if shared else None
+        if cached is not None:
+            _pool.move_to_end(namespace)
         if cached is None:
             cached = {name: TtlCache(maxsize=1024 if name == 'place' else 512,
                 ttl_seconds=settings.cache_route_ttl_seconds if name == 'route' else settings.cache_poi_ttl_seconds,
                 name=f'{provider}_{name}') for name in ['place', 'route', 'geocode']}
             if shared:
-                _pool.set(namespace, cached)
+                _pool[namespace] = cached
+                if len(_pool) > _POOL_MAXSIZE:
+                    _pool.popitem(last=False)
         return cached
 
 

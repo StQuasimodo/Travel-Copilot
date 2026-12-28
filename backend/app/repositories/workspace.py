@@ -1,7 +1,6 @@
 from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
-from app.core.actor import current_actor
 from app.db.models import TripJourney, TripWorkspace
 
 
@@ -22,25 +21,15 @@ def save(session: Session, trip_id: str, sections: dict) -> TripWorkspace:
 
 
 def journeys(session: Session) -> list[TripJourney]:
-    actor = current_actor.get()
-    return list(
-        session.scalars(
-            select(TripJourney).where(TripJourney.owner_id == (actor.id if actor else None))
-        ).all()
-    )
+    return list(session.scalars(select(TripJourney)).all())
 
 
 def journey(session: Session, identity: str, lock: bool = False) -> TripJourney | None:
-    actor = current_actor.get()
-    statement = select(TripJourney).where(
-        TripJourney.id == identity, TripJourney.owner_id == (actor.id if actor else None)
-    )
+    statement = select(TripJourney).where(TripJourney.id == identity)
     if lock:
         session.execute(
             update(TripJourney)
-            .where(
-                TripJourney.id == identity, TripJourney.owner_id == (actor.id if actor else None)
-            )
+            .where(TripJourney.id == identity)
             .values(revision=TripJourney.revision)
         )
         session.expire_all()
@@ -48,8 +37,7 @@ def journey(session: Session, identity: str, lock: bool = False) -> TripJourney 
 
 
 def create_journey(session: Session, title: str, stops: list) -> TripJourney:
-    actor = current_actor.get()
-    row = TripJourney(title=title, stops=stops, owner_id=actor.id if actor else None)
+    row = TripJourney(title=title, stops=stops, owner_id=None)
     session.add(row)
     session.flush()
     return row

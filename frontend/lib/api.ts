@@ -132,11 +132,6 @@ export function getCalendar(tripId: string): Promise<string> {
   return request<string>(`/trips/${encodeURIComponent(tripId)}/workspace/calendar.ics`, { responseMode:'text' });
 }
 
-export function getWorkspaceBackup():Promise<string> { return request('/workspace-backups',{responseMode:'text'}); }
-export function postWorkspaceBackup<T>(action:'preview'|'import',raw:string,headers?:Record<string,string>):Promise<T> {
-  return request(`/workspace-backups/${action}`,{method:'POST',rawBody:raw,headers,timeoutMs:60_000});
-}
-
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, timeoutMs = DEFAULT_TIMEOUT_MS, signal } = options;
 
@@ -400,3 +395,116 @@ export const savePreflight = (tripId: string, payload: SavePreflightPayload) =>
   request<PreflightReport>(`/trips/${encodeURIComponent(tripId)}/preflight`, { method: 'PUT', body: payload });
 export const saveBudget = (tripId: string, payload: SaveBudgetPayload) =>
   request<BudgetReport>(`/trips/${tripId}/budget`, { method: 'PUT', body: payload });
+
+export interface SavedPlaceItem {
+  id: string;
+  provider: string;
+  provider_place_id: string;
+  name: string;
+  city: string | null;
+  address: string | null;
+  kind: string;
+  coordinate_system: string;
+  lng: number;
+  lat: number;
+  source: string;
+  note: string | null;
+  created_at: string;
+}
+
+export interface SavePlacePayload {
+  provider: string;
+  provider_place_id: string;
+  name: string;
+  city?: string | null;
+  address?: string | null;
+  kind?: string;
+  coordinate_system?: string;
+  lng: number;
+  lat: number;
+  source?: string;
+  note?: string | null;
+}
+
+export const listSavedPlaces = (city?: string) =>
+  request<SavedPlaceItem[]>(`/saved-places${city ? `?city=${encodeURIComponent(city)}` : ''}`);
+
+export const savePlace = (payload: SavePlacePayload) =>
+  request<SavedPlaceItem>('/saved-places', { method: 'POST', body: payload });
+
+export const removeSavedPlace = (savedId: string) =>
+  request<void>(`/saved-places/${encodeURIComponent(savedId)}`, { method: 'DELETE' });
+
+export interface SecretStatus {
+  configured: boolean;
+  masked: string;
+}
+
+export interface LocalSettings {
+  deepseek_model: string;
+  deepseek_base_url: string;
+  map_provider: 'auto' | 'amap' | 'baidu' | 'none';
+  map_renderer: 'maplibre' | 'amap';
+  travel_notes_provider: 'deepseek_search' | 'fixture' | 'disabled';
+  plan_rate_limit_seconds: number;
+  import_allowed_hosts: string;
+  database_path: string;
+  env_file_exists: boolean;
+  keys: {
+    deepseek_api_key: SecretStatus;
+    amap_web_service_key: SecretStatus;
+    next_public_amap_js_key: SecretStatus;
+    unsplash_access_key: SecretStatus;
+  };
+}
+
+export interface UpdateLocalSettingsPayload {
+  deepseek_model?: string;
+  deepseek_base_url?: string;
+  map_provider?: 'auto' | 'amap' | 'baidu' | 'none';
+  map_renderer?: 'maplibre' | 'amap';
+  travel_notes_provider?: 'deepseek_search' | 'fixture' | 'disabled';
+  plan_rate_limit_seconds?: number;
+  import_allowed_hosts?: string;
+  deepseek_api_key?: string;
+  amap_web_service_key?: string;
+  next_public_amap_js_key?: string;
+  unsplash_access_key?: string;
+}
+
+export interface UpdateSettingsResult {
+  settings: LocalSettings;
+  restart_frontend_recommended: boolean;
+  message: string;
+}
+
+export interface DatabaseBackupItem {
+  filename: string;
+  size_bytes: number;
+  created_at: string;
+}
+
+export interface DatabaseBackupList {
+  database_path: string;
+  backup_dir: string;
+  backups: DatabaseBackupItem[];
+}
+
+export interface TravelNotesStatus {
+  provider: string;
+  configured: boolean;
+  is_sample_data: boolean;
+  message: string;
+}
+
+export const getLocalSettings = () => request<LocalSettings>('/settings');
+
+export const updateLocalSettings = (payload: UpdateLocalSettingsPayload) =>
+  request<UpdateSettingsResult>('/settings', { method: 'PUT', body: payload });
+
+export const listDatabaseBackups = () => request<DatabaseBackupList>('/settings/backups');
+
+export const createDatabaseBackup = () =>
+  request<DatabaseBackupItem>('/settings/backups', { method: 'POST' });
+
+export const getTravelNotesStatus = () => request<TravelNotesStatus>('/travel-notes/status');

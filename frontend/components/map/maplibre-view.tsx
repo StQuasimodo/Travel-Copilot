@@ -11,7 +11,7 @@ import { Alert } from '@/components/ui';
 import { useResolvedTheme } from '@/components/theme-toggle';
 import { activityKindColor, mapColor } from '@/lib/activity-kinds';
 import { convert, type CoordSystem } from '@/lib/geo/coords';
-import { buildMapScene, type MapPoint, type MapRoute, type MapInsets } from '@/lib/map-scene';
+import { buildMapScene, clusterMapPoints, type MapPoint, type MapRoute, type MapInsets } from '@/lib/map-scene';
 import { themedBasemap, type MapPalette } from '@/lib/map-theme';
 import type { Activity } from '@/lib/types';
 import { useMapViewport } from '@/lib/use-map-viewport';
@@ -110,12 +110,16 @@ export function MapLibreView({ activities, selectedKey, onSelectActivity, classN
   const mapRef = useRef<MapLibreMap | null>(null);
   const markers = useRef(new Map<string, MarkerEntry>());
   const selectRef = useRef(onSelectActivity);
-  selectRef.current = onSelectActivity;
   const initial = useRef({ defaultCenter, sourceCoordSystem });
   const scene = useMemo(() => buildMapScene(activities, 'wgs84'), [activities]);
   const current = useRef({ scene, selectedKey });
-  current.current = { scene, selectedKey };
   const padding = useMapViewport(containerRef);
+  const paddingRef = useRef(padding);
+  useEffect(() => {
+    selectRef.current = onSelectActivity;
+    current.current = { scene, selectedKey };
+    paddingRef.current = padding;
+  }, [onSelectActivity, scene, selectedKey, padding]);
   const [status, setStatus] = useState<'loading' | 'ready' | 'error'>('loading');
   const [failure, setFailure] = useState<string | null>(null);
   const [basemapFailed, setBasemapFailed] = useState(false);
@@ -192,6 +196,13 @@ export function MapLibreView({ activities, selectedKey, onSelectActivity, classN
       const library = module.default ?? module;
       const entries = markers.current, keys = new Set(scene.points.map(point => point.key));
       entries.forEach((entry, key) => { if (!keys.has(key)) { entry.marker.remove(); entries.delete(key); } });
+      const clusterCount = new Map<string, string[]>();
+      for (const cluster of clusterMapPoints(scene.points, 0.0005)) {
+        if (cluster.members.length > 1) {
+          const names = cluster.members.map((item) => `${item.index}.${item.title}`);
+          for (const member of cluster.members) clusterCount.set(member.key, names);
+        }
+      }
       for (const point of scene.points) {
         let entry = entries.get(point.key);
         if (!entry) {
@@ -200,10 +211,14 @@ export function MapLibreView({ activities, selectedKey, onSelectActivity, classN
           entry = { element, marker: new library.Marker({ element }).setLngLat([point.lng, point.lat]).addTo(map) };
           entries.set(point.key, entry);
         }
+        const nearby = clusterCount.get(point.key);
+        const richLabel = `${point.title}（${point.startTime} · ${point.durationMinutes}分）`;
         entry.marker.setLngLat([point.lng, point.lat]);
-        entry.element.setAttribute('aria-label', `${point.index}. ${point.title}`);
-        entry.element.title = point.title;
-        entry.element.dataset.label = point.title;
+        entry.element.setAttribute('aria-label', `${point.index}. ${richLabel}`);
+        entry.element.title = nearby
+          ? `${richLabel}\n附近重合 ${nearby.length} 点：${nearby.join(' / ')}`
+          : richLabel;
+        entry.element.dataset.label = nearby ? `${richLabel} · 含${nearby.length}处` : richLabel;
         entry.element.textContent = String(point.index);
         entry.element.style.background = activityKindColor(point.kind);
         entry.element.style.color = mapColor(`kind-${point.kind}-fg`) || mapColor('brand-fg');
@@ -223,9 +238,10 @@ export function MapLibreView({ activities, selectedKey, onSelectActivity, classN
     });
     const target = scene.points.find(point => point.key === selectedKey);
     if (!map.getContainer().clientWidth || !map.getContainer().clientHeight) return;
-    if (target) map.easeTo({ center: [target.lng, target.lat], padding: cameraInsets(map, padding), duration: motionDuration() });
-    else focusScene(map, scene.points, scene.routes, padding);
-  }, [status, selectedKey, scene.points, scene.routes, padding]);
+    const activePadding = paddingRef.current;
+    if (target) map.easeTo({ center: [target.lng, target.lat], padding: cameraInsets(map, activePadding), duration: motionDuration() });
+    else focusScene(map, scene.points, scene.routes, activePadding);
+  }, [status, selectedKey, scene.points, scene.routes]);
 
   const fit = useCallback(() => {
     if (mapRef.current) focusScene(mapRef.current, scene.points, scene.routes, padding);

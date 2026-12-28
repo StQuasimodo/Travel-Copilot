@@ -1,7 +1,7 @@
 'use client';
 
 import { ChevronDown } from 'lucide-react';
-import { Alert, Skeleton } from '@/components/ui';
+import { Alert, Button, Skeleton } from '@/components/ui';
 import { ApiError, getHealth } from '@/lib/api';
 import { TRANSIT_MODE_LABELS } from '@/lib/format';
 import type { HealthResponse } from '@/lib/types';
@@ -17,9 +17,12 @@ export function BackendStatus() {
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
+    setLoading(true);
+    setError(null);
     getHealth()
       .then((data) => {
         if (!cancelled) setHealth(data);
@@ -34,7 +37,7 @@ export function BackendStatus() {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   if (loading) {
     return (
@@ -50,6 +53,9 @@ export function BackendStatus() {
       <Alert tone="danger" title="无法连接后端服务">
         <p>{error}</p>
         <p className="mt-1">如果你使用本地启动器，请检查运行 <code>start.py</code> 的终端是否仍在运行。</p>
+        <div className="mt-2">
+          <Button size="sm" variant="secondary" onClick={() => setAttempt(value => value + 1)}>重新检测</Button>
+        </div>
       </Alert>
     );
   }
@@ -62,7 +68,7 @@ export function BackendStatus() {
 
   return (
     <details className="group rounded-xl border border-line bg-surface">
-      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-2 text-sm font-medium text-fg">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 px-4 py-2 text-sm font-medium text-fg [&::-webkit-details-marker]:hidden">
         服务状态
         <ChevronDown className="size-4 shrink-0 text-fg-muted transition-transform duration-fast group-open:rotate-180" aria-hidden />
         <span
@@ -82,8 +88,8 @@ export function BackendStatus() {
           <StatusRow label="DeepSeek 模型" value={dependencies.deepseek ? '已配置' : '未配置'} />
           <StatusRow label="浏览器底图" value={map?.renderer === 'amap' ? '高德原生底图' : map ? 'MapLibre' : '待确认'} />
           <StatusRow label="地点检索" value={map?.place_search ? `${map.provider_name} · 已配置` : '未启用'} />
-          <StatusRow label="路线规划" value={map?.route_modes.length ? map.route_modes.map(mode => TRANSIT_MODE_LABELS[mode]).join('、') : '未启用'} />
-          <StatusRow label={notes === 'xiaohongshu_mcp' ? '小红书经验' : '游客经验'} value={notesStatus} />
+          <StatusRow label="路线规划" value={map?.route_modes.length ? map.route_modes.map(mode => TRANSIT_MODE_LABELS[mode] ?? mode).join('、') : '未启用'} />
+          <StatusRow label="游客经验" value={notesStatus} />
         </ul>
         <p className="text-[11px] text-fg-muted">外部服务状态来自配置。地图加载、路线返回和模型连通以实际请求为准。</p>
 

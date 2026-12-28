@@ -40,7 +40,10 @@ function imageRequest(query: string): Promise<PlaceImageState> {
   if (cached) return cached.pending;
   const pending = searchImage({ query, orientation: 'landscape', purpose: 'cover' })
     .then((response): PlaceImageState => ({ status: response.status, image: response.image, errorMessage: response.error_message }))
-    .catch((error: unknown): PlaceImageState => ({ status: 'failed', image: null, errorMessage: error instanceof Error ? error.message : '图片请求失败' }));
+    .catch((error: unknown): PlaceImageState => {
+      sharedRequests.delete(query);
+      return { status: 'failed', image: null, errorMessage: error instanceof Error ? error.message : '图片请求失败' };
+    });
   while (sharedRequests.size >= CACHE_LIMIT) sharedRequests.delete(sharedRequests.keys().next().value!);
   sharedRequests.set(query, { pending, expires: now + CACHE_TTL_MS });
   return pending;

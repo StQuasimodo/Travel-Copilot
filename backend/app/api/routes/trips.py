@@ -97,19 +97,21 @@ def get_trip(trip_id: str, session: SessionDep) -> TripDetail:
 
 @router.delete("/{trip_id}", status_code=status.HTTP_204_NO_CONTENT, summary="删除旅行计划")
 def delete_trip(trip_id: str, session: SessionDep) -> None:
-    trip = _load_trip(session, trip_id)
-    session.delete(trip)
-    session.commit()
+    with mutation_guard(trip_id):
+        trip = _load_trip(session, trip_id)
+        session.delete(trip)
+        session.commit()
     logger.info("trip.deleted", extra={"trip_id": trip_id})
 
 
 @router.post("/{trip_id}/dates", response_model=TripDetail, summary="确定或调整行程日期并进行本地校验")
 def update_dates(trip_id: str, payload: SetTripDatesRequest, session: SessionDep) -> TripDetail:
-    trip = _load_trip(session, trip_id)
-    set_trip_dates(session, trip, payload.start_date)
-    session.commit()
-    session.refresh(trip)
-    return trips_repository.build_trip_detail(session, trip)
+    with mutation_guard(trip_id):
+        trip = _load_trip(session, trip_id)
+        set_trip_dates(session, trip, payload.start_date)
+        session.commit()
+        session.refresh(trip)
+        return trips_repository.build_trip_detail(session, trip)
 
 
 @router.post("/{trip_id}/plan", response_model=ReplanResponse, summary="生成或重新生成行程")
@@ -305,25 +307,26 @@ async def _execute_plan(
     summary="删除一个活动并重新校验",
 )
 def delete_activity(trip_id: str, activity_key: str, session: SessionDep) -> ReplanResponse:
-    trip = _load_trip(session, trip_id)
-    editor = TripEditor(session, trip)
-    description = editor.delete_activity(activity_key)
-    result = editor.rebuild(
-        trigger=PlanTrigger.MANUAL_EDIT,
-        description=description,
-        action=RevisionAction.DELETE_ACTIVITY,
-    )
-    session.commit()
-    session.refresh(trip)
-    return ReplanResponse(
-        trip_id=trip.id,
-        plan_version=trip.current_version,
-        trigger=PlanTrigger.MANUAL_EDIT,
-        applied_summary=description + "，并已重新校验行程",
-        detail=trips_repository.build_trip_detail(
-            session, trip, usage=result.usage, degraded=result.degraded
-        ),
-    )
+    with mutation_guard(trip_id):
+        trip = _load_trip(session, trip_id)
+        editor = TripEditor(session, trip)
+        description = editor.delete_activity(activity_key)
+        result = editor.rebuild(
+            trigger=PlanTrigger.MANUAL_EDIT,
+            description=description,
+            action=RevisionAction.DELETE_ACTIVITY,
+        )
+        session.commit()
+        session.refresh(trip)
+        return ReplanResponse(
+            trip_id=trip.id,
+            plan_version=trip.current_version,
+            trigger=PlanTrigger.MANUAL_EDIT,
+            applied_summary=description + "，并已重新校验行程",
+            detail=trips_repository.build_trip_detail(
+                session, trip, usage=result.usage, degraded=result.degraded
+            ),
+        )
 
 
 @router.post(
@@ -334,25 +337,26 @@ def delete_activity(trip_id: str, activity_key: str, session: SessionDep) -> Rep
 def move_activity(
     trip_id: str, activity_key: str, payload: MoveActivityRequest, session: SessionDep
 ) -> ReplanResponse:
-    trip = _load_trip(session, trip_id)
-    editor = TripEditor(session, trip)
-    description = editor.move_activity(activity_key, payload.direction, payload.day_index)
-    result = editor.rebuild(
-        trigger=PlanTrigger.MANUAL_EDIT,
-        description=description,
-        action=RevisionAction.MOVE_ACTIVITY,
-    )
-    session.commit()
-    session.refresh(trip)
-    return ReplanResponse(
-        trip_id=trip.id,
-        plan_version=trip.current_version,
-        trigger=PlanTrigger.MANUAL_EDIT,
-        applied_summary=description + "，并已重新校验行程",
-        detail=trips_repository.build_trip_detail(
-            session, trip, usage=result.usage, degraded=result.degraded
-        ),
-    )
+    with mutation_guard(trip_id):
+        trip = _load_trip(session, trip_id)
+        editor = TripEditor(session, trip)
+        description = editor.move_activity(activity_key, payload.direction, payload.day_index)
+        result = editor.rebuild(
+            trigger=PlanTrigger.MANUAL_EDIT,
+            description=description,
+            action=RevisionAction.MOVE_ACTIVITY,
+        )
+        session.commit()
+        session.refresh(trip)
+        return ReplanResponse(
+            trip_id=trip.id,
+            plan_version=trip.current_version,
+            trigger=PlanTrigger.MANUAL_EDIT,
+            applied_summary=description + "，并已重新校验行程",
+            detail=trips_repository.build_trip_detail(
+                session, trip, usage=result.usage, degraded=result.degraded
+            ),
+        )
 
 
 @router.post(
@@ -363,15 +367,16 @@ def move_activity(
 def lock_activity(
     trip_id: str, activity_key: str, payload: LockActivityRequest, session: SessionDep
 ) -> TripDetail:
-    trip = _load_trip(session, trip_id)
-    editor = TripEditor(session, trip)
-    description = editor.toggle_lock(activity_key, payload.locked)
-    if description is None:
+    with mutation_guard(trip_id):
+        trip = _load_trip(session, trip_id)
+        editor = TripEditor(session, trip)
+        description = editor.toggle_lock(activity_key, payload.locked)
+        if description is None:
+            return trips_repository.build_trip_detail(session, trip)
+        editor.rebuild(trigger=PlanTrigger.MANUAL_EDIT, description=description, action=RevisionAction.TOGGLE_LOCK)
+        session.commit()
+        session.refresh(trip)
         return trips_repository.build_trip_detail(session, trip)
-    editor.rebuild(trigger=PlanTrigger.MANUAL_EDIT, description=description, action=RevisionAction.TOGGLE_LOCK)
-    session.commit()
-    session.refresh(trip)
-    return trips_repository.build_trip_detail(session, trip)
 
 
 @router.get(

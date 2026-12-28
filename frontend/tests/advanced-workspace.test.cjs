@@ -38,12 +38,3 @@ test('advanced requests retain typed JSON, one API prefix, long run timeout and 
  assert.equal(calls[0].url,'/api/trips/test/runs');assert.equal(calls[0].options.body,'{"regenerate":false}');
  assert.equal(await getCalendar('trip /?'),'BEGIN:VCALENDAR');assert.equal(calls[1].url,'/api/trips/trip%20%2F%3F/workspace/calendar.ics');
 });
-test('offline HTML embeds private workfile safely, authenticates fixed script CSP, and uses patch-only local edits',async()=>{
- const source={format:'travel-copilot-offline-workfile',schema_version:1,key:'1'.repeat(32),trip_id:'trip',baseline:{execution:'a',recap:'b',reservations:'c',workspace:'d'},
-  detail:{summary:{destination:'</script><img src=x onerror=alert(1)>'},itinerary:{days:[]}},execution:{items:[]},recap:{reflection:'私人复盘'}};
- const {offlineHtml}=load('offline-workfile.ts');const html=await offlineHtml(source);
- assert.ok(!html.includes(source.detail.summary.destination));assert.ok(!html.includes('私人复盘'));assert.ok(!html.includes('fetch('));assert.ok(html.includes("connect-src 'none'"));
- const encoded=html.match(/id="workfile">([^<]+)<\/script>/)[1];assert.deepEqual(JSON.parse(Buffer.from(encoded,'base64').toString('utf8')),source);
- const script=html.match(/<script>([\s\S]*)<\/script>/)[1];assert.ok(html.includes("'sha256-"+createHash('sha256').update(script).digest('base64')+"'"));
- assert.ok(html.includes('travel-copilot-offline-patch'));assert.ok(html.includes('否则修改会丢失'));
-});

@@ -26,9 +26,7 @@ def health(settings: SettingsDep, registry: MapRegistryDep, notes: NotesDep) -> 
         database_error = str(exc)[:200]
 
     dependencies = settings.dependency_status()
-    dependencies["travel_notes"] = notes.supports_search and (
-        notes.provider_id != "xiaohongshu_mcp" or bool(settings.travel_notes_api_base_url.strip())
-    )
+    dependencies["travel_notes"] = notes.supports_search
     map_config = registry.active_map_config()
     capabilities = map_config.capabilities
     place_search = capabilities.has(MapCapability.PLACE_SEARCH)

@@ -85,9 +85,9 @@ class UnsplashProvider:
         except httpx.HTTPError as exc:
             raise ImageSearchError(f"Unsplash 请求失败：{exc}") from exc
 
-        if response.status_code == 403:
-            # 403 通常是配额耗尽或 Key 无效；两者都不该被当成"没有图片"
-            raise ImageRateLimited("Unsplash 返回 403，可能是配额耗尽或 Access Key 无效")
+        if response.status_code in (403, 429):
+            # 403/429 通常是配额耗尽或限流；不该被当成"没有图片"
+            raise ImageRateLimited(f"Unsplash 返回 {response.status_code}，可能是配额耗尽或触发限流")
         if response.status_code == 401:
             raise ImageProviderUnavailable("Unsplash 拒绝了 Access Key（401）")
         if response.status_code >= 400:
@@ -108,7 +108,12 @@ class UnsplashProvider:
         self, item: dict[str, Any], *, query: str, purpose: ImagePurpose
     ) -> ImageAsset | None:
         urls = item.get("urls") or {}
-        url = urls.get(_SIZE_FIELD[purpose]) or urls.get("regular")
+        def _safe_http_url(candidate: object) -> str | None:
+            if isinstance(candidate, str) and candidate.startswith(("https://", "http://")):
+                return candidate
+            return None
+
+        url = _safe_http_url(urls.get(_SIZE_FIELD[purpose]) or urls.get("regular"))
         if not url:
             # 没有可用 URL 视为无结果，绝不回退到自行拼接的地址
             return None
@@ -120,11 +125,11 @@ class UnsplashProvider:
             provider=self.name,
             image_id=str(item.get("id") or ""),
             url=url,
-            thumb_url=urls.get(_THUMB_FIELD),
+            thumb_url=_safe_http_url(urls.get(_THUMB_FIELD)),
             width=item.get("width"),
             height=item.get("height"),
             author_name=str(user.get("name") or ""),
-            author_url=(user.get("links") or {}).get("html"),
-            source_page_url=links.get("html"),
+            author_url=_safe_http_url((user.get("links") or {}).get("html")),
+            source_page_url=_safe_http_url(links.get("html")),
             query=query,
         )

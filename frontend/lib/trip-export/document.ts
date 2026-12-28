@@ -60,7 +60,7 @@ function notices(snapshot: TripExportSnapshot, options: TripExportOptions, parti
     <p class="muted">本文件是导出时的已保存快照，离线查看不会更新营业、票价、预约或路线。出处链接需联网后由你主动打开。</p>
     ${partial ? '<p class="notice">仅导出所选日期的活动与按天提示。标为「整趟提示」的校验以及文件中附带的原需求、总预算仍针对整趟；跨日规划说明和整趟总体建议请查看完整方案。</p>' : ''}
     ${sample ? '<p class="notice">行程含示例地点数据，非真实地图检索结果。</p>' : ''}
-    ${options.includeExperiences && detail.is_sample_notes ? '<p class="notice">经验中包含示例数据，非真实小红书笔记。</p>' : ''}
+    ${options.includeExperiences && detail.is_sample_notes ? '<p class="notice">经验中包含示例数据，非真实游客笔记。</p>' : ''}
     ${ruleNotices(snapshot, options, partial)}
     ${detail.degraded.filter(item => options.includeExperiences || !['travel_notes', 'user_imported_notes'].includes(item.feature)).map(item => `<details class="box"><summary>${escape(planningNotice(item.feature).title)}</summary>${options.includeNarratives !== false ? `${paragraph(item.reason)}${paragraph(item.hint)}` : '<p class="muted">规划存在此项降级，原文未附带，请查看完整方案。</p>'}</details>`).join('')}
     ${options.includeNarratives !== false ? paragraph(detail.itinerary.overall_advice) : ''}</section>`;

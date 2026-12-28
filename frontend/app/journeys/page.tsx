@@ -13,7 +13,7 @@ export default function JourneysPage() {
   const load=async():Promise<void>=>setJourneys(await advancedRequest('/api/journeys'));
   useEffect(()=>{void load().catch(caught=>setError(caught instanceof Error?caught.message:'读取失败。'));},[]);
   const run=async(action:()=>Promise<void>):Promise<void>=>{if(inFlight.current)return;inFlight.current=true;setBusy(true);setError('');try{await action();}catch(caught){setError(caught instanceof Error?caught.message:'操作失败。');}finally{inFlight.current=false;setBusy(false);}};
-  return <><AppHeader/><main className="mx-auto max-w-4xl space-y-5 px-4 py-6"><header className="space-y-3"><h1 className="text-xl font-semibold">多城市旅行</h1><nav className="flex flex-wrap gap-4 text-sm text-brand"><Link href="/trips">行程库</Link><Link href="/account">账号</Link></nav></header>
+  return <><AppHeader/><main className="mx-auto max-w-4xl space-y-5 px-4 py-6"><header className="space-y-3"><h1 className="text-xl font-semibold">多城市旅行</h1><nav className="flex flex-wrap gap-4 text-sm text-brand"><Link href="/trips">行程库</Link><Link href="/settings">本地设置</Link></nav></header>
     {error?<Alert tone="danger" title="跨城操作未完成"><p>{error}</p></Alert>:null}
     <Card className="space-y-4"><h2 className="font-semibold">创建城市段</h2><p className="text-sm text-fg-muted">每座城市创建独立旅行需求与可编辑子行程；默认历史文化偏好，可进入各城市工作台调整。只创建需求，不自动调用付费规划。不编造城际票价、距离或衔接耗时。</p>
       <RecordForm busy={busy} label="创建多城市旅行" fields={[{key:'title',label:'旅行名称'},{key:'cities',label:'按顺序填写2至8座城市，用中文或英文逗号分隔'},

@@ -1,6 +1,6 @@
 'use client';
 
-import { MapPin, Plane, UserRound } from 'lucide-react';
+import { MapPin, Plane, Settings2 } from 'lucide-react';
 import Link from 'next/link';
 
 import { ThemeToggle } from '@/components/theme-toggle';
@@ -36,7 +36,7 @@ export function AppHeader({ context, search }: { context?: string; search?: Reac
         <div className="flex-1" />
         <div className="flex shrink-0 items-center gap-1 sm:gap-2">
           {context ? <span className="mr-2 hidden items-center gap-1 text-[11px] font-medium text-fg-muted lg:inline-flex"><MapPin className="size-3" aria-hidden />{context}</span> : null}
-          <Link href="/account" aria-label="账号" className="flex size-8 items-center justify-center rounded-pill border border-line bg-surface/70 text-fg-muted"><UserRound className="size-4" aria-hidden /></Link>
+          <Link href="/settings" aria-label="本地设置" title="本地设置" className="flex size-8 items-center justify-center rounded-pill border border-line bg-surface/70 text-fg-muted hover:text-fg"><Settings2 className="size-4" aria-hidden /></Link>
           <ThemeToggle compact />
           <Link
             href="/trips/new"

@@ -249,93 +249,6 @@ def test_durable_job_failure_cancel_and_expired_lease(client, scheduled_trip):
     assert client.get(base).json()["plan_version"] == 1
 
 
-def test_share_projection_expiry_revocation_no_internal_fields(client, scheduled_trip):
-    base = f"/api/trips/{scheduled_trip}"
-    response = client.post(
-        base + "/shares", json={"day_indices": [1], "include_places": True, "expires_in_days": 1}
-    )
-    assert response.status_code == 200, response.text
-    created = response.json()
-    token = created["path"].split("/")[-1]
-    public = client.get("/api/shares/public/" + token)
-    assert public.status_code == 200, public.text
-    view = public.json()
-    raw = public.text
-    assert len(view["days"]) == 1 and view["days"][0]["day_index"] == 1
-    assert "景点C" in raw and "景点A" not in raw
-    for name in [
-        "state_token",
-        "provider_place_id",
-        "activity_key",
-        "total_budget",
-        "request",
-        "reflection",
-    ]:
-        assert name not in raw
-    assert scheduled_trip not in raw and view["readonly"]
-    assert client.delete(base + "/shares/" + created["id"]).status_code == 200
-    assert client.get("/api/shares/public/" + token).status_code == 404
-
-
-def patch(client, identity, operations):
-    source = client.get(f"/api/trips/{identity}/offline").json()
-    return {
-        "format": "travel-copilot-offline-patch",
-        "schema_version": 1,
-        "trip_id": identity,
-        "key": source["key"],
-        "baseline": source["baseline"],
-        "operations": operations,
-    }
-
-
-def apply_patch(client, identity, value):
-    preview = client.post(f"/api/trips/{identity}/offline/preview", json=value)
-    assert preview.status_code == 200, preview.text
-    return client.post(
-        f"/api/trips/{identity}/offline/apply",
-        json=value,
-        headers={"X-Offline-Preview": preview.json()["preview_token"]},
-    )
-
-
-def test_offline_atomic_apply_idempotency_conflicts_and_failure_rollback(client, scheduled_trip):
-    identity = scheduled_trip
-    base = f"/api/trips/{identity}"
-    value = patch(
-        client,
-        identity,
-        [
-            {"kind": "completion", "day_index": 0, "activity_key": "A", "completed": True},
-            {"kind": "reflection", "reflection": "离线复盘"},
-        ],
-    )
-    assert apply_patch(client, identity, value).json()["applied"]
-    assert apply_patch(client, identity, value).json()["reused"]
-    assert client.get(base + "/recap").json()["reflection"] == "离线复盘"
-    assert client.get(base + "/execution").json()["items"][0]["completed"]
-    assert client.get(base).json()["plan_version"] == 1
-    conflict = patch(client, identity, [{"kind": "reflection", "reflection": "过时"}])
-    save(
-        client,
-        identity,
-        "reminders",
-        {"title": "新在线提醒", "starts_at": "2026-11-01T10:00", "timezone": "Asia/Shanghai"},
-    )
-    assert not client.post(base + "/offline/preview", json=conflict).json()["can_apply"]
-    assert apply_patch(client, identity, conflict).status_code == 409
-    failed = patch(
-        client,
-        identity,
-        [
-            {"kind": "reflection", "reflection": "应回滚"},
-            {"kind": "completion", "day_index": 0, "activity_key": "missing", "completed": True},
-        ],
-    )
-    assert apply_patch(client, identity, failed).status_code == 422
-    assert client.get(base + "/recap").json()["reflection"] == "离线复盘"
-
-
 def test_replacement_real_candidate_guards_and_local_rebuild(client, scheduled_trip):
     identity = scheduled_trip
     base = f"/api/trips/{identity}"
@@ -426,7 +339,7 @@ def test_new_backup_extensions_v1_compatibility_and_static_history(client, sched
     assert client.post("/api/trips/backups/preview", json=old).status_code == 200
 
 
-def test_file_extraction_never_saves_and_rejects_mismatch(client):
+def test_file_extraction_never_saves_and_rejects_mismatch(client, monkeypatch):
     response = client.post(
         "/api/imports/extract",
         json={
@@ -439,9 +352,12 @@ def test_file_extraction_never_saves_and_rejects_mismatch(client):
         {"file_name": "../notes.txt", "content_base64": "YWJj"},
         {"file_name": "fake.pdf", "content_base64": "YWJj"},
         {"url": "http://127.0.0.1/private"},
-        {"url": "https://example.com/not-allowed"},
+        {"url": "https://127.0.0.1/private"},
     ]:
         assert client.post("/api/imports/extract", json=payload).status_code == 422
+    # 当显式配置白名单时，非白名单域名依然被 422 拒绝
+    monkeypatch.setattr(get_settings(), "import_allowed_hosts", "zh.wikipedia.org")
+    assert client.post("/api/imports/extract", json={"url": "https://example.com/not-allowed"}).status_code == 422
 
 
 @pytest.mark.asyncio
@@ -501,76 +417,7 @@ async def test_weather_and_authorized_observations_typed_bounded_and_fresh():
             )
 
 
-@pytest.fixture
-def accounts_enabled(monkeypatch):
-    settings = get_settings()
-    monkeypatch.setattr(settings, "accounts_enabled", True)
-    monkeypatch.setattr(settings, "accounts_bootstrap_token", "bootstrap-test-only")
-    from app.services.accounts import _attempts
-
-    _attempts.clear()
-
-
-def register(client):
-    name = "user_" + uuid4().hex[:12]
-    response = client.post(
-        "/api/accounts/register",
-        json={
-            "username": name,
-            "password": "test-password-only-123",
-            "bootstrap_token": "bootstrap-test-only",
-        },
-    )
-    assert response.status_code == 200, response.text
-    return name
-
-
-def test_accounts_isolation_roles_csrf_logout_and_owned_imports(client, accounts_enabled):
-    assert client.get("/api/trips").status_code == 401
-    owner = register(client)
-    payload = {"request": {"destination": "杭州", "duration_days": 2, "interests": ["food"]}}
-    response = client.post("/api/trips", json=payload)
-    assert response.status_code == 201, response.text
-    identity = response.json()["summary"]["id"]
-    owner_cookie = client.cookies.get("travel_session")
-    note = {"city": "杭州", "place_name": "西湖", "title": "私有", "content": "只有所有者能读"}
-    imported = client.post("/api/experiences", json=note).json()["record"]["id"]
-    assert (
-        client.post(
-            "/api/trips", json=payload, headers={"Origin": "https://evil.example"}
-        ).status_code
-        == 403
-    )
-    other = register(client)
-    assert client.get(f"/api/trips/{identity}").status_code == 404
-    assert client.get(f"/api/experiences/{imported}").status_code == 404
-    assert client.get("/api/experiences").json()["total"] == 0
-    own = client.post("/api/experiences", json=note).json()["record"]["id"]
-    assert own != imported
-    other_cookie = client.cookies.get("travel_session")
-    client.cookies.set("travel_session", owner_cookie)
-    assert (
-        client.post(
-            f"/api/trips/{identity}/members", json={"username": other, "role": "viewer"}
-        ).status_code
-        == 200
-    )
-    client.cookies.set("travel_session", other_cookie)
-    assert client.get(f"/api/trips/{identity}").status_code == 200
-    assert client.get(f"/api/trips/{identity}/members").json()["current_role"] == "viewer"
-    assert client.post(f"/api/trips/{identity}/runs", json={}).status_code == 403
-    assert (
-        client.post(
-            f"/api/trips/{identity}/members", json={"username": owner, "role": None}
-        ).status_code
-        == 403
-    )
-    assert client.post("/api/accounts/logout").status_code == 200
-    assert client.get("/api/trips").status_code == 401
-
-
-def test_journeys_and_workspace_archive_newcopies_atomic_idempotent(client, accounts_enabled):
-    register(client)
+def test_journeys_create_and_transfer_revision_guard(client):
     stops = [
         {"destination": name, "duration_days": 2, "interests": ["food"], "start_date": day}
         for name, day in [("杭州", "2026-11-01"), ("苏州", "2026-11-03")]
@@ -591,28 +438,7 @@ def test_journeys_and_workspace_archive_newcopies_atomic_idempotent(client, acco
     response = client.put(f"/api/journeys/{journey['id']}/transfer", json=transfer)
     assert response.status_code == 200, response.text
     assert client.put(f"/api/journeys/{journey['id']}/transfer", json=transfer).status_code == 409
-    note = {"city": "杭州", "place_name": "西湖", "title": "资料备份", "content": "工作区资料"}
-    client.post("/api/experiences", json=note).raise_for_status()
-    response = client.get("/api/workspace-backups")
-    assert response.status_code == 200, response.text
-    archive = response.json()
-    assert len(archive["trips"]) == 2 and len(archive["experiences"]) == 1
-    preview = client.post("/api/workspace-backups/preview", json=archive)
-    assert preview.status_code == 200, preview.text
-    headers = {"X-Import-Key": uuid4().hex, "X-Backup-Preview": archive["checksum"]}
-    response = client.post("/api/workspace-backups/import", json=archive, headers=headers)
-    assert response.status_code == 200, response.text
-    result = response.json()
-    assert (
-        len(result["trip_ids"]) == 2
-        and result["experience_count"] == 0
-        and result["journey_count"] == 1
-    )
-    assert not set(result["trip_ids"]).intersection(stop["id"] for stop in journey["stops"])
-    repeated = client.post("/api/workspace-backups/import", json=archive, headers=headers)
-    assert repeated.status_code == 200, repeated.text
-    assert repeated.json()["reused"]
-    assert len(client.get("/api/journeys").json()) == 2
+    assert len(client.get("/api/journeys").json()) == 1
 
 
 def test_agent_model_tool_loop_only_proposes_and_is_bounded(client, scheduled_trip):

@@ -1,3 +1,4 @@
+import asyncio
 from datetime import datetime, timedelta, timezone
 from typing import Literal
 from uuid import uuid4
@@ -99,17 +100,12 @@ def turn(trip_id: str, identity: str, payload: Turn, session: SessionDep) -> dic
         answers = {**answers, question["key"]: option["key"]}
     service.revised_request(detail.request, PreferenceOverrides.model_validate(draft))
     output = None
-    if payload.tool == "inspect_request":
-        output = detail.request.model_dump(mode="json")
-    elif payload.tool == "inspect_itinerary":
-        output = detail.itinerary.model_dump(mode="json")
-    elif payload.tool == "inspect_issues":
-        output = [item.model_dump(mode="json") for item in detail.issues]
-    elif payload.tool == "inspect_budget":
+    if payload.tool in {"inspect_request", "inspect_itinerary", "inspect_issues", "inspect_budget"}:
         from app.repositories import trips
         from app.services.planner.budget import report as budget_report
 
-        output = budget_report(session, trips.get_trip(session, trip_id)).model_dump(mode="json")
+        snapshots = service.tool_snapshots(detail, budget_report(session, trips.get_trip(session, trip_id)))
+        output = snapshots.get(payload.tool)
     messages = [
         *row.messages,
         {
@@ -201,6 +197,16 @@ async def execute(
             await _execute_plan(trip_id, payload, session, amap, llm, notes)
         session.expire_all()
         return service.job_view(agent.job(session, trip_id, identity))
+    except asyncio.CancelledError:
+        session.rollback()
+        session.expire_all()
+        row = agent.job(session, trip_id, identity)
+        if row and row.state == "running" and row.lease == lease:
+            row.state = "interrupted"
+            row.lease = None
+            row.lease_until = None
+            session.commit()
+        raise
     except Exception as exc:
         session.rollback()
         session.expire_all()

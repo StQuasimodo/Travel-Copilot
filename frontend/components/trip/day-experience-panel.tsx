@@ -65,7 +65,7 @@ export function DayExperiencePanel({
       </header>
 
       {hasSamples ? (
-        <Alert tone="warning" title="含示例数据，非真实小红书数据">
+        <Alert tone="warning" title="含示例数据，非真实游客笔记">
           <p>示例条目只演示界面与数据链路，不能作为出行依据。</p>
         </Alert>
       ) : null}
@@ -97,7 +97,7 @@ export function DayExperiencePanel({
                         <span>获取于 {formatDay(item.fetched_at)}</span>
                         {item.published_at ? <span>发布于 {formatDay(item.published_at)}</span> : null}
                         {item.is_sample_data ? (
-                          <span className="font-medium text-warning-fg">示例数据，非真实小红书数据</span>
+                          <span className="font-medium text-warning-fg">示例数据，非真实游客笔记</span>
                         ) : null}
                         {safeSourceUrl(item.url) ? (
                           <a

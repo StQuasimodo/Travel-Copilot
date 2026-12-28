@@ -72,24 +72,29 @@ def url_allowed(url: str, settings: Settings) -> None:
         port = parsed.port
     except ValueError:
         fail("网页端口格式无效。")
-    if parsed.scheme != "https" or parsed.hostname not in allowed or port not in {None, 443}:
-        fail("仅支持运营方允许列表中的公开HTTPS网页；小红书请使用已有数据源或粘贴原文。")
+    if parsed.scheme != "https" or not parsed.hostname or port not in {None, 443}:
+        fail("仅支持公开的 HTTPS 网页链接（443 端口）；其他内容请粘贴原文或导入文件。")
+    if allowed and parsed.hostname.lower() not in allowed:
+        fail("当前已配置允许域名列表，该网页不在允许列表中；可在本地设置中留空允许列表或添加该域名。")
     try:
         addresses = socket.getaddrinfo(parsed.hostname, 443, type=socket.SOCK_STREAM)
-        if not addresses or any(not ipaddress.ip_address(row[4][0]).is_global for row in addresses):
+        if not addresses or any(not ipaddress.ip_address(row[4][0].split("%", 1)[0]).is_global for row in addresses):
             fail("不能提取内网或保留地址。")
-    except socket.gaierror:
+    except (socket.gaierror, ValueError):
         fail("网页域名暂时无法解析。", 502)
 
 
 async def url_text(url: str, settings: Settings, client: httpx.AsyncClient) -> dict:
-    url_allowed(url, settings)
+    from starlette.concurrency import run_in_threadpool
+
+    await run_in_threadpool(url_allowed, url, settings)
     try:
         async with client.stream(
             "GET", url, headers={"Accept": "text/html,text/plain"}
         ) as response:
             response.raise_for_status()
-            if response.headers.get("content-type", "").split(";")[0] not in {
+            content_type = response.headers.get("content-type", "").split(";")[0].strip().lower()
+            if content_type not in {
                 "text/html",
                 "text/plain",
             }:
@@ -100,7 +105,7 @@ async def url_text(url: str, settings: Settings, client: httpx.AsyncClient) -> d
                 if len(raw) > 2 * 1024 * 1024:
                     fail("网页超过2 MiB提取上限。")
             content = raw.decode(response.encoding or "utf-8", errors="replace")
-            if "html" in response.headers.get("content-type", ""):
+            if "html" in content_type:
                 parser = TextParser()
                 parser.feed(content)
                 content = "".join(parser.parts)

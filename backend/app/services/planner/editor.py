@@ -45,7 +45,11 @@ class TripEditor:
         self._trip = trip
         detail = trips_repository.build_trip_detail(session, trip)
         self._original = detail.itinerary
-        self._retained_notices = [item for item in detail.degraded if item.feature == "dates_need_verification"]
+        self._planning_budget = detail.planning_budget
+        self._retained_notices = [
+            item for item in detail.degraded
+            if item.feature not in {"local_edit_unknown_routes", "dates_unconfirmed"}
+        ]
         self._changed_days: set[int] = set()
 
     @property
@@ -87,6 +91,17 @@ class TripEditor:
                 status_code=422,
             )
         ordered[index], ordered[target] = ordered[target], ordered[index]
+        # 禁止把午餐拆分的同一地点后半段移到前半段之前
+        seen_places: dict[str, str] = {}
+        for item in ordered:
+            if item.place_id is not None:
+                if item.activity_key.endswith("#cont") and item.place_id not in seen_places:
+                    raise AppError(
+                        ErrorCode.VALIDATION_FAILED,
+                        "分段游览的后半段不能移到前半段之前。",
+                        status_code=422,
+                    )
+                seen_places.setdefault(item.place_id, item.activity_key)
         for position, item in enumerate(ordered):
             item.order_index = position
         self._session.flush()
@@ -103,12 +118,21 @@ class TripEditor:
 
     def reorder_day(self, day_index: int, ordered_keys: list[str]) -> str:
         day_row = self._day(day_index)
-        by_key = {item.activity_key: item for item in day_row.activities}
+        non_transit = [item for item in day_row.activities if item.kind != ActivityKind.TRANSIT.value]
+        by_key = {item.activity_key: item for item in non_transit}
+        if len(set(ordered_keys)) != len(ordered_keys):
+            raise AppError(ErrorCode.VALIDATION_FAILED, "重排列表包含重复的活动标识。", status_code=422)
         missing = [key for key in ordered_keys if key not in by_key]
         if missing:
             raise AppError(
                 ErrorCode.VALIDATION_FAILED,
                 f"以下活动不属于第 {day_index + 1} 天：{'、'.join(missing[:5])}",
+                status_code=422,
+            )
+        if len(ordered_keys) != len(by_key):
+            raise AppError(
+                ErrorCode.VALIDATION_FAILED,
+                f"重排列表必须包含第 {day_index + 1} 天的全部非交通活动。",
                 status_code=422,
             )
         for position, key in enumerate(ordered_keys):
@@ -175,6 +199,7 @@ class TripEditor:
             itinerary=itinerary,
             is_sample_notes=contains_sample_evidence(a for day in itinerary.days for a in day.activities),
             issues=issues,
+            planning_budget=self._planning_budget,
             usage=UsageSummary(
                 records=[],
                 total_tokens=0,
@@ -229,12 +254,14 @@ def _recompute_summaries(itinerary: Itinerary, currency: str = 'CNY') -> Itinera
         transit_activities = [
             activity for activity in day.activities if activity.kind is ActivityKind.TRANSIT
         ]
-        known_cost = 0.0
+        from decimal import Decimal
+
+        known_cost = Decimal("0")
         has_known_cost = False
         for activity in place_activities:
             if (activity.cost.is_known and activity.cost.amount is not None
                     and activity.cost.currency.upper() == currency.upper()):
-                known_cost += activity.cost.amount
+                known_cost += Decimal(str(activity.cost.amount))
                 has_known_cost = True
 
         walking_meters: int | None = None

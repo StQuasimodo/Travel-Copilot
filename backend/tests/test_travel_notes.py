@@ -1,7 +1,7 @@
 """游客经验适配层测试。
 
 核心断言（见 AGENTS.md §3.4–3.5）：
-- 示例数据必须被明确标记，不得伪装成真实小红书数据
+- 示例数据必须被明确标记，不得伪装成真实游客笔记数据
 - 不支持的能力必须如实声明，不得返回伪造内容
 - 规划流水线在数据源不可用时不能崩溃
 """
@@ -117,6 +117,107 @@ def test_provider_kind_enum_covers_config_values() -> None:
     assert {item.value for item in TravelNotesProviderKind} == {
         "disabled",
         "fixture",
+        "deepseek_search",
         "commercial_api",
-        "xiaohongshu_mcp",
     }
+
+
+def test_factory_selects_deepseek_search() -> None:
+    from app.services.travel_notes.deepseek_search import DeepSeekSearchNoteProvider
+
+    provider = build_travel_note_provider(
+        Settings(travel_notes_provider="deepseek_search", deepseek_api_key="test-key")
+    )
+    assert isinstance(provider, DeepSeekSearchNoteProvider)
+    assert provider.is_sample_data is False
+    assert provider.supports_search is True
+    assert isinstance(provider, TravelNoteProvider)
+
+
+@pytest.mark.asyncio
+async def test_deepseek_search_provider_parses_results_caches_and_filters_urls() -> None:
+    import httpx
+    from app.services.travel_notes.deepseek_search import (
+        DeepSeekSearchNoteProvider,
+        clear_deepseek_search_cache,
+    )
+
+    clear_deepseek_search_cache()
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        assert request.url.path == "/v1/tools/search"
+        assert request.headers.get("authorization") == "Bearer test-secret-key"
+        return httpx.Response(
+            200,
+            json={
+                "type": "text",
+                "results": [
+                    {
+                        "title": "西湖避坑与早起游览建议",
+                        "site_name": "知乎",
+                        "date": "2026-04-12",
+                        "url": "https://zhuanlan.zhihu.com/p/123456",
+                        "summary": "建议早上 7 点前到断桥避开旅行团，北山街骑行体验最好。",
+                    },
+                    {
+                        "title": "恶意链接测试",
+                        "site_name": "示例站",
+                        "date": "invalid-date",
+                        "url": "javascript:alert(1)",
+                        "snippet": "链接应被清洗为 None，但摘要保留。",
+                    },
+                ],
+            },
+        )
+
+    provider = DeepSeekSearchNoteProvider(
+        Settings(
+            travel_notes_provider="deepseek_search",
+            deepseek_api_key="test-secret-key",
+            travel_notes_cache_ttl_seconds=300,
+        ),
+        transport=httpx.MockTransport(handler),
+    )
+
+    notes = await provider.search_notes("西湖", NoteSearchFilters(city="杭州", limit=5))
+    assert len(notes) == 2
+    assert notes[0].is_sample_data is False
+    assert notes[0].evidence_count == 1
+    assert notes[0].source_label == "DeepSeek 搜索 · 知乎"
+    assert notes[0].url == "https://zhuanlan.zhihu.com/p/123456"
+    assert notes[0].published_at is not None and notes[0].published_at.year == 2026
+    assert notes[1].url is None
+    assert notes[1].published_at is None
+
+    # 第二次命中缓存，不再发起网络请求
+    cached_notes = await provider.search_notes("西湖", NoteSearchFilters(city="杭州", limit=5))
+    assert len(cached_notes) == 2
+    assert calls == 1
+
+
+@pytest.mark.asyncio
+async def test_deepseek_search_provider_handles_missing_key_and_errors() -> None:
+    import httpx
+    from app.services.travel_notes.deepseek_search import (
+        DeepSeekSearchNoteProvider,
+        clear_deepseek_search_cache,
+    )
+
+    clear_deepseek_search_cache()
+    no_key = DeepSeekSearchNoteProvider(
+        Settings(travel_notes_provider="deepseek_search", deepseek_api_key="")
+    )
+    assert no_key.supports_search is False
+    assert await no_key.search_notes("西湖") == []
+
+    def fail_handler(_request: httpx.Request) -> httpx.Response:
+        return httpx.Response(503, text="upstream busy")
+
+    broken = DeepSeekSearchNoteProvider(
+        Settings(travel_notes_provider="deepseek_search", deepseek_api_key="test-key"),
+        transport=httpx.MockTransport(fail_handler),
+    )
+    assert await broken.search_notes("西湖") == []

@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { scrollBehavior } from '@/lib/motion';
 import type { WorkspaceNotice as Notice } from '@/components/trip/workspace-status';
 import type { WorkspaceMode } from '@/components/trip/mobile-workspace-tabs';
-import { ApiError, advancedRequest, deleteActivity, getActiveMapConfig, getTrip, lockActivity, moveActivity, planTrip, setTripDates, restoreVersion, reviewRequirements, getBudget, saveBudget, getTripExport, getPreflight, savePreflight, getSchedule, scheduleActivity } from '@/lib/api';
+import { ApiError, deleteActivity, getActiveMapConfig, getTrip, lockActivity, moveActivity, planTrip, setTripDates, restoreVersion, reviewRequirements, getBudget, saveBudget, getTripExport, getPreflight, savePreflight, getSchedule, scheduleActivity } from '@/lib/api';
 import { usePlanVersions } from '@/lib/use-plan-versions';
 import { preflightContext } from '@/lib/preflight';
 import type { ActiveMapConfig, Activity, PreflightItem, PreflightReport, PlanRequestPayload, PlanTrigger, ReplanResponse, TripDetail, RestoreVersionPayload, RequirementReview, BudgetReport, SaveBudgetPayload, TripExportSnapshot, ScheduleReport, SchedulePayload } from '@/lib/types';
@@ -55,7 +55,6 @@ function noticeFromApiError(caught: unknown, title: string): Notice {
 }
 
 export function useTripWorkspace(tripId: string) {
-  const [access, setAccess] = useState<{ loading: boolean; role: string | null; error: boolean }>({ loading: true, role: null, error: false });
   const selectionTrigger = useRef<HTMLElement | null>(null);
   const toolsRef = useRef<HTMLDetailsElement | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
@@ -84,6 +83,7 @@ export function useTripWorkspace(tripId: string) {
   const [scheduleLoading, setScheduleLoading] = useState(false), [scheduling, setScheduling] = useState(false);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const preflightReading = useRef(false);
+  const scheduleReading = useRef(false);
   const [budgetLoading, setBudgetLoading] = useState(false);
   const [savingBudget, setSavingBudget] = useState(false);
   const [exporting, setExporting] = useState(false);
@@ -119,10 +119,6 @@ export function useTripWorkspace(tripId: string) {
     setSelectedKey(null);
     setDetailOpen(false);
     setSelectedDayIndex(0);
-    setAccess({ loading: true, role: null, error: false });
-    advancedRequest<{ enabled: boolean; current_role?: string | null }>(`/api/trips/${encodeURIComponent(tripId)}/members`)
-      .then(value => { if (!cancelled) setAccess({ loading: false, role: value.enabled ? (value.current_role ?? "viewer") : "editor", error: false }); })
-      .catch(() => { if (!cancelled) setAccess({ loading: false, role: null, error: true }); });
 
     getTrip(tripId)
       .then((data) => {
@@ -417,18 +413,18 @@ export function useTripWorkspace(tripId: string) {
     : null;
   const hasAnyActivity = days.some((day) => day.activities.length > 0);
   const isEmpty = detail !== null && (detail.plan_version === 0 || !hasAnyActivity);
-  const readonly = access.loading || access.error || access.role === 'viewer';
+  const readonly = false;
   const operationBusy = planning || savingDates || restoringVersion || savingBudget || savingPreflight || exporting || scheduling || scheduleLoading || busyKey !== null;
   const mutationBlocked = readonly || operationBusy;
   const checklistContext = preflightContext(detail, budgetReport?.state_token);
   const currentPreflight = preflightState?.context === checklistContext ? preflightState : null;
 
   const handleLoadSchedule = async (): Promise<void> => {
-    if (inFlightRef.current) return;
-    inFlightRef.current = true; setScheduleLoading(true); setScheduleError(null); setScheduleReport(null);
+    if (scheduleReading.current || inFlightRef.current) return;
+    scheduleReading.current = true; setScheduleLoading(true); setScheduleError(null); setScheduleReport(null);
     try { setScheduleReport(await getSchedule(tripId)); }
     catch (caught) { setScheduleError(caught instanceof Error ? caught.message : '无法读取当前安排。'); }
-    finally { inFlightRef.current = false; setScheduleLoading(false); }
+    finally { scheduleReading.current = false; setScheduleLoading(false); }
   };
   const handleSchedule = async (key: string, payload: SchedulePayload): Promise<boolean> => {
     if (inFlightRef.current) return false;
@@ -532,7 +528,7 @@ export function useTripWorkspace(tripId: string) {
 
   
   return {
-    operationBusy, access, toolsRef, detailOpen, detailFocusRequest, detail,
+    operationBusy, toolsRef, detailOpen, detailFocusRequest, detail,
     versionHistory, loading, error, notice, setNotice,
     selectedKey, panelCollapsed, busyKey, planning, budgetReport,
     preflightLoading, scheduleReport, scheduleLoading, scheduleError, budgetLoading,

@@ -7,7 +7,35 @@ export interface MapPoint extends GeoPoint {
   title: string;
   kind: Activity['kind'];
   index: number;
+  startTime: string;
+  endTime: string;
+  durationMinutes: number;
   navigation: string | null;
+}
+
+export interface PointCluster {
+  key: string;
+  members: MapPoint[];
+}
+
+/** 按给定经纬度容差对极近/重合标记做确定性聚合，避免地图标记互相完全遮挡。 */
+export function clusterMapPoints(points: MapPoint[], thresholdDegrees = 0.0005): PointCluster[] {
+  const clusters: PointCluster[] = [];
+  for (const point of points) {
+    const match = clusters.find((cluster) =>
+      cluster.members.some(
+        (member) =>
+          Math.abs(member.lng - point.lng) <= thresholdDegrees &&
+          Math.abs(member.lat - point.lat) <= thresholdDegrees,
+      ),
+    );
+    if (match) {
+      match.members.push(point);
+    } else {
+      clusters.push({ key: point.key, members: [point] });
+    }
+  }
+  return clusters;
 }
 
 export interface MapRoute {
@@ -32,7 +60,9 @@ export function buildMapScene(activities: Activity[], target: CoordSystem) {
     if (activity.kind !== 'transit' && activity.place) {
       const point = mapPoint(activity.place.location, activity.place.coordinate_system, target);
       if (point) points.push({ ...point, key: activity.key, title: activity.title, kind: activity.kind,
-        index: points.length + 1, navigation: navigationTarget(activity.place, 'walk').target?.marker ?? null });
+        index: points.length + 1, startTime: activity.start_time, endTime: activity.end_time,
+        durationMinutes: activity.duration_minutes,
+        navigation: navigationTarget(activity.place, 'walk').target?.marker ?? null });
     }
     const leg = activity.transit_from_previous;
     if (!leg || leg.polyline.length < 2) continue;

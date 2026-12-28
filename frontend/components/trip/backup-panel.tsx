@@ -11,7 +11,7 @@ export function BackupDownload({ available, busy, preparing, error, download, on
 }) {
   return <section aria-label="下载整趟备份" className="space-y-3 rounded-xl border border-line bg-surface p-4">
     <h2 className="font-semibold">下载整趟备份</h2><p className="text-[13px] text-fg-muted">包含当前需求与安排、历史版本、分类费用与出处、实付账本、复盘、预约及人工核对/完成历史。草稿也可备份；未保存的输入不在文件中。</p>
-    <p className="text-[12px] text-fg-muted">JSON 原文含金额和个人备注；可在上方选择密码加密，不自动脱敏。分享安排请使用只读 HTML。单趟文件不含全局资料库、图片缓存、API 配置或小红书登录状态；完整资料库请用工作区备份。</p>
+    <p className="text-[12px] text-fg-muted">JSON 原文含金额和个人备注；可在上方选择密码加密，不自动脱敏。分享安排请使用只读 HTML。单趟文件不含全局资料库、图片缓存或 API 配置；完整资料库请用工作区备份。</p>
     {available ? <Button size="sm" disabled={busy} onClick={() => { void onPrepare(); }}>{preparing ? '正在生成备份…' : download ? '重新生成备份' : '生成整趟 JSON 备份'}</Button> : <p className="text-[13px] text-fg-muted">请从具体行程工作台进入「备份与恢复」下载；此处可直接导入已有文件。</p>}
     {error ? <Alert tone="danger" title="备份生成失败"><p>{error}</p></Alert> : null}
     {download ? <div className="space-y-2"><p className="break-words text-[12px] text-fg-muted">{download.name}</p><p className="text-[12px] text-fg-muted">文件是生成时已保存数据的快照。之后修改行程需重新生成。</p><div className="flex flex-wrap gap-3"><a className="inline-flex min-h-9 items-center rounded-lg bg-brand px-3 text-[13px] text-brand-fg" href={download.url} download={download.name}>下载 JSON 备份</a><Button size="sm" variant="ghost" disabled={busy} onClick={onDiscard}>收起下载文件</Button></div></div> : null}

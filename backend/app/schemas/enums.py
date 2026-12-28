@@ -159,13 +159,14 @@ class RevisionAction(StrEnum):
 class TravelNotesProviderKind(StrEnum):
     """游客经验数据源类型。
 
-    FIXTURE 产出明确标注的示例数据；COMMERCIAL_API 预留给未来的付费合规数据源。
+    FIXTURE 产出明确标注的示例数据；DEEPSEEK_SEARCH 调用 DeepSeek 联网搜索接口获取
+    公开网页摘要；COMMERCIAL_API 预留给未来的付费合规数据源。
     """
 
     DISABLED = "disabled"
     FIXTURE = "fixture"
+    DEEPSEEK_SEARCH = "deepseek_search"
     COMMERCIAL_API = "commercial_api"
-    XIAOHONGSHU_MCP = "xiaohongshu_mcp"
 
 
 class TransportMode(StrEnum):

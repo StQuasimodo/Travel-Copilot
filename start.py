@@ -37,6 +37,7 @@ def installation_lock() -> Iterator[None]:
             if os.name == "nt":
                 import msvcrt
 
+                handle.seek(0, os.SEEK_END)
                 if handle.tell() == 0:
                     handle.write(b"\0")
                     handle.flush()
@@ -210,7 +211,8 @@ def backup_database(database: Path) -> Path:
     ) as handle:
         snapshot = Path(handle.name)
     try:
-        with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True, timeout=5)) as source:
+        # 持有安装锁时用普通模式打开源库，确保 WAL 模式下非干净关机残留的 -wal 能被安全恢复并完整备份。
+        with closing(sqlite3.connect(database, timeout=5)) as source:
             with closing(sqlite3.connect(snapshot)) as destination:
                 source.backup(destination)
                 if destination.execute("PRAGMA quick_check").fetchone() != ("ok",):
@@ -218,6 +220,9 @@ def backup_database(database: Path) -> Path:
     except BaseException:
         snapshot.unlink(missing_ok=True)
         raise
+    backups = sorted(directory.glob("travel-*.sqlite3"), key=lambda item: item.stat().st_mtime, reverse=True)
+    for stale in backups[20:]:
+        stale.unlink(missing_ok=True)
     return snapshot
 
 
@@ -244,11 +249,21 @@ def stop(process: subprocess.Popen) -> None:
         try:
             process.wait(timeout=8)
         except subprocess.TimeoutExpired:
-            process.kill()
+            if os.name == "nt":
+                subprocess.run(
+                    ["taskkill", "/T", "/F", "/PID", str(process.pid)],
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    check=False,
+                )
+            else:
+                process.kill()
             process.wait()
 
 
 def serve(python: Path, node: str, port: int, env: dict, browser: bool, ready: Callable[[], None]) -> None:
+    require_free_port(port)
+    require_free_port(port - 1)
     url = f"http://{LOOPBACK}:{port}"
     processes = []
     try:

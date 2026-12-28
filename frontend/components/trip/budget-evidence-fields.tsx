@@ -1,7 +1,7 @@
 'use client';
 
 import { Button } from '@/components/ui';
-import { formatDateTime } from '@/lib/format';
+import { formatDateTime, safeSourceUrl } from '@/lib/format';
 import type { BudgetCategoryKey, BudgetEvidenceDrafts, BudgetEvidenceRecord } from '@/lib/types';
 import { BudgetPricingFields } from './budget-pricing-fields';
 import { BudgetCitationFields } from './budget-citation-fields';
@@ -28,7 +28,7 @@ export function BudgetEvidenceFields({ id, label, value, saved, busy, currency, 
       <BudgetLineItemsFields id={`${id}-items`} label={label} currency={currency} value={value} busy={busy} onChange={onChange} onApply={onApply} />
       {saved ? <div className="space-y-1 text-[11px] text-fg-muted">
         <p>用户核对日期：{saved.checked_on ?? '未知'} · 保存于 {formatDateTime(saved.recorded_at)}</p>
-        {saved.source_url ? <a href={saved.source_url} target="_blank" rel="noreferrer noopener" className="text-brand underline">打开{label}的已保存出处</a> : <p>尚未提供出处链接</p>}
+        {safeSourceUrl(saved.source_url) ? <a href={safeSourceUrl(saved.source_url)!} target="_blank" rel="noreferrer noopener" referrerPolicy="no-referrer" className="text-brand underline">打开{label}的已保存出处</a> : <p>{saved.source_url ? '出处链接格式不受支持' : '尚未提供出处链接'}</p>}
       </div> : null}
       <Button type="button" variant="ghost" size="sm" disabled={busy || !(value.line_items.length || Object.entries(value).some(([key, field]) => key !== 'line_items' && Boolean(field)))}
         onClick={() => onChange({ source_label: '', source_url: '', checked_on: '', note: '', pricing_unit: '', unit_price: '', quantity: '', valid_from: '', valid_until: '', line_items: [] })}>清空本项出处</Button>

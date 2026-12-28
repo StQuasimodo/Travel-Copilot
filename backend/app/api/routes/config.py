@@ -11,7 +11,7 @@
 from __future__ import annotations
 
 import httpx
-from fastapi import APIRouter, Response
+from fastapi import APIRouter, Query, Response
 
 from app.core.config import get_settings
 from app.core.errors import ErrorCode, UpstreamError
@@ -106,11 +106,11 @@ def _build_loader_script(*, js_key: str, security_code: str) -> str:
 
 @router.get("/map/static", summary="静态地图 URL（服务端生成，URL 含 Key，勿下发前端）")
 async def static_map_preview(
-    lng: float,
-    lat: float,
-    zoom: int = 13,
-    width: int = 750,
-    height: int = 420,
+    lng: float = Query(ge=-180.0, le=180.0),
+    lat: float = Query(ge=-90.0, le=90.0),
+    zoom: int = Query(default=13, ge=1, le=18),
+    width: int = Query(default=750, ge=64, le=1024),
+    height: int = Query(default=420, ge=64, le=1024),
 ) -> Response:
     """把静态地图图片直接代理回前端，避免把带 Key 的 URL 暴露出去。"""
     from app.schemas.place import GeoPoint
@@ -118,17 +118,35 @@ async def static_map_preview(
 
     settings = get_settings()
     client = AmapClient(settings)
-    url = client.static_map_url(
-        center=GeoPoint(lng=lng, lat=lat), zoom=zoom, size=f"{width}*{height}"
-    )
     try:
-        async with httpx.AsyncClient(timeout=10.0) as http:
+        url = client.static_map_url(
+            center=GeoPoint(lng=lng, lat=lat), zoom=zoom, size=f"{width}*{height}"
+        )
+    finally:
+        await client.aclose()
+
+    try:
+        async with httpx.AsyncClient(
+            timeout=10.0, follow_redirects=False, trust_env=False
+        ) as http:
             upstream = await http.get(url)
             upstream.raise_for_status()
+    except httpx.TimeoutException as exc:
+        raise UpstreamError(
+            ErrorCode.UPSTREAM_TIMEOUT,
+            "静态地图服务响应超时，请稍后重试。",
+            provider="amap",
+        ) from exc
+    except httpx.HTTPStatusError as exc:
+        raise UpstreamError(
+            ErrorCode.UPSTREAM_UNAVAILABLE,
+            f"静态地图服务返回异常状态（HTTP {exc.response.status_code}）。",
+            provider="amap",
+        ) from exc
     except httpx.HTTPError as exc:
         raise UpstreamError(
             ErrorCode.UPSTREAM_UNAVAILABLE,
-            f"静态地图获取失败：{exc}",
+            "静态地图服务暂时不可用，请稍后重试。",
             provider="amap",
         ) from exc
 

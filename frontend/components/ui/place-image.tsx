@@ -4,6 +4,7 @@ import { useState } from 'react';
 
 import { ACTIVITY_KIND_ICONS } from '@/lib/activity-kinds';
 import type { ActivityKind } from '@/lib/types';
+import { safeSourceUrl } from '@/lib/format';
 import { cn } from '@/lib/utils';
 
 /**
@@ -101,13 +102,14 @@ function PlaceImageResource({
 
       {/* 署名：只在真的显示了外部图片时出现。占位图不需要署名 */}
       {!useFallback && attribution ? (
-        <p className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/55 to-transparent px-2 pb-1 pt-4 text-[10px] leading-tight text-white/90">
-          {attributionHref ? (
+        <p className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-[var(--cover-scrim)] to-transparent px-2 pb-1 pt-4 text-[10px] leading-tight text-[var(--photo-fg)]">
+          {safeSourceUrl(attributionHref ?? null) ? (
             <a
-              href={attributionHref}
+              href={safeSourceUrl(attributionHref ?? null)!}
               target="_blank"
               rel="noopener noreferrer"
-              className="pointer-events-auto underline decoration-white/40 underline-offset-2 hover:text-white"
+              referrerPolicy="no-referrer"
+              className="pointer-events-auto underline decoration-[var(--photo-fg)]/40 underline-offset-2 hover:opacity-100"
             >
               {attribution}
             </a>

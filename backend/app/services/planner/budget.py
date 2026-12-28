@@ -20,6 +20,8 @@ def planning_context(
     current = report(session, trip)
     if token != current.state_token:
         raise AppError(ErrorCode.VALIDATION_FAILED, '费用、需求或方案已变化，请刷新分类费用后重试。', status_code=409)
+    if current.saved_currency is None or current.saved_currency.upper() != request.currency.upper():
+        raise AppError(ErrorCode.VALIDATION_FAILED, '需要具体总预算及同币种费用填报，才能按分类费用规划。', status_code=422)
     blockers = planning_blockers(budgets.evidence(session, trip.id), request)
     if blockers:
         raise AppError(ErrorCode.VALIDATION_FAILED, '费用适用日期与旅行不符，请先核对后再按费用规划。',

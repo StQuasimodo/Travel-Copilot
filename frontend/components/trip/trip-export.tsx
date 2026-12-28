@@ -12,11 +12,12 @@ import { validateReflectionScope } from '@/lib/trip-export/expenses';
 import { validateReservationRange } from '@/lib/trip-export/reservations';
 import type { DayPlan, TripExportOptions, TripExportSnapshot } from '@/lib/types';
 
-interface Artifact { html: string; filename: string; version: number; exportedAt: string; scope: string; preflightState: string | undefined; executionState: string | undefined; recapState: string | undefined; reservationState: string | undefined; }
+interface Artifact { html: string; filename: string; version: number; exportedAt: string; scope: string; planState: string | undefined; preflightState: string | undefined; executionState: string | undefined; recapState: string | undefined; reservationState: string | undefined; }
 
-export function TripExport({ busy, loading, error, available, days, preflightState, executionState, recapState, reservationState, onPrepare }: {
+export function TripExport({ busy, loading, error, available, days, planState, preflightState, executionState, recapState, reservationState, onPrepare }: {
   busy: boolean; loading: boolean; error: string | null; available: boolean;
   days: DayPlan[];
+  planState?: string;
   preflightState?: string;
   executionState?: string;
   recapState?: string;
@@ -25,13 +26,14 @@ export function TripExport({ busy, loading, error, available, days, preflightSta
 }) {
   const [options, setOptions] = useState<TripExportOptions>({ ...DEFAULT_EXPORT_OPTIONS });
   const [savedArtifact, setArtifact] = useState<Artifact | null>(null);
-  const artifact = savedArtifact?.preflightState === preflightState && savedArtifact?.executionState === executionState && savedArtifact?.recapState === recapState && savedArtifact?.reservationState === reservationState ? savedArtifact : null;
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const artifact = savedArtifact?.planState === planState && savedArtifact?.preflightState === preflightState && savedArtifact?.executionState === executionState && savedArtifact?.recapState === recapState && savedArtifact?.reservationState === reservationState ? savedArtifact : null;
   const sequence = useRef(0);
   const [url, setUrl] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
   useEffect(() => {
-    sequence.current++; setArtifact(null); setLocalError(null);
-  }, [preflightState, executionState, recapState, reservationState]);
+    sequence.current++; setArtifact(null); setPreviewOpen(false); setLocalError(null);
+  }, [planState, preflightState, executionState, recapState, reservationState]);
   useEffect(() => {
     if (!artifact) { setUrl(null); return; }
     const objectUrl = URL.createObjectURL(new Blob([artifact.html], { type: 'text/html;charset=utf-8' }));
@@ -47,7 +49,7 @@ export function TripExport({ busy, loading, error, available, days, preflightSta
       validateReservationRange(days, options);
       const snapshot = await onPrepare(exportIncludesBudget(options), options.includePreflight === true, options.includeExecution === true, exportIncludesExpenses(options), options.includeReflection === true, options.includeReservations === true, options.includeReservations === true && options.includeReservationNotes === true);
       if (snapshot && ticket === sequence.current) setArtifact({ html: buildTripHtml(snapshot, options), filename: tripExportFilename(snapshot, options.dayRange), version: snapshot.detail.plan_version, exportedAt: snapshot.exported_at,
-        scope: options.dayRange ? rangeLabel(options.dayRange) : '整趟行程', preflightState, executionState, recapState, reservationState });
+        scope: options.dayRange ? rangeLabel(options.dayRange) : '整趟行程', planState, preflightState, executionState, recapState, reservationState });
     } catch (caught) { if (ticket === sequence.current) setLocalError(caught instanceof Error ? caught.message : '无法生成 HTML，请重试。'); }
   };
   const change = (patch: Partial<TripExportOptions>): void => {
@@ -66,8 +68,8 @@ export function TripExport({ busy, loading, error, available, days, preflightSta
         {artifact && url ? <div className="space-y-3">
           <p role="status" className="text-[12px] text-fg-muted">预览方案 v{artifact.version} · {artifact.scope} · 导出于 {exportTime(artifact.exportedAt)}（香港时间）。文件保留此时内容，后续修改需重新生成。</p>
           <a href={url} download={artifact.filename} className="inline-flex min-h-9 items-center rounded-lg border border-line bg-brand-soft px-3 text-[13px] text-brand">下载 HTML 文件</a>
-          <details><summary className="cursor-pointer text-[12px] text-fg">展开交互预览</summary>
-            <iframe title="离线行程交互预览" src={url} sandbox="allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox" className="mt-3 h-96 w-full rounded-lg border border-line bg-surface" />
+          <details onToggle={event => setPreviewOpen(event.currentTarget.open)}><summary className="cursor-pointer text-[12px] text-fg">展开交互预览</summary>
+            {previewOpen ? <iframe title="离线行程交互预览" src={url} sandbox="allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox" className="mt-3 h-96 w-full rounded-lg border border-line bg-surface" /> : null}
           </details>
           <p className="text-[11px] text-fg-muted">下载后用浏览器打开即可。正文不依赖在线图片、地图或脚本；出处链接需联网后主动打开。文件会包含所选内容，请按需保存或分享。</p>
         </div> : null}

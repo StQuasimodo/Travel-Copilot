@@ -64,7 +64,10 @@ def _can_host(
             closed = hours.close_time.split(':')
             opening, closing = int(opened[0]) * 60 + int(opened[1]), int(closed[0]) * 60 + int(closed[1])
             if closing > opening:
-                start, end = max(start, opening), min(end, closing)
+                # 仅要求该地点自身的营业窗口与当日时间窗交集足够容纳其停留时长，
+                # 不把单个地点的营业窗口长度错误当作全天总容量。
+                if min(end, closing) - max(start, opening) < duration:
+                    return False
     # 仅作为试排前的下界筛选，不将此值当作已验证的剩余时间展示。
     return day.summary.total_activity_minutes + day.summary.total_transit_minutes + duration <= end - start
 

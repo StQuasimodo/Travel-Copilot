@@ -55,7 +55,19 @@ def changed_days(detail: TripDetail, key: str, payload: ScheduleRequest) -> tupl
     activity.day_index = target.day_index
     activity.schedule_window = window_for(activity, payload)
     threshold = activity.schedule_window.start if activity.schedule_window else activity.start_time
-    position = next((index for index, item in enumerate(target.activities) if item.start_time >= threshold), len(target.activities))
+    activity_deadline = activity.schedule_window.end if activity.schedule_window else "24:00"
+    position = next(
+        (
+            index
+            for index, item in enumerate(target.activities)
+            if item.start_time > threshold
+            or (
+                item.start_time == threshold
+                and (item.schedule_window.end if item.schedule_window else "24:00") > activity_deadline
+            )
+        ),
+        len(target.activities),
+    )
     target.activities.insert(position, activity)
     affected = {source.day_index, target.day_index}
     return [days[day.day_index] for day in detail.itinerary.days], affected
@@ -80,7 +92,13 @@ def build_result(detail: TripDetail, key: str, payload: ScheduleRequest, usage: 
     issues = PlanValidator(constraints=constraints).run(days=[(day.day_index, day.activities,
         [item.transit_from_previous for item in day.activities if item.transit_from_previous]) for day in rebuilt])
     previous = {(issue.code, issue.day_index, issue.activity_key) for issue in detail.issues if issue.severity is IssueSeverity.ERROR}
-    if any(issue.code is IssueCode.OPENING_HOURS_CONFLICT and issue.day_index in affected for issue in issues):
+    previous_hours = {(issue.day_index, issue.activity_key) for issue in detail.issues if issue.code is IssueCode.OPENING_HOURS_CONFLICT}
+    if any(
+        issue.code is IssueCode.OPENING_HOURS_CONFLICT
+        and issue.day_index in affected
+        and (issue.activity_key == key or (issue.day_index, issue.activity_key) not in previous_hours)
+        for issue in issues
+    ):
         fail('受影响日期存在已知营业时间冲突，请调整日期或时段；原行程未替换。')
     if any(issue.severity is IssueSeverity.ERROR and (issue.code, issue.day_index, issue.activity_key) not in previous for issue in issues):
         fail('局部调整产生新的严重冲突，请放宽时段或调整安排；原行程未替换。')

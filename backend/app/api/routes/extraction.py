@@ -26,6 +26,6 @@ async def extract(payload: ExtractInput) -> dict:
     if bool(payload.url) == bool(payload.content_base64):
         fail("请选择网页或文件中的一种。")
     if payload.url:
-        async with httpx.AsyncClient(timeout=10, follow_redirects=False) as client:
+        async with httpx.AsyncClient(timeout=10, follow_redirects=False, trust_env=False) as client:
             return await url_text(payload.url, get_settings(), client)
     return await run_in_threadpool(file_text, payload)

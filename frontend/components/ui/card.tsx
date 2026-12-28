@@ -9,7 +9,7 @@ interface CardProps extends HTMLAttributes<HTMLDivElement> {
 }
 
 const VARIANT_CLASSES = {
-  default: 'bg-surface border border-line shadow-[0_1px_2px_rgba(26,25,23,0.04)]',
+  default: 'bg-surface border border-line shadow-xs',
   subtle: 'bg-surface-2 border border-line',
   outlined: 'bg-surface border border-line',
 };

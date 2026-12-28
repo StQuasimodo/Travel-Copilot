@@ -90,17 +90,14 @@ test('date confirmation posts one ISO date and returns the updated trip', async 
   assert.equal(result.plan_version, 2);
 });
 
-test('XHS connection endpoints use one prefix and QR login requires POST', async () => {
+test('travel-notes status endpoint uses one prefix without Authorization header', async () => {
   const calls = [];
   const api = load('lib/api.ts', {}, { window: {}, fetch: async (url, options) => {
     calls.push({ url, options });
-    return new Response(JSON.stringify({ provider: 'xiaohongshu_mcp', logged_in: false }));
+    return new Response(JSON.stringify({ provider: 'fixture', configured: true }));
   } });
   await api.getNoteSourceStatus();
-  await api.getNoteLoginQr();
   assert.equal(calls[0].url, '/api/travel-notes/status');
-  assert.equal(calls[1].url, '/api/travel-notes/login/qrcode');
-  assert.equal(calls[1].options.method, 'POST');
   assert.equal(JSON.stringify(calls).includes('Authorization'), false);
 });
 

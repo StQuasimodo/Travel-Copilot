@@ -9,15 +9,24 @@ import { RecordForm } from '@/components/workspace/record-form';
 import { WorkspaceRecords } from '@/components/workspace/records';
 import { advancedRequest, getCalendar, getSchedule, getBudget } from '@/lib/api';
 import { AlternativesView, ObservationsView, WeatherView, type WeatherResult, type Alternatives } from '@/components/workspace/data-views';
-import type { AgentReport, Conversation, OfflineWorkfile, PatchPreview, ShareCreated, ShareEntry, WorkspaceReport, WorkspaceSection } from '@/lib/advanced-types';
+import type { AgentReport, Conversation, WorkspaceReport, WorkspaceSection } from '@/lib/advanced-types';
 import type { Place } from '@/lib/types';
-import { downloadText, offlineHtml } from '@/lib/offline-workfile';
 import { DraftView } from '@/components/workspace/draft-view';
 import { workspaceLabel } from '@/lib/workspace-format';
 
+function downloadText(content: string, filename: string, mimeType: string): void {
+  const blob = new Blob([content], { type: `${mimeType};charset=utf-8` });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 const message=(caught:unknown):string=>caught instanceof Error?caught.message:'操作失败，请重试。';
-type Tab='agent'|'reminders'|'budget'|'data'|'replace'|'offline'|'sharing';
-const tabs:Record<Tab,string>={agent:'Agent运行',reminders:'提醒与日历',budget:'报价与汇率',data:'天气与运营',replace:'局部替换',offline:'离线编辑同步',sharing:'分享与成员'};
+type Tab='agent'|'reminders'|'budget'|'data'|'replace';
+const tabs:Record<Tab,string>={agent:'Agent运行',reminders:'提醒与日历',budget:'报价与汇率',data:'天气与运营',replace:'局部替换'};
 
 export default function WorkspacePage() {
   const {id}=useParams<{id:string}>();
@@ -27,26 +36,20 @@ export default function WorkspacePage() {
 function Workspace({id}:{id:string}) {
   const base=`/api/trips/${encodeURIComponent(id)}` as const;
   const [report,setReport]=useState<WorkspaceReport|null>(null),[agent,setAgent]=useState<AgentReport>({conversations:[],jobs:[]});
-  const [shares,setShares]=useState<ShareEntry[]>([]),[members,setMembers]=useState<{enabled:boolean;current_role?:string|null;members:Array<{username:string;role:string}>}>({enabled:false,members:[]});
   const [tab,setTab]=useState<Tab>('agent'),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null),[success,setSuccess]=useState('');
   const [conversationId,setConversationId]=useState(''),[budget,setBudget]=useState('');
   const [weather,setWeather]=useState<WeatherResult|null>(null),[conversion,setConversion]=useState<Record<string,unknown>|null>(null),[alternatives,setAlternatives]=useState<Alternatives|null>(null);
   const [comparisonToken,setComparisonToken]=useState(''),[comparisonBudget,setComparisonBudget]=useState('');
   const [candidates,setCandidates]=useState<Array<{id:string;place:Place}>>([]),[selectedActivity,setSelectedActivity]=useState('');
-  const [newShare,setNewShare]=useState<ShareCreated|null>(null),[includePlaces,setIncludePlaces]=useState(false),[days,setDays]=useState<number[]>([]);
-  const [patch,setPatch]=useState<unknown>(null),[preview,setPreview]=useState<PatchPreview|null>(null),[privateConfirmed,setPrivateConfirmed]=useState(false);
   const [now,setNow]=useState(Date.now()),[notifications,setNotifications]=useState(false);
   const notified=useRef(new Set<string>()),inFlight=useRef(false),mounted=useRef(true);
   const load=useCallback(async():Promise<void>=>{
     const current=await advancedRequest<WorkspaceReport>(`${base}/workspace`);
     if(!mounted.current)return;setReport(current);
-    const results=await Promise.allSettled([advancedRequest<AgentReport>(`${base}/agent`),advancedRequest<ShareEntry[]>(`${base}/shares`),advancedRequest<typeof members>(`${base}/members`)]);
+    const agentReport=await advancedRequest<AgentReport>(`${base}/agent`);
     if(!mounted.current)return;
-    if(results[0].status==='fulfilled')setAgent(results[0].value);
-    if(results[1].status==='fulfilled')setShares(results[1].value);
-    if(results[2].status==='fulfilled')setMembers(results[2].value);
-    const failed=results.find(result=>result.status==='rejected');if(failed?.status==='rejected')throw failed.reason;
-  },[base]); // members仅用于类型
+    setAgent(agentReport);
+  },[base]);
   useEffect(()=>{mounted.current=true;void load().catch(caught=>setError(message(caught)));return()=>{mounted.current=false;};},[load]);
   useEffect(()=>{const timer=setInterval(()=>setNow(Date.now()),30000);return()=>clearInterval(timer);},[]);
   const reminders=report?.sections.reminders||[];
@@ -71,22 +74,15 @@ function Workspace({id}:{id:string}) {
     if(!selectedConversation)return;
     await advancedRequest<Conversation>(`${base}/agent/conversations/${selectedConversation.id}/turn`,'POST',{revision:selectedConversation.revision,...values});await load();
   };
-  const patchFile=async(file:File|undefined):Promise<void>=>{
-    setPatch(null);setPreview(null);if(!file)return;
-    if(file.size>1024*1024)throw new Error('补丁超过1 MiB上限。');
-    const value:unknown=JSON.parse(await file.text());setPatch(value);
-    setPreview(await advancedRequest<PatchPreview>(`${base}/offline/preview`,'POST',value));
-  };
   return <><AppHeader/><main className="mx-auto max-w-5xl space-y-5 px-4 py-6">
     <header className="space-y-3"><h1 className="text-xl font-semibold">旅行扩展工作区{report?` · ${report.detail.summary.destination}`:''}</h1>
-      <nav className="flex flex-wrap gap-3 text-sm text-brand"><Link href={`/trips/${encodeURIComponent(id)}`}>返回行程</Link><Link href="/journeys">多城市行程</Link><Link href="/experiences">资料库</Link><Link href="/account">账号</Link><Button size="sm" variant="secondary" disabled={busy} onClick={()=>void run(load)}>刷新当前状态</Button></nav></header>
-    {error?<Alert tone="danger" title="操作未完成"><p>{error}</p><Link href="/account" className="text-brand">账户已启用时请先登录</Link></Alert>:null}
+      <nav className="flex flex-wrap gap-3 text-sm text-brand"><Link href={`/trips/${encodeURIComponent(id)}`}>返回行程</Link><Link href="/journeys">多城市行程</Link><Link href="/experiences">资料库</Link><Link href="/settings">本地设置</Link><Button size="sm" variant="secondary" disabled={busy} onClick={()=>void run(load)}>刷新当前状态</Button></nav></header>
+    {error?<Alert tone="danger" title="操作未完成"><p>{error}</p></Alert>:null}
     {success?<p role="status" className="text-sm text-brand">{success}</p>:null}
     {busy?<p role="status" className="text-sm text-fg-muted">正在处理，请勿重复提交…</p>:null}
     {!report&&!error?<p role="status">正在读取旅行工作区…</p>:null}
     {report?<><nav aria-label="扩展功能" className="flex flex-wrap gap-2">{(Object.keys(tabs) as Tab[]).map(key=><Button key={key} size="sm" variant={tab===key?'primary':'secondary'} onClick={()=>setTab(key)}>{tabs[key]}</Button>)}</nav>
-    {members.current_role==='viewer'?<Alert tone="info" title="当前为只读成员"><p>可查看此行程的工作区资料。编辑、运行和共享设置需要所有者授予编辑权限；完整备份可从行程备份入口下载。</p></Alert>:null}
-    <fieldset disabled={members.current_role==='viewer'} className="min-w-0 space-y-5">
+    <div className="min-w-0 space-y-5">
     {tab==='agent'?<Card className="space-y-4"><h2 className="text-lg font-semibold">多轮需求澄清与持久化运行</h2>
       <p className="text-sm text-fg-muted">规则选择只读工具与下一问题；模型选点仍在原有额度、截止时间和候选约束内。对话与运行保存到数据库，中断后需要主动重试，最多3次，不自动重复消费。</p>
       <Button disabled={busy} onClick={()=>void run(async()=>{const value=await advancedRequest<Conversation>(`${base}/agent/conversations`,'POST');setConversationId(value.id);await load();})}>开始需求对话</Button>
@@ -133,23 +129,6 @@ function Workspace({id}:{id:string}) {
       <RecordForm busy={busy||!selectedActivity} label="检索真实候选" fields={[{key:'query',label:'新地点关键词'},{key:'indoor_only',label:'室内要求',options:['false','true']}]} onSubmit={values=>void run(async()=>{setCandidates([]);const [day,key]=selectedActivity.split('|');const schedule=await getSchedule(id);const result=await advancedRequest<{candidates:Array<{id:string;place:Place}>;notice:string}>(`${base}/replacement/search`,'POST',{query:values.query,indoor_only:values.indoor_only==='true',day_index:Number(day),activity_key:key,state_token:schedule.state_token});setCandidates(result.candidates);await load();setSuccess(result.candidates.length?result.notice:'没有符合要求且可核实的候选；室内属性需要授权源，不能按名称猜测。');})}/>
       {candidates.map(candidate=><div key={candidate.id} className="space-y-2 border-t border-line pt-3"><p className="font-medium">{candidate.place.name}</p><p className="break-words text-sm text-fg-muted">{candidate.place.address} · {candidate.place.source}</p><Button disabled={busy} onClick={()=>void run(async()=>{await advancedRequest(`${base}/replacement/commit`,'POST',{candidate_id:candidate.id});setCandidates([]);await load();setSuccess('已替换并重排校验，请返回行程核对。');})}>替换并校验</Button></div>)}
     </Card>:null}
-    {tab==='offline'?<Card className="space-y-4"><h2 className="font-semibold">专用离线编辑工作副本</h2><p className="text-sm text-fg-muted">与只读分享HTML分开。可以离线记录完成、支出、预约和复盘，下载JSON补丁，再在此检查并同步。包含私人资料，请勿公开分享；只读分享文件仍不支持写回。</p>
-      <label className="flex gap-2 text-sm"><input type="checkbox" checked={privateConfirmed} onChange={event=>setPrivateConfirmed(event.target.checked)}/>我了解此文件含完整私人行程与手工资料</label>
-      <Button disabled={busy||!privateConfirmed} onClick={()=>void run(async()=>{const source=await advancedRequest<OfflineWorkfile>(`${base}/offline`);downloadText(await offlineHtml(source),'travel-offline-workfile.html','text/html');})}>下载可编辑HTML工作副本</Button>
-      <Field htmlFor="offline-patch" label="选择离线JSON补丁" hint="最多30项，1 MiB；任何基线冲突会整份拒绝。"><Input id="offline-patch" type="file" accept=".json" disabled={busy} onChange={event=>{const file=event.target.files?.[0];event.target.value='';void run(()=>patchFile(file));}}/></Field>
-      {preview?<><p>{preview.can_apply?`可同步 ${preview.operation_count} 项修改`:`发现冲突：${preview.conflicts.join('、')}。请重新下载副本并核对差异。`}</p>
-        <details><summary>核对补丁内容</summary><pre className="max-h-96 overflow-auto whitespace-pre-wrap break-words text-xs">{JSON.stringify(preview.operations,null,2)}</pre></details>
-        <Button disabled={busy||!preview.can_apply} onClick={()=>void run(async()=>{await advancedRequest(`${base}/offline/apply`,'POST',patch,{'X-Offline-Preview':preview.preview_token});setPatch(null);setPreview(null);await load();setSuccess('补丁已同步。继续离线编辑前请下载新的工作副本。');})}>确认同步这份补丁</Button></>:null}
-    </Card>:null}
-    {tab==='sharing'?<><Card className="space-y-4"><h2 className="font-semibold">可撤销的只读链接</h2><p className="text-sm text-fg-muted">服务器仅保存所选日期的活动标题与计划时间快照，可另选地点名称及地址。不含预算、账本、复盘、预约、需求原文、内部标识或写入权限。标题与地点仍可能透露个人行踪；持有链接者均可查看，撤销不删除别人已保存的副本。</p>
-      <div className="flex flex-wrap gap-3">{report.detail.itinerary.days.map(day=><label key={day.day_index} className="flex gap-2 text-sm"><input type="checkbox" checked={days.includes(day.day_index)} disabled={busy} onChange={event=>setDays(previous=>event.target.checked?[...previous,day.day_index]:previous.filter(value=>value!==day.day_index))}/>第{day.day_index+1}天</label>)}</div>
-      <label className="flex gap-2 text-sm"><input type="checkbox" checked={includePlaces} disabled={busy} onChange={event=>setIncludePlaces(event.target.checked)}/>附带地点名称与地址</label>
-      <RecordForm busy={busy||!days.length} label="创建分享链接" fields={[{key:'expires_in_days',label:'有效天数',type:'number',min:1,max:30,value:'7'}]} onSubmit={values=>void run(async()=>{setNewShare(await advancedRequest(`${base}/shares`,'POST',{expires_in_days:Number(values.expires_in_days),day_indices:days,include_places:includePlaces}));await load();})}/>
-      {newShare?<p className="break-all text-sm">新链接（仅此次显示）：<a className="text-brand" href={newShare.path} target="_blank" rel="noopener noreferrer">{typeof window!=='undefined'?window.location.origin:''}{newShare.path}</a></p>:null}
-      {!shares.length?<p className="text-sm text-fg-muted">没有分享链接。</p>:shares.map(share=><div key={share.id} className="flex flex-wrap items-center gap-3 border-t border-line pt-3"><span className="break-words text-sm">{share.id.slice(0,8)} · {share.revoked?'已撤销':`到期 ${share.expires_at}`}</span><Button size="sm" variant="secondary" disabled={busy||share.revoked} onClick={()=>void run(async()=>{await advancedRequest(`${base}/shares/${share.id}`,'DELETE');if(newShare?.id===share.id)setNewShare(null);await load();})}>撤销</Button></div>)}
-    </Card><Card className="space-y-4"><h2 className="font-semibold">行程协作成员</h2>{members.enabled?<><p className="text-sm text-fg-muted">只有所有者可增减成员；editor可修改，viewer只读。</p>
-      <RecordForm busy={busy} label="保存成员权限" fields={[{key:'username',label:'已注册用户名'},{key:'role',label:'角色',options:['viewer','editor','remove']}]} onSubmit={values=>void run(async()=>{await advancedRequest(`${base}/members`,'POST',{username:values.username,role:values.role==='remove'?null:values.role});await load();})}/>
-      {members.members.map(member=><p key={member.username} className="text-sm">{member.username} · {member.role}</p>)}</>:<p className="text-sm text-fg-muted">当前是本地单用户模式；运营方启用账户并完成管理员初始化后可使用协作。</p>}</Card></>:null}
-    </fieldset></>:null}
+    </div></>:null}
   </main></>;
 }

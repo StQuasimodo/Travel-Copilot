@@ -1,4 +1,4 @@
-import { formatMoney } from '@/lib/format';
+import { formatMoney, safeSourceUrl } from '@/lib/format';
 import type { BudgetCategoryKey, PlanningBudgetContext } from '@/lib/types';
 import { BUDGET_UNITS } from '@/lib/budget-estimates';
 import { BudgetLineItemsSummary } from './budget-line-items-summary';
@@ -19,7 +19,7 @@ export function BudgetEvidenceSummary({ context, title }: { context?: PlanningBu
         {record.line_items?.length ? <BudgetLineItemsSummary items={record.line_items} currency={context.currency} /> : record.pricing ? <p className="text-fg-muted">计价：{formatMoney(record.pricing.unit_price, context.currency)} / {BUDGET_UNITS[record.pricing.unit]} × {record.pricing.quantity} {BUDGET_UNITS[record.pricing.unit]}（数量为用户填写）</p> : <p className="text-fg-muted">计价：直接填报整趟分类总额</p>}
         <p className="text-fg-muted">价格适用日期：{record.valid_from ?? '开始未知'} 至 {record.valid_until ?? '结束未知'}（用户填写）</p>
         {record.note ? <p className="text-fg-muted">{record.note}</p> : null}
-        {record.source_url ? <a className="text-brand underline" href={record.source_url} target="_blank" rel="noreferrer noopener">查看当时的{LABELS[category]}出处</a> : null}
+        {safeSourceUrl(record.source_url) ? <a className="text-brand underline" href={safeSourceUrl(record.source_url)!} target="_blank" rel="noreferrer noopener" referrerPolicy="no-referrer">查看当时的{LABELS[category]}出处</a> : null}
       </li>;
     })}</ul>
   </details>;

@@ -26,6 +26,7 @@ def _enable_sqlite_foreign_keys(engine: Engine) -> None:
     def _set_pragma(dbapi_connection, _connection_record) -> None:  # noqa: ANN001
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
+        cursor.execute("PRAGMA busy_timeout=5000")
         cursor.execute("PRAGMA journal_mode=WAL")
         cursor.close()
 
@@ -182,8 +183,12 @@ def _missing_column_expression(name: str) -> str | None:
         return "'amap'"
     if name in {"confidence"}:
         return "'unknown'"
-    if name in {"raw_tags", "tips", "payload", "details", "snapshot_json"}:
+    if name in {"raw_tags", "tips"}:
         return "'[]'"
+    if name in {"payload", "details", "snapshot_json"}:
+        return "'{}'"
+    if name == "fetched_at":
+        return "'1970-01-01T00:00:00+00:00'"
     return None
 
 

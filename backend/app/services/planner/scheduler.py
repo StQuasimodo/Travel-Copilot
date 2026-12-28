@@ -18,6 +18,7 @@ from __future__ import annotations
 import asyncio
 from dataclasses import dataclass, field
 from datetime import date, time
+from decimal import Decimal
 
 from app.core.logging import get_logger
 from app.schemas.enums import (
@@ -367,10 +368,11 @@ def _sync_transit_activities(
     result: list[Activity] = []
     order_index = 0
     previous_visit: Activity | None = None
+    previous_visit_result_index: int | None = None
 
     for activity in activities:
         if activity.place is not None:
-            if previous_visit is not None:
+            if previous_visit is not None and previous_visit.place is not None and previous_visit.place.ref != activity.place.ref:
                 leg = legs.get(
                     (route_lookup_key(previous_visit.key), route_lookup_key(activity.key))
                 )
@@ -378,25 +380,36 @@ def _sync_transit_activities(
                     # 无论成功与否都记录该段，供校验器与前端展示
                     activity.transit_from_previous = leg
                     if leg.is_usable and leg.duration_minutes is not None:
-                        transit_end = minutes_of_day(_parse_clock(activity.start_time))
-                        transit_start = max(0, transit_end - leg.duration_minutes)
+                        has_intervening = (
+                            previous_visit_result_index is not None
+                            and previous_visit_result_index < len(result) - 1
+                        )
+                        if has_intervening:
+                            # 推演阶段是在午餐/休息之前消耗通勤时长，因此通勤段应紧接在前序地点之后
+                            transit_start = minutes_of_day(_parse_clock(previous_visit.end_time))
+                            insert_at = (previous_visit_result_index or 0) + 1
+                        else:
+                            transit_end = minutes_of_day(_parse_clock(activity.start_time))
+                            prev_end = minutes_of_day(_parse_clock(previous_visit.end_time))
+                            transit_start = max(prev_end, transit_end - leg.duration_minutes)
+                            insert_at = len(result)
                         transit = _transit_activity(
                             day_index=day_index,
-                            order_index=order_index,
+                            order_index=insert_at,
                             key=f"transit-{route_lookup_key(previous_visit.key)}-{route_lookup_key(activity.key)}",
                             from_name=previous_visit.title,
                             to_name=activity.title,
                             leg=leg,
                             start_minutes=transit_start,
                         )
-                        transit.order_index = order_index
-                        result.append(transit)
-                        order_index += 1
+                        result.insert(insert_at, transit)
             previous_visit = activity
+            previous_visit_result_index = len(result)
 
-        activity.order_index = order_index
         result.append(activity)
-        order_index += 1
+
+    for order_index, item in enumerate(result):
+        item.order_index = order_index
 
     return result
 
@@ -424,12 +437,12 @@ def _summarize(
     place_activities = [a for a in activities if a.kind != ActivityKind.TRANSIT]
     transit_activities = [a for a in activities if a.kind == ActivityKind.TRANSIT]
 
-    known_cost_total = 0.0
+    known_cost_total = Decimal("0")
     has_known_cost = False
     for activity in place_activities:
         if (activity.cost.is_known and activity.cost.amount is not None
                 and activity.cost.currency.upper() == currency.upper()):
-            known_cost_total += activity.cost.amount
+            known_cost_total += Decimal(str(activity.cost.amount))
             has_known_cost = True
 
     walking_meters: int | None = None
@@ -440,7 +453,7 @@ def _summarize(
     return DaySummary(
         total_activity_minutes=sum(a.duration_minutes for a in place_activities),
         total_transit_minutes=sum(a.duration_minutes for a in transit_activities),
-        estimated_cost=round(known_cost_total, 2) if has_known_cost else None,
+        estimated_cost=float(known_cost_total.quantize(Decimal("0.01"))) if has_known_cost else None,
         estimated_walking_meters=walking_meters,
         activity_count=len([a for a in place_activities if a.kind != ActivityKind.REST]),
         start_time=activities[0].start_time if activities else None,

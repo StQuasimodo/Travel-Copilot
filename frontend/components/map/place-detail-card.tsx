@@ -1,7 +1,8 @@
 'use client';
 
-import { Clock, MapPin, Navigation, Star, X } from 'lucide-react';
-import { useEffect, useRef } from 'react';
+import { Bookmark, Clock, MapPin, Navigation, Star, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { listSavedPlaces, removeSavedPlace, savePlace } from '@/lib/api';
 import { PlaceImage } from '@/components/ui/place-image';
 import { buildImageQuery, usePlaceImage } from '@/lib/use-place-image';
 import { ACTIVITY_KIND_CLASSES, ACTIVITY_KIND_LABELS, SOURCE_LABELS } from '@/lib/activity-kinds';
@@ -18,9 +19,46 @@ export function PlaceDetailCard({ activity, open, focusRequest, onClose, classNa
   className?: string;
 }) {
   const closeButton = useRef<HTMLButtonElement>(null);
+  const [savedId, setSavedId] = useState<string | null>(null);
+  const [savingBookmark, setSavingBookmark] = useState(false);
   const place = activity.place;
   const isReal = Boolean(place && ['amap', 'baidu', 'huawei'].includes(place.provider) && place.source === place.provider);
   const { image } = usePlaceImage(place && isReal ? buildImageQuery(place) : null, { enabled: isReal && !place?.photo_urls?.length });
+  useEffect(() => {
+    if (!isReal || !place) { setSavedId(null); return; }
+    let active = true;
+    void listSavedPlaces().then((rows) => {
+      if (!active) return;
+      const hit = rows.find((row) => row.provider === place.provider && row.provider_place_id === place.provider_place_id);
+      setSavedId(hit?.id ?? null);
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [isReal, place]);
+  const toggleBookmark = async () => {
+    if (!isReal || !place || savingBookmark) return;
+    setSavingBookmark(true);
+    try {
+      if (savedId) {
+        await removeSavedPlace(savedId);
+        setSavedId(null);
+      } else {
+        const created = await savePlace({
+          provider: place.provider,
+          provider_place_id: place.provider_place_id,
+          name: place.name,
+          address: place.address,
+          kind: place.kind,
+          coordinate_system: place.coordinate_system,
+          lng: place.location.lng,
+          lat: place.location.lat,
+          source: place.source,
+        });
+        setSavedId(created.id);
+      }
+    } finally {
+      setSavingBookmark(false);
+    }
+  };
   useEffect(() => {
     if (!open) return;
     const close = (event: KeyboardEvent) => { if (event.key === 'Escape' && !event.defaultPrevented) onClose(); };
@@ -46,7 +84,7 @@ export function PlaceDetailCard({ activity, open, focusRequest, onClose, classNa
       <button ref={closeButton} type="button" aria-label="关闭地点详情" onClick={onClose} className="absolute right-1.5 top-1.5 flex size-9 items-center justify-center rounded-pill text-fg-subtle hover:bg-surface-2 md:size-7"><X className="size-3.5" aria-hidden /></button>
     </div>
     <div className="scrollbar-slim min-h-0 space-y-3 overflow-y-auto px-3.5 pb-3.5">
-      {!place.photo_urls?.length && image ? <p className="text-[10px] leading-relaxed text-fg-subtle">关键词参考图，不保证是该地点实拍。{image.source_page_url ? <a href={safeSourceUrl(image.source_page_url) ?? undefined} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="underline">{image.attribution}</a> : image.attribution}</p> : null}
+      {!place.photo_urls?.length && image ? <p className="text-[10px] leading-relaxed text-fg-subtle">关键词参考图，不保证是该地点实拍。{safeSourceUrl(image.source_page_url) ? <a href={safeSourceUrl(image.source_page_url)!} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" className="underline">{image.attribution}</a> : image.attribution}</p> : null}
       <dl className="space-y-2 border-b border-line/60 pb-3 text-[11px]">
         <div className="flex gap-2"><dt className="flex shrink-0 items-start gap-1.5 text-fg-subtle"><Clock className="mt-0.5 size-3" aria-hidden />开放时间</dt><dd className="leading-relaxed text-fg-muted">{place.opening_hours ? formatOpeningHours(place.opening_hours) : '未知，来源未提供'}</dd></div>
         {place.address ? <div className="flex gap-2"><dt className="flex shrink-0 items-start gap-1.5 text-fg-subtle"><MapPin className="mt-0.5 size-3" aria-hidden />地址</dt><dd className="leading-relaxed text-fg-muted">{place.address}</dd></div> : null}
@@ -66,7 +104,24 @@ export function PlaceDetailCard({ activity, open, focusRequest, onClose, classNa
     </div>
     <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line/60 px-3.5 py-2">
       <button type="button" onClick={onClose} className="min-h-8 text-[11px] text-fg-muted hover:text-brand">返回地图</button>
-      {navigation ? <a href={navigation.marker} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-label="在地图应用中打开" title="在地图应用中打开" className="flex size-8 items-center justify-center rounded-pill border border-line bg-brand-soft text-brand"><Navigation className="size-3.5" aria-hidden /></a> : <span className="text-[10px] text-warning-fg">地点未核实，暂不导航</span>}
+      <div className="flex items-center gap-1.5">
+        {isReal ? (
+          <button
+            type="button"
+            disabled={savingBookmark}
+            aria-pressed={Boolean(savedId)}
+            onClick={() => { void toggleBookmark(); }}
+            className={cn(
+              'inline-flex h-8 items-center gap-1 rounded-pill border px-2.5 text-[11px] transition-colors disabled:opacity-50',
+              savedId ? 'border-brand/30 bg-brand-soft text-brand-strong' : 'border-line bg-surface text-fg-muted hover:text-fg',
+            )}
+          >
+            <Bookmark className={cn('size-3', savedId && 'fill-current')} aria-hidden />
+            {savedId ? '已收藏' : '收藏'}
+          </button>
+        ) : null}
+        {navigation ? <a href={navigation.marker} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" aria-label="在地图应用中打开" title="在地图应用中打开" className="flex size-8 items-center justify-center rounded-pill border border-line bg-brand-soft text-brand"><Navigation className="size-3.5" aria-hidden /></a> : <span className="text-[10px] text-warning-fg">地点未核实，暂不导航</span>}
+      </div>
     </div>
   </aside>;
 }

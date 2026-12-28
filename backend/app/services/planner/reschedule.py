@@ -6,7 +6,7 @@ from app.schemas.enums import ActivityKind, Confidence, DataSource
 from app.schemas.place import Activity, DayPlan, RouteLeg
 from app.services.planner.normalize import PlanningConstraints, earliest_start, format_clock, minutes_of_day
 from app.services.planner.policies import select_transit_mode
-from app.services.planner.scheduler import _parse_clock, _transit_activity
+from app.services.planner.scheduler import _parse_clock, _transit_activity, route_lookup_key
 
 
 def reschedule_day(
@@ -22,13 +22,14 @@ def reschedule_day(
         activity = original.model_copy(deep=True)
         activity.transit_from_previous = None
         if activity.place is not None:
-            from_key = previous.key if previous else ("lodging" if constraints.lodging_location else None)
+            from_key = route_lookup_key(previous.key) if previous else ("lodging" if constraints.lodging_location else None)
+            to_key = route_lookup_key(activity.key)
             same_place = previous is not None and previous.place.ref == activity.place.ref
             if from_key is not None and not same_place:
-                leg = routes.get((from_key, activity.key))
+                leg = routes.get((from_key, to_key))
                 if leg is None:
                     leg = RouteLeg(
-                        from_key=from_key, to_key=activity.key,
+                        from_key=from_key, to_key=to_key,
                         mode=select_transit_mode(None, constraints.request.transport_modes),
                         source=DataSource.RULE, confidence=Confidence.UNKNOWN,
                         provider=activity.place.provider, coordinate_system=activity.place.coordinate_system,
@@ -38,7 +39,7 @@ def reschedule_day(
                 if leg.is_usable and leg.duration_minutes and leg.duration_minutes > 0:
                     result.append(_transit_activity(
                         day_index=day.day_index, order_index=len(result),
-                        key=f"transit-{from_key}-{activity.key}",
+                        key=f"transit-{from_key}-{to_key}",
                         from_name=previous.title if previous else "住宿", to_name=activity.title,
                         leg=leg, start_minutes=cursor))
                     cursor += leg.duration_minutes

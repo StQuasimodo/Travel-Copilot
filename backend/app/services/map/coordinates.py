@@ -84,9 +84,8 @@ def gcj02_to_wgs84(lng: float, lat: float) -> GeoPoint:
     if out_of_china(lng, lat):
         return GeoPoint(lng=lng, lat=lat)
 
-    # 以正向变换作为初值，再迭代收敛
-    guess = wgs84_to_gcj02(lng, lat)
-    current_lng, current_lat = guess.lng, guess.lat
+    # 直接以 GCJ-02 坐标作为迭代初值，避免正向偏移叠加并在边界处退化
+    current_lng, current_lat = lng, lat
     for _ in range(_INVERSE_ITERATIONS):
         projected = wgs84_to_gcj02(current_lng, current_lat)
         current_lng += lng - projected.lng

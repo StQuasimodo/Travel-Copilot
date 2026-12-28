@@ -16,6 +16,7 @@ import { TripExport } from '@/components/trip/trip-export';
 import { PreflightChecklist } from '@/components/trip/preflight-checklist';
 import { ScheduleEditor } from '@/components/trip/schedule-editor';
 import { TripPlaceSearch } from '@/components/trip/trip-place-search';
+import { TripWeatherChip } from '@/components/trip/trip-weather-chip';
 import { TripPanelHeader } from '@/components/trip/trip-panel-header';
 import { TripAiComposer } from '@/components/trip/trip-ai-composer';
 import { WorkspaceStatus } from '@/components/trip/workspace-status';
@@ -42,10 +43,23 @@ const MapView = dynamic(() => import('@/components/map').then(module => module.M
 const SECONDARY_LINK_CLASSES =
   'inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface px-3 text-[13px] font-medium text-fg transition-colors hover:bg-surface-2';
 
+type WorkbenchTab = 'itinerary' | 'preflight' | 'budget' | 'tools';
+const WORKBENCH_TABS: Array<{ key: WorkbenchTab; label: string }> = [
+  { key: 'itinerary', label: '行程' },
+  { key: 'preflight', label: '核对' },
+  { key: 'budget', label: '预算' },
+  { key: 'tools', label: '工具与导出' },
+];
+
 export default function TripWorkspacePage() {
   const { id: tripId } = useParams<{ id: string }>();
+  return <TripWorkspaceContent key={tripId} tripId={tripId} />;
+}
+
+function TripWorkspaceContent({ tripId }: { tripId: string }) {
   const [desktop, setDesktop] = useState(false);
   const [hasOpenedMap, setHasOpenedMap] = useState(false);
+  const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>('itinerary');
 
   useEffect(() => {
     const breakpoint = window.matchMedia('(min-width: 768px)');
@@ -55,7 +69,7 @@ export default function TripWorkspacePage() {
     return () => breakpoint.removeEventListener('change', update);
   }, []);
   const {
-    operationBusy, access, toolsRef, detailOpen, detailFocusRequest, detail,
+    operationBusy, detailOpen, detailFocusRequest, detail,
     versionHistory, loading, error, notice, setNotice,
     selectedKey, panelCollapsed, busyKey, planning, budgetReport,
     preflightLoading, scheduleReport, scheduleLoading, scheduleError, budgetLoading,
@@ -83,7 +97,8 @@ export default function TripWorkspacePage() {
       <PreflightChecklist key={`preflight:${tripId}:${detail.plan_version}`} report={currentPreflight?.report ?? null}
         loading={preflightLoading} busy={mutationBlocked} error={currentPreflight?.error ?? null} message={currentPreflight?.message ?? null}
         pageVersion={detail.plan_version} onLoad={handleLoadPreflight} onCheck={handleCheckPreflight} onLocate={handleLocatePreflight} />
-      <TripExport key={`export:${tripId}:${detail.plan_version}:${budgetReport?.state_token ?? 'unread'}`}
+      <TripExport key={`export:${tripId}`}
+        planState={`${detail.plan_version}:${budgetReport?.state_token ?? 'unread'}`}
         preflightState={currentPreflight?.report?.state_token}
         available={!isEmpty} days={days} busy={operationBusy} loading={exporting} error={exportError} onPrepare={handlePrepareExport} />
       <DateEditor key={`${tripId}-${detail.request.start_date ?? 'flexible'}`}
@@ -109,7 +124,32 @@ export default function TripWorkspacePage() {
 
   return (
     <div className="min-h-screen">
-      <AppHeader context={detail?.summary.destination} search={detail && !isEmpty ? <TripPlaceSearch days={days} onSelect={(dayIndex, key, focusDetails) => { handleSelectDay(dayIndex); handleSelectActivity(key, focusDetails); }} /> : undefined} />
+      <AppHeader
+        context={detail?.summary.destination}
+        search={
+          detail && !isEmpty ? (
+            <TripPlaceSearch
+              days={days}
+              destination={detail.summary.destination}
+              existingMustVisits={detail.request.must_visit_places}
+              canAdd={!mutationBlocked}
+              addingBusy={planning}
+              onSelect={(dayIndex, key, focusDetails) => {
+                handleSelectDay(dayIndex);
+                handleSelectActivity(key, focusDetails);
+              }}
+              onAddMustVisit={(placeName) => {
+                const nextMustVisits = Array.from(
+                  new Set([...(detail.request.must_visit_places ?? []), placeName]),
+                ).slice(0, 10);
+                void handlePlanRequest({
+                  preference_overrides: { must_visit_places: nextMustVisits },
+                });
+              }}
+            />
+          ) : undefined
+        }
+      />
       {/*
        * 宽屏下把垂直内边距收掉：地图要铺满 header 以下的整个视口，
        * main 的 py 会让"铺满"差掉那几十像素，面板也会因此超出视口底部。
@@ -289,104 +329,204 @@ export default function TripWorkspacePage() {
                   )}
                 >
                   <div className="glass-panel itinerary-panel flex flex-col overflow-hidden rounded-panel md:h-full">
-                    {/* 面板头部：始终可见，承担"我在编辑哪一天"与日期切换 */}
+                    {/* 面板头部：始终可见，承担"我在编辑哪一天"与视图/日期切换 */}
                     <div className="itinerary-heading shrink-0 p-0">
                       <TripPanelHeader detail={detail} />
-                      {/* 日期切换：面板内的主要导航 */}
-                      <div className="scrollbar-slim -mx-1 flex gap-1.5 overflow-x-auto px-1">
-                        {days.map((day, index) => {
-                          const active = index === safeDayIndex;
+                      {/* 工作台主视图标签：行程 / 核对 / 预算 / 工具与导出 */}
+                      <div role="tablist" aria-label="工作台视图" className="mb-2 flex gap-1 rounded-lg bg-surface-2/70 p-1">
+                        {WORKBENCH_TABS.map((item) => {
+                          const active = workbenchTab === item.key;
                           return (
                             <button
-                              key={day.day_index}
+                              key={item.key}
                               type="button"
-                              aria-pressed={active}
-                              onClick={() => handleSelectDay(index)}
+                              role="tab"
+                              aria-selected={active}
+                              onClick={() => setWorkbenchTab(item.key)}
                               className={cn(
-                                'flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[11px] transition-colors',
+                                'flex-1 rounded-md px-2 py-1.5 text-[12px] font-medium transition-colors',
                                 active
-                                  ? 'border-brand/25 bg-brand-soft text-brand-strong'
-                                  : 'border-line bg-surface/70 text-fg hover:bg-surface-2',
+                                  ? 'bg-surface text-brand-strong shadow-xs'
+                                  : 'text-fg-muted hover:text-fg',
                               )}
                             >
-                              <span className="font-medium">第 {index + 1} 天</span>
-                              <span className={cn('tabular', active ? 'text-brand-strong' : 'text-fg-muted')}>
-                                {day.date?.slice(5) ?? '日期未定'}
-                              </span>
+                              {item.label}
                             </button>
                           );
                         })}
                       </div>
+                      {/* 日期切换：行程视图下展示 */}
+                      {workbenchTab === 'itinerary' ? (
+                        <div className="scrollbar-slim -mx-1 flex gap-1.5 overflow-x-auto px-1">
+                          {days.map((day, index) => {
+                            const active = index === safeDayIndex;
+                            return (
+                              <button
+                                key={day.day_index}
+                                type="button"
+                                aria-pressed={active}
+                                onClick={() => handleSelectDay(index)}
+                                className={cn(
+                                  'flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[11px] transition-colors',
+                                  active
+                                    ? 'border-brand/25 bg-brand-soft text-brand-strong'
+                                    : 'border-line bg-surface/70 text-fg hover:bg-surface-2',
+                                )}
+                              >
+                                <span className="font-medium">第 {index + 1} 天</span>
+                                <span className={cn('tabular', active ? 'text-brand-strong' : 'text-fg-muted')}>
+                                  {day.date?.slice(5) ?? '日期未定'}
+                                </span>
+                              </button>
+                            );
+                          })}
+                          <TripWeatherChip
+                            tripId={tripId}
+                            day={selectedDay}
+                            days={days}
+                            destination={detail.summary.destination}
+                          />
+                        </div>
+                      ) : null}
                     </div>
 
-                    {/* 面板主体：时间轴 + 餐饮 + 校验。桌面端在这里独立滚动 */}
+                    {/* 面板主体：按 workbenchTab 切换，桌面端在这里独立滚动 */}
                     <div className="scrollbar-slim min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 py-2.5" data-itinerary-scroll>
                       <WorkspaceStatus compact detail={detail} notice={notice} planning={planning} onDismiss={() => setNotice(null)} />
-                      {access.error ? <Alert tone="warning" title="编辑权限未能读取"><p>暂时保留只读，可重新加载后重试。</p><Button size="sm" onClick={() => setReloadToken(value => value + 1)}>重新加载权限</Button></Alert> : access.role === 'viewer' ? <p className="text-[12px] text-fg-muted">当前为只读成员；编辑行程需要所有者授予权限。</p> : null}
-                      <div
-                        id="workspace-panel-itinerary" role="tabpanel" aria-labelledby="workspace-tab-itinerary"
-                        className={cn(
-                          planning && 'pointer-events-none opacity-60',
-                          !showTimeline && 'hidden md:block',
-                        )}
-                        aria-busy={planning || undefined}
-                      >
-                        {selectedDay ? (
-                          <DayTimeline
+
+                      {workbenchTab === 'itinerary' ? (
+                        <>
+                          <div
+                            id="workspace-panel-itinerary" role="tabpanel" aria-labelledby="workspace-tab-itinerary"
+                            className={cn(
+                              planning && 'pointer-events-none opacity-60',
+                              !showTimeline && 'hidden md:block',
+                            )}
+                            aria-busy={planning || undefined}
+                          >
+                            {selectedDay ? (
+                              <DayTimeline
+                                day={selectedDay}
+                                selectedKey={selectedKey}
+                                onSelectActivity={handleSelectActivity}
+                                onDeleteActivity={handleDeleteActivity}
+                                onMoveActivity={handleMoveActivity}
+                                onToggleLock={handleToggleLock}
+                                busyKey={busyKey}
+                                readonly={readonly}
+                                review={<PlanReview detail={detail} onLocate={(dayIndex, key) => {
+                                  handleSelectDay(dayIndex);
+                                  handleSelectActivity(key);
+                                }} />}
+                              />
+                            ) : (
+                              <EmptyState
+                                title="这一天还没有安排"
+                                description="这一天尚无活动，可在「工具与导出」中调整偏好并重新规划。"
+                              />
+                            )}
+                          </div>
+
+                          {selectedDay ? (
+                            <div id="workspace-panel-experience" role="tabpanel" aria-labelledby="workspace-tab-experience" className={cn(!showExperience && 'hidden md:block')}>
+                              <DayExperiencePanel day={selectedDay} />
+                            </div>
+                          ) : null}
+
+                          <MealPlanPanel
                             day={selectedDay}
-                            selectedKey={selectedKey}
-                            onSelectActivity={handleSelectActivity}
-                            onDeleteActivity={handleDeleteActivity}
-                            onMoveActivity={handleMoveActivity}
-                            onToggleLock={handleToggleLock}
-                            busyKey={busyKey}
-                            readonly={readonly}
-                            review={<PlanReview detail={detail} onLocate={(dayIndex, key) => {
-                              handleSelectDay(dayIndex);
-                              handleSelectActivity(key);
-                            }} />}
+                            currency={detail.summary.currency || 'CNY'}
+                            replaceBlockedReason={mealReplaceBlockedReason}
+                            className={cn(!showTimeline && 'hidden md:block')}
                           />
-                        ) : (
-                          <EmptyState
-                            title="这一天还没有安排"
-                            description="这一天尚无活动，可在旅行设置中调整偏好并重新规划。"
+
+                          <div className={cn(!showTimeline && 'hidden md:block')}>
+                            <IssuesPanel
+                              issues={detail.issues}
+                              selectedDayIndex={safeDayIndex}
+                              onSelectDay={handleSelectDay}
+                            />
+                          </div>
+                        </>
+                      ) : null}
+
+                      {workbenchTab === 'preflight' ? (
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap gap-2">
+                            <Link href={`/trips/${encodeURIComponent(tripId)}/reservations`} className={SECONDARY_LINK_CLASSES}>
+                              交通、住宿与预约记录
+                            </Link>
+                            {!isEmpty ? (
+                              <Link href={`/trips/${encodeURIComponent(tripId)}/go`} className={SECONDARY_LINK_CLASSES}>
+                                打开出行执行视图
+                              </Link>
+                            ) : null}
+                          </div>
+                          <PreflightChecklist
+                            key={`preflight-tab:${tripId}:${detail.plan_version}`}
+                            report={currentPreflight?.report ?? null}
+                            loading={preflightLoading}
+                            busy={mutationBlocked}
+                            error={currentPreflight?.error ?? null}
+                            message={currentPreflight?.message ?? null}
+                            pageVersion={detail.plan_version}
+                            onLoad={handleLoadPreflight}
+                            onCheck={handleCheckPreflight}
+                            onLocate={(item) => {
+                              setWorkbenchTab('itinerary');
+                              handleLocatePreflight(item);
+                            }}
                           />
-                        )}
-                      </div>
-
-                      <details ref={toolsRef} open={mobileMode === 'experience' ? true : undefined} data-workspace-tools className="rounded-xl border border-line bg-surface/80">
-                        <summary className={cn("cursor-pointer px-3 py-3 text-[12px] font-medium text-fg", mobileMode === 'experience' && 'hidden md:block')}>旅行设置与工具 · 日期、预算、导出、历史</summary>
-                        <div className="space-y-3 p-3 pt-0">
-                          <OverviewPanel detail={detail} onSelectDay={handleSelectDay} className={cn(!showTimeline && 'hidden md:block')} />
-                          {editControls}
-
-                      {/* 经验模式：当天的游客经验 */}
-                      {selectedDay ? (
-                        <div id="workspace-panel-experience" role="tabpanel" aria-labelledby="workspace-tab-experience" className={cn(!showExperience && 'hidden md:block')}>
-                        <DayExperiencePanel
-                          day={selectedDay}
-                        />
                         </div>
                       ) : null}
 
-                      <MealPlanPanel
-                        day={selectedDay}
-                        currency={detail.summary.currency || 'CNY'}
-                        replaceBlockedReason={mealReplaceBlockedReason}
-                        className={cn(!showTimeline && 'hidden md:block')}
-                      />
-
-                      <div className={cn(!showTimeline && 'hidden md:block')}>
-                        <IssuesPanel
-                          issues={detail.issues}
-                          selectedDayIndex={safeDayIndex}
-                          onSelectDay={handleSelectDay}
-                        />
-                      </div>
+                      {workbenchTab === 'budget' ? (
+                        <div className="space-y-3">
+                          <div className="flex flex-wrap gap-2">
+                            <Link href={`/trips/${encodeURIComponent(tripId)}/recap`} className={SECONDARY_LINK_CLASSES}>
+                              实付账本与出行复盘
+                            </Link>
+                          </div>
+                          <BudgetEditor
+                            key={`budget-tab:${tripId}:${budgetReport?.state_token ?? 'unread'}`}
+                            report={budgetReport}
+                            loading={budgetLoading}
+                            busy={mutationBlocked}
+                            error={budgetError}
+                            message={budgetMessage}
+                            onLoad={handleLoadBudget}
+                            onSave={handleSaveBudget}
+                            onPlan={handleBudgetPlan}
+                            planBudget={detail.planning_budget}
+                          />
                         </div>
-                      </details>
+                      ) : null}
+
+                      {workbenchTab === 'tools' ? (
+                        <div className="space-y-3">
+                          <OverviewPanel
+                            detail={detail}
+                            onSelectDay={(index) => {
+                              handleSelectDay(index);
+                              setWorkbenchTab('itinerary');
+                            }}
+                          />
+                          {editControls}
+                        </div>
+                      ) : null}
                     </div>
-                    <div className={cn(mobileMode !== 'itinerary' && 'hidden md:block')}><TripAiComposer key={tripId} dayIndex={safeDayIndex} busy={mutationBlocked} onPlan={handlePlanRequest} onOpenTools={openTools} /></div>
+                    <div className={cn(mobileMode !== 'itinerary' && 'hidden md:block')}>
+                      <TripAiComposer
+                        key={tripId}
+                        dayIndex={safeDayIndex}
+                        busy={mutationBlocked}
+                        onPlan={handlePlanRequest}
+                        onOpenTools={() => {
+                          setWorkbenchTab('tools');
+                          openTools();
+                        }}
+                      />
+                    </div>
                   </div>
                 </div>
               </section>

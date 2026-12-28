@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import sys
 import time
 from collections.abc import Iterator
@@ -36,11 +37,22 @@ _REDACTED_KEYS = frozenset(
 )
 
 _REDACTED = "[redacted]"
+_QUERY_SECRET_RE = re.compile(
+    r"([?&])(key|ak|sig|api_key|apikey|token|access_token|secret|securityjscode)=([^&\s\"']+)",
+    re.IGNORECASE,
+)
+
+
+def redact_secrets(text: str) -> str:
+    """兜底脱敏日志/异常字符串中可能出现的 URL 查询参数密钥。"""
+    return _QUERY_SECRET_RE.sub(rf"\1\2={_REDACTED}", text)
 
 
 def _sanitize(value: Any, depth: int = 0) -> Any:
     if depth > 4:
         return "[truncated]"
+    if isinstance(value, str):
+        return redact_secrets(value)
     if isinstance(value, dict):
         return {
             str(k): (_REDACTED if str(k).lower() in _REDACTED_KEYS else _sanitize(v, depth + 1))

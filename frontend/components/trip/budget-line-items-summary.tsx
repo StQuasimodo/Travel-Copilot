@@ -1,5 +1,5 @@
 import { BUDGET_UNITS, budgetLineItemsTotal, budgetPricingTotal } from '@/lib/budget-estimates';
-import { formatMoney } from '@/lib/format';
+import { formatMoney, safeSourceUrl } from '@/lib/format';
 import type { BudgetLineItem } from '@/lib/types';
 
 export function BudgetLineItemsSummary({ items, currency }: { items: BudgetLineItem[]; currency: string }) {
@@ -15,7 +15,7 @@ export function BudgetLineItemsSummary({ items, currency }: { items: BudgetLineI
       <p className="text-fg-muted">价格适用日期：{item.valid_from ?? '开始未知'} 至 {item.valid_until ?? '结束未知'}</p>
       <p className="text-fg-muted">使用日期：{item.usage_start ? `${item.usage_start} 至 ${item.usage_end}` : '未单独指定，按整趟旅行核对'}</p>
       {item.note ? <p className="text-fg-muted">{item.note}</p> : null}
-      {item.source_url ? <a href={item.source_url} target="_blank" rel="noreferrer noopener" className="text-brand underline">查看第 {index + 1} 笔出处</a> : null}
+      {safeSourceUrl(item.source_url) ? <a href={safeSourceUrl(item.source_url)!} target="_blank" rel="noreferrer noopener" referrerPolicy="no-referrer" className="text-brand underline">查看第 {index + 1} 笔出处</a> : null}
     </li>)}</ul>
   </details>;
 }

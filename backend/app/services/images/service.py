@@ -103,6 +103,8 @@ class ImageService:
         # ── 第 1 层：进程内缓存 ──
         cached = self._cache.get(key)
         if cached is not None:
+            if cached == "no_result":
+                return ImageLookup(asset=None, status="no_result", from_cache=True)
             return ImageLookup(asset=cached, status="ok", from_cache=True)
 
         # ── 第 2 层：持久映射 ──
@@ -115,6 +117,7 @@ class ImageService:
                     return ImageLookup(asset=asset, status="ok", from_cache=True)
                 if stored.status == "no_result":
                     # 明确记录过"没有结果"，直接复用，避免反复消耗配额
+                    self._cache.set(key, "no_result")
                     return ImageLookup(asset=None, status="no_result", from_cache=True)
 
         # ── 第 3 层：调用图源 ──
@@ -125,7 +128,7 @@ class ImageService:
             logger.warning("图片查询失败 provider=%s query=%s code=%s", self._provider.name, normalized, exc.code)
             return ImageLookup(asset=None, status="failed", error_code=exc.code, error_message=str(exc))
 
-        self._cache.set(key, asset)
+        self._cache.set(key, asset if asset is not None else "no_result")
         if db is not None:
             self._write_mapping(db, key, normalized, asset, status="ok" if asset else "no_result")
 

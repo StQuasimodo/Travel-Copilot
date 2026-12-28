@@ -1,6 +1,6 @@
 """示例数据 Provider。
 
-⚠ 这不是真实的小红书数据。
+⚠ 这不是真实的游客笔记数据。
 本 Provider 的存在是为了让数据适配层与前端展示可以先行验证；
 所有返回值都带 ``is_sample_data=True``，前端会显示"示例数据"标识。
 
@@ -54,7 +54,7 @@ _SAMPLE_NOTES: tuple[dict[str, object], ...] = (
 )
 
 SAMPLE_DATA_WARNING = (
-    "当前返回的是示例数据（is_sample_data=true），不是真实小红书笔记。"
+    "当前返回的是示例数据（is_sample_data=true），不是真实游客笔记。"
     "项目未接入任何未经授权的内容抓取。"
 )
 

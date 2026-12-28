@@ -225,14 +225,20 @@ class BaiduProvider:
         except (httpx.HTTPError, ValueError) as exc:
             raise UpstreamError(
                 ErrorCode.UPSTREAM_INVALID_RESPONSE,
-                f"百度接口 {operation} 响应无法解析：{exc}",
+                f"百度接口 {operation} 响应无法解析（{type(exc).__name__}）。",
                 provider="baidu",
             ) from exc
 
+        if not isinstance(payload, dict):
+            raise UpstreamError(
+                ErrorCode.UPSTREAM_INVALID_RESPONSE,
+                f"百度接口 {operation} 返回了非对象 JSON。",
+                provider="baidu",
+            )
         status_code = payload.get("status")
-        if status_code not in (0, "0", None):
+        if status_code is None or status_code not in (0, "0"):
             message = str(payload.get("message") or payload.get("msg") or "未知错误")
-            raise self._classify(status_code, message, path)
+            raise self._classify(status_code if status_code is not None else -1, message, path)
         return payload
 
     @staticmethod
@@ -571,7 +577,7 @@ class BaiduProvider:
 
         return {
             "distance_meters": distance,
-            "duration_minutes": max(1, -(-duration_seconds // 60)) if duration_seconds else None,
+            "duration_minutes": max(1, -(-duration_seconds // 60)) if duration_seconds is not None else None,
             "polyline": polyline,
         }
 

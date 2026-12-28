@@ -38,7 +38,7 @@ export function MapLegend({
         <li className="flex items-center gap-2">
           <span
             aria-hidden
-            className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-surface-3 text-[9px] font-semibold text-brand-fg"
+            className="inline-flex size-4 shrink-0 items-center justify-center rounded-full bg-brand text-[9px] font-semibold text-brand-fg"
           >
             1
           </span>

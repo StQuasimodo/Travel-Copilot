@@ -42,6 +42,7 @@ _QUOTA_INFO_CODES = frozenset(
         "10020",  # 某个服务日调用量超限
         "10021",  # 某个服务并发量超限
         "10029",  # 某个 key 的某个服务日调用量超限
+        "20003",  # 此 key 的日调用量已用完
     }
 )
 _AUTH_INFO_CODES = frozenset(
@@ -55,12 +56,8 @@ _AUTH_INFO_CODES = frozenset(
         "10009",  # 请求 key 与绑定平台不符
         "10012",  # 权限被拒绝
         "10013",  # 无权限使用此功能
-        "20000",  # 参数错误 / 无权限
         "20001",  # 此 key 未开通该服务
         "20002",  # 此 key 已被删除或停用
-        "20003",  # 此 key 的日调用量已用完
-        "20800",  # 规划点不在中国境内
-        "20802",  # 找不到对应的公交线路
     }
 )
 
@@ -267,37 +264,46 @@ class AmapClient:
                             details={"endpoint": path},
                         )
                     else:
-                        last_error = UpstreamError(
+                        error = UpstreamError(
                             ErrorCode.UPSTREAM_UNAVAILABLE,
                             f"高德接口 {operation} 返回 HTTP {status}。",
                             provider="amap",
                             status_code=502,
                             details={"endpoint": path, "http_status": status},
                         )
+                        if 400 <= status < 500:
+                            raise error
+                        last_error = error
                 except (httpx.HTTPError, ValueError) as exc:
                     last_error = UpstreamError(
                         ErrorCode.UPSTREAM_INVALID_RESPONSE,
-                        f"高德接口 {operation} 响应无法解析：{exc}",
+                        f"高德接口 {operation} 响应无法解析（{type(exc).__name__}）。",
                         provider="amap",
                         details={"endpoint": path},
                     )
                 else:
-                    if str(payload.get("status")) == "1":
+                    if not isinstance(payload, dict):
+                        last_error = UpstreamError(
+                            ErrorCode.UPSTREAM_INVALID_RESPONSE,
+                            f"高德接口 {operation} 返回了非对象 JSON。",
+                            provider="amap",
+                            details={"endpoint": path},
+                        )
+                    elif str(payload.get("status")) == "1":
                         return payload
-                    info_code = str(payload.get("infocode", "unknown"))
-                    info = str(payload.get("info", "未知错误"))
-                    error = AmapResponseError(info_code, info, path)
-                    # 10021 是**并发量**超限，属于瞬时问题：退避后重试通常能成功
-                    # （实测规划流程会并发调用 POI 检索，很容易瞬时打满 QPS）。
-                    # 日调用量超限（10003/10020/10029 等）重试没有意义，直接抛出。
-                    if info_code == "10021" and attempt < max_attempts:
-                        last_error = error
-                        await asyncio.sleep(1.0 * attempt)
-                        continue
-                    raise error
+                    else:
+                        info_code = str(payload.get("infocode", "unknown"))
+                        info = str(payload.get("info", "未知错误"))
+                        error = AmapResponseError(info_code, info, path)
+                        # 10021 是**并发量**超限，退避睡眠必须在释放信号量后执行，避免阻塞其他协程。
+                        if info_code == "10021" and attempt < max_attempts:
+                            last_error = error
+                        else:
+                            raise error
 
             if attempt < max_attempts:
-                await asyncio.sleep(0.4 * attempt)
+                backoff = 1.0 * attempt if isinstance(last_error, AmapResponseError) and last_error.info_code == "10021" else 0.4 * attempt
+                await asyncio.sleep(backoff)
 
         assert last_error is not None
         raise last_error
@@ -318,24 +324,30 @@ class AmapClient:
         if category:
             kind = _CATEGORY_PREFIX_TO_KIND.get(category[:2], ActivityKind.SIGHTSEEING)
 
-        # 高德 POI 的营业时间字段（biz_ext.open_time）覆盖度很低，有则解析、无则留空
+        # 高德 v5 返回在 business 下，旧版在 biz_ext 下；有则解析、无则留空
         opening_hours: OpeningHours | None = None
-        biz_ext = raw.get("biz_ext")
-        if isinstance(biz_ext, dict):
-            raw_open = biz_ext.get("open_time")
-            if isinstance(raw_open, str) and raw_open.strip():
-                opening_hours = OpeningHours(
-                    raw_text=raw_open.strip(),
-                    verified=False,  # 高德不保证其准确性，标为未核实
-                    source=DataSource.AMAP,
-                )
+        business = raw.get("business") if isinstance(raw.get("business"), dict) else {}
+        biz_ext = raw.get("biz_ext") if isinstance(raw.get("biz_ext"), dict) else {}
+        raw_open = (
+            business.get("opentime_today")
+            or business.get("opentime_week")
+            or biz_ext.get("open_time")
+        )
+        if isinstance(raw_open, str) and raw_open.strip():
+            opening_hours = OpeningHours(
+                raw_text=raw_open.strip(),
+                verified=False,  # 高德不保证其准确性，标为未核实
+                source=DataSource.AMAP,
+            )
 
         # v5 按 show_fields=business 返回；兼容旧 biz_ext，仅保存明确的参考数值。
         ticket = _poi_reference_cost(raw)
 
-        raw_rating = raw.get("rating") if isinstance(raw.get("rating"), str) else None
+        raw_rating = business.get("rating") or biz_ext.get("rating") or raw.get("rating")
         rating: float | None = None
-        if raw_rating:
+        if isinstance(raw_rating, (int, float)) and not isinstance(raw_rating, bool):
+            rating = round(float(raw_rating), 2) if 0 < float(raw_rating) <= 5 else None
+        elif isinstance(raw_rating, str) and raw_rating.strip():
             try:
                 parsed = float(raw_rating)
                 rating = round(parsed, 2) if 0 < parsed <= 5 else None

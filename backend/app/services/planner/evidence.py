@@ -55,7 +55,7 @@ def attach_evidence(activities: Iterable[Activity], notes: list[dict[str, object
         provider, poi_id = payload.get('map_provider'), payload.get('provider_place_id')
         if not isinstance(provider, str) or not isinstance(poi_id, str):
             continue
-        identity = (provider, poi_id, evidence.provider_id, evidence.note_id)
+        identity = (provider, poi_id, evidence.provider_id, evidence.note_id or evidence.summary)
         if identity in seen:
             continue
         seen.add(identity)

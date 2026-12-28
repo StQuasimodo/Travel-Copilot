@@ -11,8 +11,6 @@ from app.schemas.backup import BackupArchive, BackupImportResult, BackupPreview,
 from app.services import backups
 from app.services.backup_validation import decode_archive
 from app.services.planner.runtime import mutation_guard
-from app.core.actor import current_actor
-from app.services.preflight_rules import digest
 
 router = APIRouter(prefix='/trips', tags=['backups'])
 
@@ -52,8 +50,6 @@ def restore(archive: ArchiveDep, response: Response, session: SessionDep,
     x_import_key: Annotated[str, Header(pattern=r'^[a-f0-9]{32}$')],
 ) -> BackupImportResult:
     response.headers['Cache-Control'] = 'no-store'
-    if (actor:=current_actor.get()) is not None:
-        x_import_key=digest([actor.id,x_import_key])[:32]
     if x_backup_preview != archive.checksum:
         raise AppError(ErrorCode.VALIDATION_FAILED, '文件已变化，请重新检查备份摘要后导入。', status_code=409)
     with mutation_guard(f'backup-import:{x_import_key}'):

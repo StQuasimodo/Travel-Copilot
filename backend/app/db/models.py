@@ -633,3 +633,24 @@ class WorkspaceArchiveReceipt(Base):
     id: Mapped[str] = mapped_column(String(64), primary_key=True)
     checksum: Mapped[str] = mapped_column(String(64))
     result: Mapped[dict] = mapped_column(JSON)
+
+
+class SavedPlace(Base):
+    __tablename__ = 'saved_places'
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey('workspace_accounts.id', ondelete='CASCADE'), nullable=True, index=True)
+    provider: Mapped[str] = mapped_column(String(24))
+    provider_place_id: Mapped[str] = mapped_column(String(128))
+    name: Mapped[str] = mapped_column(String(160))
+    city: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)
+    address: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    kind: Mapped[str] = mapped_column(String(32), default='sightseeing')
+    coordinate_system: Mapped[str] = mapped_column(String(16), default='gcj02')
+    lng: Mapped[float] = mapped_column(Float)
+    lat: Mapped[float] = mapped_column(Float)
+    source: Mapped[str] = mapped_column(String(32), default='amap')
+    note: Mapped[str | None] = mapped_column(String(500), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    __table_args__ = (
+        UniqueConstraint('owner_id', 'provider', 'provider_place_id', name='uq_saved_place_identity'),
+    )

@@ -179,10 +179,10 @@ def test_pace_mismatch_too_many_activities(constraints: PlanningConstraints) -> 
 
 
 def test_backtracking_detected(constraints: PlanningConstraints) -> None:
-    """折返：A(西) → B(中间偏西) → C(东)，且 C 距 A 超过 3 公里。"""
+    """折返：A(西) → B(东) → C(折回西侧)，绕路明显超过阈值。"""
     point_a = make_place(poi_id="A", name="A地", lng=120.05, lat=30.28)
-    point_b = make_place(poi_id="B", name="B地", lng=120.06, lat=30.28)
-    point_c = make_place(poi_id="C", name="C地", lng=120.25, lat=30.28)
+    point_b = make_place(poi_id="B", name="B地", lng=120.25, lat=30.28)
+    point_c = make_place(poi_id="C", name="C地", lng=120.06, lat=30.28)
 
     activities = [
         make_activity(key="A", title="A地", place=point_a, start_time="09:00", end_time="10:00"),
@@ -191,6 +191,20 @@ def test_backtracking_detected(constraints: PlanningConstraints) -> None:
     ]
     issues = PlanValidator(constraints=constraints).run(days=[(0, activities, [])])
     assert IssueCode.BACKTRACKING_DETECTED.value in codes_for(issues)
+
+
+def test_backtracking_not_reported_for_asymmetric_linear_route(constraints: PlanningConstraints) -> None:
+    """非对称顺路 A(西) → B(偏西) → C(东) 不应误报折返。"""
+    point_a = make_place(poi_id="A", name="A地", lng=120.05, lat=30.28)
+    point_b = make_place(poi_id="B", name="B地", lng=120.06, lat=30.28)
+    point_c = make_place(poi_id="C", name="C地", lng=120.25, lat=30.28)
+    activities = [
+        make_activity(key="A", title="A地", place=point_a, start_time="09:00", end_time="10:00"),
+        make_activity(key="B", title="B地", place=point_b, start_time="10:30", end_time="11:30"),
+        make_activity(key="C", title="C地", place=point_c, start_time="13:00", end_time="14:30"),
+    ]
+    issues = PlanValidator(constraints=constraints).run(days=[(0, activities, [])])
+    assert IssueCode.BACKTRACKING_DETECTED.value not in codes_for(issues)
 
 
 def test_backtracking_not_reported_for_linear_route(constraints: PlanningConstraints) -> None:

@@ -10,6 +10,7 @@ from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
 from app.schemas.enums import TravelNotesProviderKind
 from app.services.travel_notes.base import TravelNoteProvider
+from app.services.travel_notes.deepseek_search import DeepSeekSearchNoteProvider
 from app.services.travel_notes.fixture_provider import (
     DisabledNoteProvider,
     FixtureNoteProvider,
@@ -31,11 +32,10 @@ def build_travel_note_provider(settings: Settings | None = None) -> TravelNotePr
         )
         kind = TravelNotesProviderKind.FIXTURE
 
-    if kind is TravelNotesProviderKind.XIAOHONGSHU_MCP:
-        from app.services.travel_notes.xiaohongshu import XiaohongshuMcpProvider
-        return XiaohongshuMcpProvider(resolved)
     if kind is TravelNotesProviderKind.DISABLED:
         return DisabledNoteProvider()
+    if kind is TravelNotesProviderKind.DEEPSEEK_SEARCH:
+        return DeepSeekSearchNoteProvider(resolved)
     if kind is TravelNotesProviderKind.COMMERCIAL_API:
         # 尚未接入任何付费数据源。此时退回 fixture 并明确记录，
         # 避免出现"配置了但静默返回假成功"的情况。

@@ -195,46 +195,62 @@ class LLMService:
                         )
                         self._record(usage, operation=operation, duration_ms=elapsed_ms, errors=1)
                     else:
-                        token_usage = payload.get("usage") or {}
-                        self._record(
-                            usage,
-                            operation=operation,
-                            duration_ms=elapsed_ms,
-                            prompt_tokens=int(token_usage.get("prompt_tokens") or 0),
-                            completion_tokens=int(token_usage.get("completion_tokens") or 0),
-                        )
-                        content = _extract_content(payload)
-                        if content is None:
-                            if usage is not None:
-                                usage.record(provider='deepseek', operation=operation, errors=1)
-                            # 官方文档明确说明 JSON 模式下有概率返回空 content
+                        if not isinstance(payload, dict):
                             last_error = UpstreamError(
                                 ErrorCode.UPSTREAM_INVALID_RESPONSE,
-                                "模型返回了空内容（DeepSeek JSON 模式的已知问题），请重试。",
+                                "DeepSeek 返回的响应不是 JSON 对象。",
                                 provider="deepseek",
                             )
+                            self._record(usage, operation=operation, duration_ms=elapsed_ms, errors=1)
                         else:
-                            parsed = _try_parse_json(content)
-                            if parsed is None:
+                            token_usage = payload.get("usage") if isinstance(payload.get("usage"), dict) else {}
+                            try:
+                                prompt_tokens = int(token_usage.get("prompt_tokens") or 0)
+                            except (TypeError, ValueError):
+                                prompt_tokens = 0
+                            try:
+                                completion_tokens = int(token_usage.get("completion_tokens") or 0)
+                            except (TypeError, ValueError):
+                                completion_tokens = 0
+                            self._record(
+                                usage,
+                                operation=operation,
+                                duration_ms=elapsed_ms,
+                                prompt_tokens=prompt_tokens,
+                                completion_tokens=completion_tokens,
+                            )
+                            content = _extract_content(payload)
+                            if content is None:
                                 if usage is not None:
                                     usage.record(provider='deepseek', operation=operation, errors=1)
+                                # 官方文档明确说明 JSON 模式下有概率返回空 content
                                 last_error = UpstreamError(
                                     ErrorCode.UPSTREAM_INVALID_RESPONSE,
-                                    "模型输出不是合法 JSON，已重试仍未成功。",
+                                    "模型返回了空内容（DeepSeek JSON 模式的已知问题），请重试。",
                                     provider="deepseek",
                                 )
                             else:
-                                logger.info(
-                                    "llm.call_ok",
-                                    extra={
-                                        "provider": "deepseek",
-                                        "operation": operation,
-                                        "attempt": attempt,
-                                        "duration_ms": round(elapsed_ms, 1),
-                                        "total_tokens": token_usage.get("total_tokens"),
-                                    },
-                                )
-                                return parsed
+                                parsed = _try_parse_json(content)
+                                if parsed is None:
+                                    if usage is not None:
+                                        usage.record(provider='deepseek', operation=operation, errors=1)
+                                    last_error = UpstreamError(
+                                        ErrorCode.UPSTREAM_INVALID_RESPONSE,
+                                        "模型输出不是合法 JSON，已重试仍未成功。",
+                                        provider="deepseek",
+                                    )
+                                else:
+                                    logger.info(
+                                        "llm.call_ok",
+                                        extra={
+                                            "provider": "deepseek",
+                                            "operation": operation,
+                                            "attempt": attempt,
+                                            "duration_ms": round(elapsed_ms, 1),
+                                            "total_tokens": token_usage.get("total_tokens"),
+                                        },
+                                    )
+                                    return parsed
 
             if attempt < max_attempts:
                 await asyncio.sleep(0.8 * attempt)
@@ -383,7 +399,7 @@ def validate_selection_against_candidates(
     themes = {
         key: value
         for key, value in draft.day_themes.items()
-        if key.isdigit() and 0 <= int(key) < duration_days
+        if key.isascii() and key.isdigit() and 0 <= int(key) < duration_days
     }
 
     cleaned = LLMPlanDraft(
@@ -414,20 +430,24 @@ def _extract_content(payload: dict[str, Any]) -> str | None:
 def _try_parse_json(content: str) -> dict[str, Any] | None:
     text = content.strip()
     if text.startswith(_CODE_FENCE):
-        # 去掉 ```json ... ``` 包裹
-        text = text.split("\n", 1)[-1] if "\n" in text else text
+        # 去掉 ```json ... ``` 包裹（兼容单行与多行代码块）
+        if "\n" in text:
+            text = text.split("\n", 1)[-1]
+        else:
+            text = text[len(_CODE_FENCE):].lstrip()
+            if text.lower().startswith("json"):
+                text = text[4:].lstrip()
         if text.endswith(_CODE_FENCE):
             text = text[: -len(_CODE_FENCE)]
         text = text.strip()
     try:
         parsed = json.loads(text)
     except json.JSONDecodeError:
-        # 兜底：截取第一个 { 到最后一个 } 之间的内容
-        start, end = text.find("{"), text.rfind("}")
-        if start == -1 or end <= start:
+        start = text.find("{")
+        if start == -1:
             return None
         try:
-            parsed = json.loads(text[start : end + 1])
+            parsed, _ = json.JSONDecoder().raw_decode(text, start)
         except json.JSONDecodeError:
             return None
     return parsed if isinstance(parsed, dict) else None

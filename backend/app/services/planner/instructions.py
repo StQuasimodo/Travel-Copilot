@@ -38,11 +38,21 @@ def compile_instruction(parsed: LLMInstructionResult, places: list[Place], itine
         raise AppError(ErrorCode.INSTRUCTION_UNSUPPORTED,
             '这项修改无法完整执行。当前支持移除地点、补充检索关键词和调整整体节奏；'
             '按天、时段及其他需求请使用结构化编辑或进一步说明。', status_code=422)
+    itinerary_places = (
+        [item.place for day in itinerary.days for item in day.activities if item.place is not None]
+        if itinerary is not None
+        else []
+    )
+    search_pool = itinerary_places or places
     removed = []
     for reference in parsed.remove_poi_ids:
-        matches = {place.ref.composite_id: place for place in places
+        matches = {place.ref.composite_id: place for place in search_pool
                    if reference == place.provider_place_id
                    or normalized_name(reference) == normalized_name(place.name)}
+        if not matches and itinerary_places:
+            matches = {place.ref.composite_id: place for place in places
+                       if reference == place.provider_place_id
+                       or normalized_name(reference) == normalized_name(place.name)}
         if len(matches) != 1:
             raise AppError(ErrorCode.VALIDATION_FAILED,
                 '无法唯一匹配要移除的地点，请使用行程中的完整地点名。', status_code=422)

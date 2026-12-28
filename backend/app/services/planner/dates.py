@@ -46,17 +46,18 @@ def _dated_result(session: Session, trip: Trip, request: TravelRequest) -> PlanR
     latest = max(trip.versions, key=lambda version: version.version, default=None)
     snapshot = latest.snapshot_json if latest else {}
     return PlanResult(itinerary=itinerary, issues=issues, degraded=degraded,
+        planning_budget=detail.planning_budget,
         usage=UsageSummary(cost_note='本次更新日期并进行本地重排与校验，未调用外部接口。'),
         model=(snapshot or {}).get('model'), is_sample_notes=detail.is_sample_notes)
 
 
 def set_trip_dates(session: Session, trip: Trip, start_date: date) -> None:
-    if trip.start_date == start_date:
-        return
     try:
         end_date = start_date + timedelta(days=trip.duration_days - 1)
     except OverflowError as exc:
         raise AppError(ErrorCode.VALIDATION_FAILED, '出发日期超出可支持的日期范围。', status_code=422) from exc
+    if trip.start_date == start_date and trip.end_date == end_date:
+        return
     values = repository.build_request(trip).model_dump()
     request = TravelRequest.model_validate({**values, 'start_date': start_date, 'end_date': end_date})
     # 所有校验与排程成功之后才写入，外层依赖负责事务回滚。

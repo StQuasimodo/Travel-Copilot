@@ -30,7 +30,7 @@ import type { TripSummary } from '@/lib/types';
 
 /** 与发现首页保持同一套按钮与栅格尺寸，两个主入口之间不能出现视觉漂移 */
 const PRIMARY_LINK_CLASSES =
-  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-brand px-5 text-[13px] font-medium text-brand-fg transition-colors hover:bg-brand';
+  'inline-flex min-h-10 items-center justify-center gap-2 rounded-md bg-brand px-5 text-[13px] font-medium text-brand-fg transition-colors hover:bg-brand-hover';
 const SECONDARY_LINK_CLASSES =
   'inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-line bg-surface px-5 text-[13px] font-medium text-fg transition-colors hover:bg-surface-2';
 const TRIP_GRID_CLASSES = 'grid gap-4 lg:grid-cols-2';
