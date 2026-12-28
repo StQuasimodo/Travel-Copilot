@@ -30,6 +30,13 @@ class SearchInput(StrictInput):
     state_token: str = Field(pattern=r"^[a-f0-9]{64}$")
 
 
+class MealAlternativesInput(StrictInput):
+    day_index: int = Field(ge=0, le=13, strict=True)
+    activity_key: str = Field(min_length=1, max_length=64)
+    state_token: str = Field(pattern=r"^[a-f0-9]{64}$")
+    keyword: str = Field(default="餐厅 美食", min_length=1, max_length=60)
+
+
 class CommitInput(StrictInput):
     candidate_id: str = Field(pattern=r"^[a-f0-9]{32}$")
 
@@ -104,6 +111,101 @@ async def search(
         return {
             "candidates": [{"id": entry["id"], "place": entry["place"]} for entry in entries],
             "notice": "候选15分钟有效；室内筛选只采纳授权源的当日有效属性，不按地点类别推断。替换后重新排程与校验，新路段仍需核实。",
+        }
+
+
+@router.post("/meals")
+async def search_meal_alternatives(
+    trip_id: str,
+    payload: MealAlternativesInput,
+    session: SessionDep,
+    amap: PlannerMapDep,
+) -> dict:
+    """围绕当前用餐或相邻景点坐标检索周边真实餐厅候选，提交复用 /replacement/commit。"""
+    detail = load_detail(session, trip_id)
+    if state_token(detail) != payload.state_token:
+        reject("行程已变化，请刷新。", 409)
+    day = next((d for d in detail.itinerary.days if d.day_index == payload.day_index), None)
+    if day is None:
+        reject("指定行程日不存在。")
+    target_idx = next(
+        (idx for idx, item in enumerate(day.activities) if item.key == payload.activity_key),
+        None,
+    )
+    if target_idx is None:
+        reject("未找到指定的用餐活动。")
+    target_activity = day.activities[target_idx]
+    if target_activity.kind.value != "meal":
+        reject("该活动不是用餐安排，请使用通用地点替换。")
+    session.commit()
+    if not amap.configured:
+        reject("未配置真实地图检索，无法搜索周边备选餐厅。", 409)
+
+    anchor = target_activity.place.location if target_activity.place and target_activity.place.location.is_usable else None
+    if anchor is None:
+        for offset in (-1, 1, -2, 2):
+            neighbor_idx = target_idx + offset
+            if 0 <= neighbor_idx < len(day.activities):
+                nb_place = day.activities[neighbor_idx].place
+                if nb_place and nb_place.location.is_usable:
+                    anchor = nb_place.location
+                    break
+
+    if anchor is not None and hasattr(amap, "search_around"):
+        places = await amap.search_around(
+            location=anchor, keywords=payload.keyword, radius_meters=1500, page_size=12
+        )
+    else:
+        places = await amap.search_places(
+            keywords=payload.keyword, city=detail.request.destination, page_size=12
+        )
+
+    with mutation_guard(trip_id):
+        trips.lock_saved_trip(session, trip_id)
+        if state_token(load_detail(session, trip_id)) != payload.state_token:
+            reject("检索期间行程已变化。", 409)
+        row = workspace.get(session, trip_id)
+        sections = copy.deepcopy(row.sections if row else {})
+        current_refs = {
+            item.place.ref.composite_id
+            for d in detail.itinerary.days
+            for item in d.activities
+            if item.place
+        }
+        entries = []
+        for place in places[:12]:
+            if place.confidence != Confidence.VERIFIED or place.source not in {
+                DataSource.AMAP,
+                DataSource.BAIDU,
+                DataSource.HUAWEI,
+            }:
+                continue
+            if place.ref.composite_id in current_refs:
+                continue
+            fact = fresh_fact(sections, place.provider.value, place.provider_place_id, day.date)
+            if fact and fact["closed"] is True:
+                continue
+            if any(resolve_named_place(name, [place]) for name in detail.request.excluded_places):
+                continue
+            entries.append(
+                {
+                    "id": uuid4().hex,
+                    "place": place.model_dump(mode="json"),
+                    "baseline": payload.state_token,
+                    "day_index": payload.day_index,
+                    "activity_key": payload.activity_key,
+                    "indoor_only": False,
+                    "expires_at": (datetime.now(timezone.utc) + timedelta(minutes=15)).isoformat(),
+                }
+            )
+            if len(entries) >= 8:
+                break
+        sections["replacement_candidates"] = entries
+        workspace.save(session, trip_id, sections)
+        session.commit()
+        return {
+            "candidates": [{"id": entry["id"], "place": entry["place"]} for entry in entries],
+            "notice": "以下为周边真实地图检索结果（15 分钟有效）；替换后将重新排程并跑完约束校验。",
         }
 
 

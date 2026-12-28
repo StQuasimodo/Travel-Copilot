@@ -52,17 +52,24 @@ export function MealPlanPanel({
   day,
   currency = 'CNY',
   onReplaceMeal,
+  mealCandidates,
+  onCommitMealCandidate,
   replaceBlockedReason,
   replacingKey,
+  committingCandidateId,
   className,
 }: {
   day: DayPlan;
   currency?: string;
   /** 打开替换餐厅流程。未提供时按钮不渲染，避免出现点了没反应的按钮 */
   onReplaceMeal?: (activityKey: string) => void;
+  /** 当前正在替换的用餐活动及其真实周边候选餐厅 */
+  mealCandidates?: { activityKey: string; notice: string; items: Array<{ id: string; place: Place }> } | null;
+  onCommitMealCandidate?: (candidateId: string) => void;
   /** 无地图 Key 等情况下给出的阻止原因，会显示在按钮旁而不是静默禁用 */
   replaceBlockedReason?: string | null;
   replacingKey?: string | null;
+  committingCandidateId?: string | null;
   className?: string;
 }) {
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
@@ -223,7 +230,7 @@ export function MealPlanPanel({
                         >
                           {expanded ? '收起依据' : '查看依据'}
                         </button>
-                        {onReplaceMeal ? (
+                        {onReplaceMeal && !replaceBlockedReason ? (
                           <Button
                             variant="ghost"
                             size="sm"
@@ -234,6 +241,43 @@ export function MealPlanPanel({
                           </Button>
                         ) : null}
                       </div>
+
+                      {mealCandidates && mealCandidates.activityKey === activity.key ? (
+                        <div className="mt-2.5 space-y-2 border-t border-line pt-2.5">
+                          <p className="text-[11px] text-fg-muted">{mealCandidates.notice}</p>
+                          {mealCandidates.items.length === 0 ? (
+                            <p className="text-[11px] text-fg-subtle">附近暂未检索到其他可替换的真实餐厅。</p>
+                          ) : (
+                            <ul className="space-y-1.5">
+                              {mealCandidates.items.map((cand) => (
+                                <li
+                                  key={cand.id}
+                                  className="flex items-center justify-between gap-2 rounded-md border border-line bg-surface px-2.5 py-2 text-[12px]"
+                                >
+                                  <div className="min-w-0 flex-1">
+                                    <p className="truncate font-medium text-fg">{cand.place.name}</p>
+                                    <p className="truncate text-[11px] text-fg-muted">
+                                      {cand.place.address ?? '地址未提供'}
+                                      {cand.place.rating !== null ? ` · 评分 ${cand.place.rating}` : ''}
+                                    </p>
+                                  </div>
+                                  {onCommitMealCandidate ? (
+                                    <Button
+                                      size="sm"
+                                      variant="secondary"
+                                      loading={committingCandidateId === cand.id}
+                                      disabled={Boolean(committingCandidateId)}
+                                      onClick={() => onCommitMealCandidate(cand.id)}
+                                    >
+                                      选这家
+                                    </Button>
+                                  ) : null}
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                        </div>
+                      ) : null}
                     </div>
                   );
                 })}

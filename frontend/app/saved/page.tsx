@@ -41,6 +41,24 @@ export default function SavedPlacesPage() {
   const [error, setError] = useState<string | null>(null);
   const [cityFilter, setCityFilter] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]));
+  };
+
+  const selectedItems = useMemo(
+    () => items.filter((item) => selectedIds.includes(item.id)),
+    [items, selectedIds],
+  );
+  const batchPlanHref = useMemo(() => {
+    if (selectedItems.length === 0) return null;
+    const params = new URLSearchParams();
+    const firstCity = selectedItems.find((item) => item.city)?.city;
+    if (firstCity) params.set('destination', firstCity);
+    params.set('must_visits', selectedItems.map((item) => item.name).slice(0, 10).join(','));
+    return `/trips/new?${params.toString()}`;
+  }, [selectedItems]);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -138,17 +156,47 @@ export default function SavedPlacesPage() {
         ) : null}
 
         {!loading && filtered.length > 0 ? (
-          <ul className="grid gap-3 md:grid-cols-2">
+          <>
+            {selectedItems.length > 0 && batchPlanHref ? (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-brand/30 bg-brand-soft/60 px-4 py-3 text-[13px]">
+                <span className="font-medium text-brand-strong">
+                  已选 {selectedItems.length} 个地点：{selectedItems.map((i) => i.name).slice(0, 4).join('、')}
+                  {selectedItems.length > 4 ? '…' : ''}
+                </span>
+                <div className="flex items-center gap-2">
+                  <Button size="sm" variant="ghost" onClick={() => setSelectedIds([])}>
+                    清空选择
+                  </Button>
+                  <Link
+                    href={batchPlanHref}
+                    className="inline-flex h-8 items-center rounded-lg bg-brand px-3 text-[12px] font-medium text-brand-fg hover:bg-brand-hover"
+                  >
+                    以已选地点新建行程
+                  </Link>
+                </div>
+              </div>
+            ) : null}
+            <ul className="grid gap-3 md:grid-cols-2">
             {filtered.map((item) => {
               const link = markerLink(item);
               const kindLabel = ACTIVITY_KIND_LABELS[item.kind as ActivityKind] ?? item.kind;
               const sourceLabel = SOURCE_LABELS[item.source as DataSource] ?? item.source;
+              const checked = selectedIds.includes(item.id);
               return (
                 <li key={item.id}>
-                  <Card padding="md" className="flex h-full flex-col justify-between gap-3">
+                  <Card padding="md" className={`flex h-full flex-col justify-between gap-3 ${checked ? 'ring-2 ring-brand/40' : ''}`}>
                     <div className="space-y-1.5">
                       <div className="flex items-start justify-between gap-2">
-                        <h2 className="break-words text-sm font-semibold text-fg">{item.name}</h2>
+                        <label className="flex min-w-0 cursor-pointer items-center gap-2">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() => toggleSelect(item.id)}
+                            aria-label={`选择 ${item.name}`}
+                            className="size-4 accent-brand"
+                          />
+                          <h2 className="break-words text-sm font-semibold text-fg">{item.name}</h2>
+                        </label>
                         <Badge tone="neutral">{kindLabel}</Badge>
                       </div>
                       <p className="flex items-start gap-1.5 text-[12px] text-fg-muted">
@@ -193,6 +241,7 @@ export default function SavedPlacesPage() {
               );
             })}
           </ul>
+          </>
         ) : null}
       </main>
     </div>

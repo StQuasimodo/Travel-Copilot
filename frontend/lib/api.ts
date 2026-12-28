@@ -25,6 +25,7 @@ import type {
   MapDiagnoseReport,
   MapProviderInfo,
   MetaOptions,
+  Place,
   PlaceSearchResponse,
   PlanRequestPayload,
   PlanVersionRecord,
@@ -564,5 +565,25 @@ export const reorderDay = (tripId: string, dayIndex: number, orderedKeys: string
     `/trips/${encodeURIComponent(tripId)}/days/${dayIndex}/reorder`,
     { method: 'POST', body: { ordered_keys: orderedKeys } },
   );
+
+export interface MealCandidate {
+  id: string;
+  place: Place;
+}
+
+export const searchMealAlternatives = (
+  tripId: string,
+  payload: { day_index: number; activity_key: string; state_token: string; keyword?: string },
+) =>
+  request<{ candidates: MealCandidate[]; notice: string }>(
+    `/trips/${encodeURIComponent(tripId)}/replacement/meals`,
+    { method: 'POST', body: payload },
+  );
+
+export const commitReplacement = (tripId: string, candidateId: string) =>
+  request<TripDetail>(`/trips/${encodeURIComponent(tripId)}/replacement/commit`, {
+    method: 'POST',
+    body: { candidate_id: candidateId },
+  });
 
 export const getTravelNotesStatus = () => request<TravelNotesStatus>('/travel-notes/status');

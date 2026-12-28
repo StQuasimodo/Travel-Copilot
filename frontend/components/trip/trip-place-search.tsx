@@ -1,14 +1,14 @@
 'use client';
 
-import { Loader2, MapPin, Plus, Search, X } from 'lucide-react';
+import { Bookmark, Loader2, MapPin, Plus, Search, X } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { SOURCE_LABELS } from '@/lib/activity-kinds';
-import { searchPlaces } from '@/lib/api';
+import { listSavedPlaces, searchPlaces, type SavedPlaceItem } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { searchTripPlaces, type TripSearchHit } from '@/lib/trip-search';
 import type { DayPlan, PlaceSearchResult } from '@/lib/types';
 
-type SearchMode = 'saved' | 'external';
+type SearchMode = 'saved' | 'bookmarks' | 'external';
 
 export function TripPlaceSearch({
   days,
@@ -40,14 +40,30 @@ export function TripPlaceSearch({
   const [externalResults, setExternalResults] = useState<PlaceSearchResult[] | null>(null);
   const [externalLoading, setExternalLoading] = useState(false);
   const [externalError, setExternalError] = useState<string | null>(null);
+  const [bookmarks, setBookmarks] = useState<SavedPlaceItem[] | null>(null);
+  const [bookmarksLoading, setBookmarksLoading] = useState(false);
 
   const savedHits = mode === 'saved' ? searchTripPlaces(days, query) : [];
+  const bookmarkHits =
+    mode === 'bookmarks' && bookmarks
+      ? bookmarks.filter((item) => {
+          const q = query.trim().toLocaleLowerCase();
+          if (!q) return true;
+          return (
+            item.name.toLocaleLowerCase().includes(q) ||
+            (item.address ?? '').toLocaleLowerCase().includes(q) ||
+            (item.city ?? '').toLocaleLowerCase().includes(q)
+          );
+        })
+      : [];
   const activeIndex = Math.min(active, Math.max(0, savedHits.length - 1));
   const expanded =
     open &&
     (mode === 'saved'
       ? Boolean(query.trim())
-      : externalLoading || externalError !== null || externalResults !== null);
+      : mode === 'bookmarks'
+        ? true
+        : externalLoading || externalError !== null || externalResults !== null);
 
   const choose = (hit: TripSearchHit, focusDetails: boolean) => {
     onSelect(hit.dayIndex, hit.key, focusDetails);
@@ -87,6 +103,16 @@ export function TripPlaceSearch({
     setExternalResults(null);
     setExternalError(null);
     setExternalLoading(false);
+    if (next === 'bookmarks') {
+      setOpen(true);
+      if (bookmarks === null) {
+        setBookmarksLoading(true);
+        void listSavedPlaces(destination || undefined)
+          .then((rows) => setBookmarks(rows))
+          .catch(() => setBookmarks([]))
+          .finally(() => setBookmarksLoading(false));
+      }
+    }
     input.current?.focus();
   };
 
@@ -201,6 +227,16 @@ export function TripPlaceSearch({
             }`}
           >
             行程内
+          </button>
+          <button
+            type="button"
+            aria-pressed={mode === 'bookmarks'}
+            onClick={() => switchMode('bookmarks')}
+            className={`rounded-pill px-2 py-0.5 transition-colors ${
+              mode === 'bookmarks' ? 'bg-surface font-medium text-brand-strong shadow-xs' : 'text-fg-muted hover:text-fg'
+            }`}
+          >
+            收藏
           </button>
           <button
             type="button"
@@ -328,6 +364,56 @@ export function TripPlaceSearch({
               ) : null}
             </>
           )}
+          {mode === 'bookmarks' ? (
+            <div className="space-y-1">
+              <p className="px-2 py-1 text-[10px] text-fg-subtle">
+                {destination ? `「${destination}」的收藏地点` : '我的收藏地点'} · 可一键设为必去并重规划
+              </p>
+              {bookmarksLoading ? (
+                <p role="status" className="flex items-center gap-2 p-3 text-[12px] text-fg-muted">
+                  <Loader2 className="size-3.5 animate-spin" aria-hidden />
+                  正在读取收藏地点…
+                </p>
+              ) : bookmarkHits.length > 0 ? (
+                <ul className="max-h-64 space-y-1 overflow-y-auto p-1">
+                  {bookmarkHits.slice(0, 10).map((item) => {
+                    const alreadyAdded = normalizedExisting.has(item.name.trim().toLocaleLowerCase());
+                    return (
+                      <li key={item.id} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-surface-2">
+                        <div className="min-w-0 flex-1">
+                          <p className="flex items-center gap-1 truncate text-[12px] font-medium text-fg">
+                            <Bookmark className="size-3 shrink-0 text-brand" aria-hidden />
+                            <span className="truncate">{item.name}</span>
+                          </p>
+                          <p className="truncate text-[10px] text-fg-muted">
+                            {item.address ?? '地址未提供'}
+                          </p>
+                        </div>
+                        {onAddMustVisit ? (
+                          <button
+                            type="button"
+                            disabled={!canAdd || addingBusy || alreadyAdded}
+                            onClick={() => {
+                              setOpen(false);
+                              onAddMustVisit(item.name);
+                            }}
+                            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2 text-[10px] font-medium text-brand-strong hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            <Plus className="size-3" aria-hidden />
+                            {alreadyAdded ? '已在必去' : '设为必去'}
+                          </button>
+                        ) : null}
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : (
+                <p role="status" className="p-3 text-[12px] text-fg-muted">
+                  当前城市暂无收藏地点；在地图或地点详情中点击「收藏」即可保存。
+                </p>
+              )}
+            </div>
+          ) : null}
         </div>
       ) : null}
     </div>

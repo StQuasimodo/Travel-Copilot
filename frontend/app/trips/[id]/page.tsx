@@ -82,6 +82,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
     handleSaveBudget, handleReviewRequirements, handleClarifiedPlan, handleRestoreVersion, handleSelectActivity,
     closeDetails, openTools, handleSelectDay, handleDeleteActivity, handleMoveActivity,
     handleToggleLock, handleUpdateActivity, handleReorderDay, handleMoveActivityToDay, handleDuplicateTrip,
+    replacingMealKey, committingCandidateId, mealCandidates, handleSearchMealAlternatives, handleCommitMealCandidate,
     days, safeDayIndex, selectedDay, selectedDayActivities,
     selectedActivity, isEmpty, readonly, mutationBlocked, currentPreflight,
     handleLoadSchedule, handleSchedule, handleLoadPreflight, handleCheckPreflight, handleLocatePreflight,
@@ -486,6 +487,11 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                           <MealPlanPanel
                             day={selectedDay}
                             currency={detail.summary.currency || 'CNY'}
+                            onReplaceMeal={(activityKey) => void handleSearchMealAlternatives(activityKey)}
+                            mealCandidates={mealCandidates}
+                            onCommitMealCandidate={(candidateId) => void handleCommitMealCandidate(candidateId)}
+                            replacingKey={replacingMealKey}
+                            committingCandidateId={committingCandidateId}
                             replaceBlockedReason={mealReplaceBlockedReason}
                             className={cn(!showTimeline && 'hidden md:block')}
                           />

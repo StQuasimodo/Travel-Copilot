@@ -31,6 +31,11 @@ class RegistryPlannerTools:
             keywords=keywords, city=city, types=types if self.provider_id == MapProviderId.AMAP else None,
             page_size=page_size, page_num=page_num))
 
+    async def search_around(self, *, location: GeoPoint, keywords: str | None = None,
+                            radius_meters: int = 1500, page_size: int = 12) -> list[Place]:
+        return self._validate(await self.registry.search_around(
+            location=location, keywords=keywords, radius_meters=radius_meters, page_size=page_size))
+
     async def get_place_detail(self, provider_place_id: str) -> Place | None:
         place = await self.registry.get_place_detail(provider_place_id)
         return self._validate([place])[0] if place is not None else None

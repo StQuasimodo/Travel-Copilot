@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { scrollBehavior } from '@/lib/motion';
 import type { WorkspaceNotice as Notice } from '@/components/trip/workspace-status';
 import type { WorkspaceMode } from '@/components/trip/mobile-workspace-tabs';
-import { ApiError, deleteActivity, duplicateTrip, getActiveMapConfig, getTrip, lockActivity, moveActivity, planTrip, reorderDay, setTripDates, restoreVersion, reviewRequirements, getBudget, saveBudget, getTripExport, getPreflight, savePreflight, getSchedule, scheduleActivity, updateActivity } from '@/lib/api';
+import { ApiError, commitReplacement, deleteActivity, duplicateTrip, getActiveMapConfig, getTrip, lockActivity, moveActivity, planTrip, reorderDay, searchMealAlternatives, setTripDates, restoreVersion, reviewRequirements, getBudget, saveBudget, getTripExport, getPreflight, savePreflight, getSchedule, scheduleActivity, updateActivity, type MealCandidate } from '@/lib/api';
 import { usePlanVersions } from '@/lib/use-plan-versions';
 import { preflightContext } from '@/lib/preflight';
 import type { ActiveMapConfig, Activity, PreflightItem, PreflightReport, PlanRequestPayload, PlanTrigger, ReplanResponse, TripDetail, RestoreVersionPayload, RequirementReview, BudgetReport, SaveBudgetPayload, TripExportSnapshot, ScheduleReport, SchedulePayload } from '@/lib/types';
@@ -73,6 +73,9 @@ export function useTripWorkspace(tripId: string) {
    */
   const [panelCollapsed, setPanelCollapsed] = useState(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [replacingMealKey, setReplacingMealKey] = useState<string | null>(null);
+  const [committingCandidateId, setCommittingCandidateId] = useState<string | null>(null);
+  const [mealCandidates, setMealCandidates] = useState<{ activityKey: string; notice: string; items: MealCandidate[] } | null>(null);
   const [planning, setPlanning] = useState(false);
   const [savingDates, setSavingDates] = useState(false);
   const [budgetReport, setBudgetReport] = useState<BudgetReport | null>(null);
@@ -468,6 +471,51 @@ export function useTripWorkspace(tripId: string) {
     }
   };
 
+  const handleSearchMealAlternatives = async (activityKey: string): Promise<void> => {
+    if (!tripId || !detail || inFlightRef.current) return;
+    const target = findActivity(detail, activityKey);
+    if (!target) return;
+    inFlightRef.current = true;
+    setReplacingMealKey(activityKey);
+    setNotice(null);
+    try {
+      const currentSchedule = await getSchedule(tripId);
+      const res = await searchMealAlternatives(tripId, {
+        day_index: target.day_index,
+        activity_key: activityKey,
+        state_token: currentSchedule.state_token,
+      });
+      setMealCandidates({ activityKey, notice: res.notice, items: res.candidates });
+    } catch (caught: unknown) {
+      setNotice(noticeFromApiError(caught, '搜索周边餐厅失败'));
+    } finally {
+      inFlightRef.current = false;
+      setReplacingMealKey(null);
+    }
+  };
+
+  const handleCommitMealCandidate = async (candidateId: string): Promise<void> => {
+    if (!tripId || inFlightRef.current) return;
+    inFlightRef.current = true;
+    setCommittingCandidateId(candidateId);
+    setNotice(null);
+    try {
+      const updated = await commitReplacement(tripId, candidateId);
+      setDetail(updated);
+      setMealCandidates(null);
+      setNotice({
+        tone: 'success',
+        title: '已替换餐厅',
+        message: `已更新到方案 v${updated.plan_version}，并重新排程与校验。`,
+      });
+    } catch (caught: unknown) {
+      setNotice(noticeFromApiError(caught, '替换餐厅失败'));
+    } finally {
+      inFlightRef.current = false;
+      setCommittingCandidateId(null);
+    }
+  };
+
   const days = detail ? detail.itinerary.days : [];
   // 重新规划后日期数量可能变化，这里夹紧索引，保证不会越界崩溃
   const safeDayIndex = days.length === 0 ? 0 : Math.min(Math.max(selectedDayIndex, 0), days.length - 1);
@@ -616,6 +664,7 @@ export function useTripWorkspace(tripId: string) {
     handleSaveBudget, handleReviewRequirements, handleClarifiedPlan, handleRestoreVersion, handleSelectActivity,
     closeDetails, openTools, handleSelectDay, handleDeleteActivity, handleMoveActivity,
     handleToggleLock, handleUpdateActivity, handleReorderDay, handleMoveActivityToDay, handleDuplicateTrip,
+    replacingMealKey, committingCandidateId, mealCandidates, handleSearchMealAlternatives, handleCommitMealCandidate,
     days, safeDayIndex, selectedDay, selectedDayActivities,
     selectedActivity, isEmpty, readonly, mutationBlocked, currentPreflight,
     handleLoadSchedule, handleSchedule, handleLoadPreflight, handleCheckPreflight, handleLocatePreflight,

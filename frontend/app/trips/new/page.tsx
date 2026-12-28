@@ -579,17 +579,29 @@ export default function NewTripPage() {
      * 取值要按 FORM_LIMITS.maxInterests 截断，并过滤掉后端不认识的值 ——
      * 手改 URL 传一个非法兴趣不应该让表单进入不一致状态。
      */
-    const raw = new URLSearchParams(window.location.search).get('interest');
-    if (!raw) return;
-    const known = raw
+    const params = new URLSearchParams(window.location.search);
+    const raw = params.get('interest');
+    const destParam = params.get('destination')?.trim() || '';
+    const mustVisitsRaw = params.get('must_visits') || params.get('must_visit') || '';
+    const mustVisits = mustVisitsRaw
       .split(',')
       .map((item) => item.trim())
-      .filter((item): item is Interest => item.length > 0 && item in INTEREST_LABELS)
-      .slice(0, FORM_LIMITS.maxInterests);
-    if (known.length === 0) return;
-    setForm((previous) =>
-      ({ ...previous, interests: known }),
-    );
+      .filter(Boolean)
+      .slice(0, 10);
+    const known = raw
+      ? raw
+          .split(',')
+          .map((item) => item.trim())
+          .filter((item): item is Interest => item.length > 0 && item in INTEREST_LABELS)
+          .slice(0, FORM_LIMITS.maxInterests)
+      : [];
+    if (known.length === 0 && !destParam && mustVisits.length === 0) return;
+    setForm((previous) => ({
+      ...previous,
+      ...(known.length > 0 ? { interests: known } : {}),
+      ...(destParam ? { destination: destParam.slice(0, FORM_LIMITS.destinationMaxLength) } : {}),
+      ...(mustVisits.length > 0 ? { mustVisitPlaces: mustVisits } : {}),
+    }));
   }, []);
 
   function editForm(
