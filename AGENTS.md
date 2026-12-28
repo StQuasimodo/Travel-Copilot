@@ -103,12 +103,13 @@ travel_agent/
 3. 提交粒度：一个逻辑改动一个提交，信息格式 `type(scope): 说明`（feat/fix/docs/refactor/test/chore）。
 4. 提交前必须通过：`npm run lint`、`npx tsc --noEmit`、`pytest`。
 5. 新增环境变量 → 同步更新 `.env.example` 与本文件 §3。
+6. **阶段收尾自动提交并推送**：每完成一个阶段（并通过第 4 条测试与检查）后，主动检查 `git status` 确保不含 `.env` 密钥或本地 `.db` 数据库文件，整理清晰 commit 并执行常规 `git push` 推送到远端。
 
 ## 7. 安全边界与需确认的操作
 
 **禁止在没有用户明确许可的情况下执行：**
 - 删除或覆盖用户已有的文件/目录/数据库
-- `git push`、`git reset --hard`、`git clean -fd`、改写已推送历史
+- `git push --force`、`git reset --hard`、`git clean -fd`、改写已推送历史
 - 购买任何 API 套餐、开通付费服务、部署到云平台
 - 安装全局系统级软件或修改系统配置
 - 把任何真实密钥写入文件
@@ -117,13 +118,13 @@ travel_agent/
 - 在工作区内创建/修改项目文件
 - 安装项目级依赖（npm install / uv pip install 到项目 venv）
 - 启动本地开发服务器、跑测试与 lint
-- `git add` / `git commit` 本地提交
+- 阶段验证通过后执行 `git add` / `git commit` 与常规 `git push`（严禁强推或提交密钥/数据库）
 
 ## 8. 环境特殊情况（本机）
 
 - DSH `workspace-write` 沙箱在本机不可用（ACL 授权被系统拒绝），shell 命令需逐条提权。**因此请把多个命令合并成一次执行**，减少往返。
 - 本机无 pnpm/yarn，统一 npm。
-- 后端固定 Python 3.13（uv 托管），不要用系统 3.14 建 venv。
+- 后端固定 Python 3.13（uv 托管在 `backend/.venv/`），不要用系统 3.14 建 venv；本机 Windows 上 `py -3.13` 不可用，请直接调用 `backend\.venv\Scripts\python.exe` 或 `uv run`。
 
 ## 9. 汇报格式
 
