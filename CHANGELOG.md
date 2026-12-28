@@ -71,7 +71,7 @@
 - 用真实 API Key 完成 `pytest -m live` 验证（DeepSeek 结构化规划、高德真实检索与路线）
 - 高德 POI 落库的条款授权确认（见 `docs/MAP_PROVIDERS.md` §7）
 - 首页未使用旅行摄影：仓库无图片资源且无版权明确的图源，改用排版驱动杂志感
-- 经验数据源未接入：后端无 `services/xhs`，`Activity.evidence` 恒为空
+- 经验数据源未接入：后端使用 fixture 示例，`Activity.evidence` 默认为空
 
 ---
 

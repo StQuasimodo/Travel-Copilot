@@ -198,7 +198,7 @@ POST /api/trips/{id}/plan
 | SQLite + SQLAlchemy 2.0 | JSON 大字段 / Postgres | MVP 单机零运维；表结构可查询；未来换库成本低 |
 | 内存 TTL 缓存 | Redis | 单机 MVP 不需要额外组件；接口已抽象，可替换 |
 | 单一规划工作流 | 多 Agent | 可调试、可测、Token 成本可控 |
-| 游客经验适配层先行 | 直接抓小红书 | 无稳定可商用授权；避免法律与稳定性风险 |
+| 游客经验适配层先行 | 直接抓取社交平台 | 无稳定可商用授权；避免法律、风控与稳定性风险 |
 
 ## 6. 错误处理与可观测性
 
@@ -299,23 +299,8 @@ HTTP/HTTPS 之外或含 URL 凭据的来源链接不进入可跳转字段。
 
 只查询到的笔记才会展示；无提供方、关闭、无匹配、未查询到的候选不补造记录。
 查询部分失败时保留先前成功结果并返回 travel_notes 降级提示。
-已有 fixture、disabled 与显式启用的 xiaohongshu_mcp Provider；商业源与用户导入仍未接入。
+已有 fixture 与 disabled Provider；用户导入资料独立存储并参与规划参考。
 
-
-## 小红书 REST 适配器（2026-10-26）
-
-- `services/travel_notes/xiaohongshu.py` 实现现有协议；工厂显式选择，缺配置/失联不回退到 fixture。
-- HTTP 使用现有 httpx，默认单次 10 秒、零重试、不跟随重定向、验证 TLS；请求级依赖在 finally 关闭客户端。
-- 配置允许单次最多 60 秒，当前云环境使用 30 秒；交互式二维码单独允许 60 秒，前端连接请求允许 65 秒。
-- `gather_candidates` 的整个经验阶段使用 TRAVEL_NOTES_TOTAL_TIMEOUT_SECONDS（默认 30），成功返回部分继续参与规划；取消不被吞掉。
-- 来源 GET /login/status → POST /feeds/search → POST /feeds/detail（上游均在 /api/v1 下）。
-- 搜索缓存仅保留 ID 与短期访问引用；正文缓存不含作者或互动计数，缓存读取保留原始 fetched_at。
-  缓存以服务地址和服务鉴权令牌的哈希划分命名空间，使用既有进程内 TTL/LRU，无新中间件。
-- 原文 URL 不持久化 xsec_token；来源链接可能需要在原站登录。匹配仅基于文本，不能视为地理核实。
-- `/api/travel-notes/status` 返回 provider/configured/connected/logged_in/is_sample_data/error_code/message；
-  `/api/travel-notes/login/qrcode` 只返回 image/expires_in_seconds/logged_in，不透传服务地址、令牌、用户名或 Cookie。
-- `TRAVEL_NOTES_NOT_CONFIGURED`、`TRAVEL_NOTES_LOGIN_REQUIRED`、`TRAVEL_NOTES_REFERENCE_EXPIRED` 为新增稳定错误码。
-- 默认仍是 fixture；真实服务须在使用者登录后工作。当前一个服务实例共用一个账号，不提供多用户账号隔离。
 
 ## 历史版本恢复契约（2026-10-26）
 
@@ -529,12 +514,11 @@ date_intervals用IANA行程时区将已确定日历的00:00至次日00:00转UTC�
 前端selectExportReservations先验证请求附件存在、版本一致和备注取得，再以原day_index选择范围；部分日期要求所有选定日有具体日历、行程时区和安全午夜边界。只输出与选择相交的记录，裁剪day_indices和未选日期的关联名称，保留已选跨日记录完整原始起止/地点。完整快照API是内部读取，只有生成的HTML按范围裁剪，不能把整个JSON响应当作精简分享文件。
 独立includeReservations/includeReservationNotes不受费用开关控制，关闭父项清子项，默认/精简均false。备注为主动选择原文，不受规划说明/地点电话坐标字段控制，也不自动脱敏。reservationsHtml只渲染允许字段并转义，reservations-runtime.ts只筛DOM；不嵌原始快照JSON，固定脚本无网络/存储/定位/下单或写回。打印CSS恢复所有已附reservation-item，不恢复被排除数据；无JS时控制隐藏、正文/备注手动可读。
 预约页复用TripExport并增加reservationState失效标识，页面层通过lib/api.ts读取。保存开始/失败/刷新/读取失败清artifact且保留范围/隐私选项，TripExport在读取失败时仍保持挂载但不可生成，避免丢选择；URL回收及序号防晚响应。工作台/出行/复盘也透传两个新标志，但不承诺跨标签页推送刷新。无DB表/迁移/依赖/环境变更。
-# 扩展工作区（2026-10-30）
+# 扩展工作区与本地个人版架构（2026-12-28）
 
-扩展保留原FastAPI／SQLAlchemy／SQLite与Next.js架构，不引入Redis、队列、向量库或多Agent框架。详细约束见[WORKSPACE_FEATURES.md](WORKSPACE_FEATURES.md)。
+项目定型为**纯个人电脑本地运行版**，保留 FastAPI／SQLAlchemy／SQLite 与 Next.js 架构，不引入 Redis、队列、向量库或多 Agent 框架。详细约束见 [WORKSPACE_FEATURES.md](WORKSPACE_FEATURES.md) 与 [LOCAL_DESKTOP.md](LOCAL_DESKTOP.md)。
 
-新增表：workspace_accounts/workspace_sessions/trip_members/experience_owners保存可选账号与资源归属；agent_conversations/planner_jobs保存草稿和有租约的有界运行；trip_workspaces保存有revision的提醒/汇率/报价/资料快照；trip_journeys保存城市ID序列与自报交通；public_trip_shares保存裁剪快照、令牌摘要和过期状态；offline_receipts/workspace_archive_receipts保存幂等回执。create_all只创建缺失表，本轮未迁移或写入用户数据库。
-
-路由入口为accounts、workspace、agent、replacement、extraction、journeys、shares、offline、workspace_archive。数据访问通过repositories；规划重用原_execute_plan、budget、scoped_schedule、reschedule和PlanValidator。current_actor由可选账户中间件设置；资源仓库继续复核归属，导入键按账号隔离。持久化运行完成与方案同事务；恢复不自动重放付费请求。
-
-新前端服务端状态仍走lib/api.ts，页面持有请求/令牌，components/workspace负责表单与结构化展示。原只读HTML模块保持只读；offline-workfile是独立的私人编辑文件。backup-encryption使用原生Web Crypto，先本地解密再走原有界JSON恢复，不增加生产Python/npm依赖。外部OCR工具与项目本地语言模型均在能力接口中如实报告。
+- **已移除公网 Web 模块**：彻底移除多用户账号与成员权限（`accounts`、`AccountMiddleware`、`current_actor`）、在线只读分享（`shares`、`/s/[token]`）、离线编辑补丁同步（`offline`、`offline-workfile.ts`）与整工作区归档（`workspace_archive`、`/workspace-backup`）。SQLite 历史表定义保留在 `models.py` 中，确保旧本地数据库无损启动。
+- **保留与新增后端路由**：`workspace`、`agent`、`replacement`、`extraction`、`journeys`、`saved_places`、`settings`（`/api/settings` 本地配置与 SQLite 热备份快照）。`travel_notes` 新增 `deepseek_search` 适配器（复用 `DEEPSEEK_API_KEY` 调用 `/v1/tools/search`，带 TTL/LRU 缓存与超时保护）。
+- **本地个人版放宽限制**：`PLAN_RATE_LIMIT_SECONDS` 默认 3 秒（防误点）；`IMPORT_ALLOWED_HOSTS` 默认留空以放行任意公开 HTTPS 网页（仍严格拦截内网/保留 IP、凭据链接与重定向）。
+- **前端整合**：服务端状态统一走 `lib/api.ts`。新增 `/settings` 可视化本地设置页（密钥脱敏写入 `.env`、一键连通性诊断、SQLite 快照备份）；主工作台 `/trips/[id]` 左侧悬浮面板整合为「行程 / 核对 / 预算 / 工具与导出」四标签切换，同时保留各子页面路由。原只读离线交互式 HTML 与浏览器端 Web Crypto（AES-256-GCM）单趟加密备份保持不变。

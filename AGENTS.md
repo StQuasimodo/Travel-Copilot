@@ -43,9 +43,9 @@ travel_agent/
 2. **不得用直线距离冒充实际交通距离。** 距离与耗时只能来自路径规划接口；取不到就标 `unknown`，不要估算后当成事实。
 3. **无法核实的字段必须显式标记**（`source` / `confidence` = `verified` | `estimated` | `unknown`）。宁可留空，不要编造精确值。
 4. **不得编造统计数据。** 禁止出现"80% 游客建议…"这类没有真实统计支撑的表述。
-5. **模拟数据必须标注。** fixture / 示例数据要在字段和 UI 上明确写"示例数据，非真实小红书数据"。
+5. **模拟数据必须标注。** fixture / 示例数据要在字段和 UI 上明确写"示例数据，非真实游客笔记"。
 6. **密钥永不进代码、日志、响应体、Git 历史。** 服务端 Key（`DEEPSEEK_API_KEY`、`AMAP_WEB_SERVICE_KEY`、`AMAP_WEB_SERVICE_SECRET`）只在后端进程环境变量中读取。前端只能拿到 `NEXT_PUBLIC_*`，且 JS API Key 必须在高德控制台配置域名白名单。
-   小红书适配器新增 `TRAVEL_NOTES_TIMEOUT_SECONDS` / `TRAVEL_NOTES_TOTAL_TIMEOUT_SECONDS` / `TRAVEL_NOTES_CACHE_TTL_SECONDS`；`TRAVEL_NOTES_API_KEY` 是服务鉴权令牌，`TRAVEL_NOTES_API_BASE_URL` 为服务根地址，均不下发浏览器。部署端 `XHS_MCP_AUTH_TOKEN` 只从进程环境提供，Cookie 仅放忽略的 data 目录。
+   游客经验适配器使用 `TRAVEL_NOTES_TIMEOUT_SECONDS` / `TRAVEL_NOTES_TOTAL_TIMEOUT_SECONDS` / `TRAVEL_NOTES_CACHE_TTL_SECONDS`；`TRAVEL_NOTES_API_KEY` 与 `TRAVEL_NOTES_API_BASE_URL` 均仅在后端读取，不下发浏览器。
 7. **缺失 Key 必须明确报错**（稳定错误码），不得静默返回伪造的成功结果，也不得让页面崩溃。
    规划运行受 `PLANNER_TIMEOUT_SECONDS`（默认 150 秒，最大 170）、`PLANNER_MAX_MAP_REQUESTS`（200）和
    `PLANNER_MAX_LLM_REQUESTS`（4）约束；真实请求含重试计数，缓存命中不消耗额度。禁止吞掉运行预算错误。
@@ -136,7 +136,7 @@ GET/PUT /api/trips/{id}/preflight 的人工 checked 与 factual_status/原校验
 trip_preflight_checks 独立保存核对指纹/时间/revision，修改方案/需求需重核，费用变更仅重核费用项；恢复旧安排不能复活旧勾选。未知预约状态不从经验/贴士推断。
 写前数据库锁+状态摘要验证；只读请求一致快照，不调用地图/模型。HTML 默认不附带核对记录；用户勾选后可附带只读快照，保持事实/人工状态区分、日期范围与分享选项边界。
 map/planner/llm 的包初始化必须保持按需加载重入口，避免读取资源缓存/运行预算/用量子模块时循环加载客户端。独立进程启动回归 tests/test_startup_imports.py 不可用 pytest 已有导入顺序代替。
-最新验证（2026-10-29）：788 后端、157 前端、2061 浏览器（含真实代理预约HTML及离线文件17项），类型/Lint/隔离构建与实际HTTP通过；无新配置，小红书登录继续暂停。
+最新验证（2026-10-29）：788 后端、157 前端、2061 浏览器（含真实代理预约HTML及离线文件17项），类型/Lint/隔离构建与实际HTTP通过；无新配置。
 
 
 ## 出行完成记录（2026-10-28）
@@ -171,13 +171,15 @@ trip_reservations 按行保存、trip_reservation_registers 保存revision和可
 
 手工预约核对项为整趟旅行项，选择部分日期并主动附带核对清单时同样会附这些标题与核对状态；不需要分享时取消附带清单。
 
-## 扩展工作区（2026-10-30）
+## 扩展工作区与本地个人版重构（2026-12-28）
 
-新增配置：ACCOUNTS_ENABLED默认false、ACCOUNTS_BOOTSTRAP_TOKEN、TRAVEL_DATA_BASE_URL/TRAVEL_DATA_API_KEY、IMPORT_ALLOWED_HOSTS、OCR_TESSDATA_DIR；真实令牌只在服务端环境。账号模式资源必须按current_actor隔离，viewer不能写，旧行程只允许管理员主动认领。共享部署使用同源HTTPS与明确CORS Origin。会话与公开分享令牌只存摘要，禁止进入备份或Agent工具输出。
+项目已定型为**纯个人电脑本地运行版**，移除多用户账号/成员权限、公网只读分享、离线编辑补丁同步与整工作区归档模块；保留 SQLite 历史表结构定义以兼容旧数据库文件。
 
-持久化PlannerJob结果与completed状态同事务提交；租约失效/取消不得落地规划，恢复只标记interrupted，最多3次主动尝试、最多5项待处理。Agent工具仅固定只读快照，模型最多3轮决策，仍受统一LLM请求/截止预算限制。授权关闭资料确实进入POI排除；室内筛选只使用来源/ID/日期准确匹配且有效的授权属性，手工备忘不能充当核验。
+配置约定：`PLAN_RATE_LIMIT_SECONDS` 默认 3 秒（防误点）；`IMPORT_ALLOWED_HOSTS` 默认留空（允许任意公开 HTTPS 网页，仍严格拦截内网/保留 IP、凭据链接与重定向）；`TRAVEL_NOTES_PROVIDER` 新增 `deepseek_search`（复用 `DEEPSEEK_API_KEY` 调用 `/v1/tools/search`，带缓存与超时，返回公开网页摘要 `is_sample_data=False`，不替代高德 POI/路线/营业核验）；`TRAVEL_DATA_BASE_URL/TRAVEL_DATA_API_KEY`、`OCR_TESSDATA_DIR` 均只在后端读取。
 
-离线工作副本与原只读HTML分开，所有补丁须预览/基线校验、数据库锁、原子回滚及幂等回执；不可静默合并。密码备份只在Web Crypto封装，不传密码，不降级明文。单趟v2继续兼容v1校验，扩展状态与静态历史有界；工作区导入只能创建新副本，不恢复账户/成员/分享令牌/租约，不重新升级文件里的外部声明。完整契约与条件见docs/WORKSPACE_FEATURES.md。
+本地设置接口 `GET/PUT /api/settings` 永不回显任何明文 API Key（只返回是否已配置与脱敏前后缀），写入 `.env` 禁止换行注入并采用临时文件原子替换；`GET/POST /api/settings/backups` 提供 SQLite 在线热备份与 `PRAGMA quick_check` 校验（最多保留 20 份）。
+
+持久化PlannerJob结果与completed状态同事务提交；租约失效/取消不得落地规划，恢复只标记interrupted，最多3次主动尝试、最多5项待处理。Agent工具仅固定只读快照，模型最多3轮决策，仍受统一LLM请求/截止预算限制。授权关闭资料确实进入POI排除；室内筛选只使用来源/ID/日期准确匹配且有效的授权属性，手工备忘不能充当核验。密码备份只在Web Crypto封装，不传密码，不降级明文。单趟v2继续兼容v1校验，扩展状态与静态历史有界。完整契约与条件见docs/WORKSPACE_FEATURES.md。
 
 
 ## 单趟备份与导入副本（2026-10-29）

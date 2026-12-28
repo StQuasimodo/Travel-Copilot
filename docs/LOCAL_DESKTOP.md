@@ -6,7 +6,9 @@
 
 浏览器入口和后端均绑定 `127.0.0.1`，只能从运行程序的电脑访问。分享行程用工作台的“导出交互式 HTML”，对方打开保存的文件即可浏览。行程和草稿保存在本地数据库，真实地图、地点检索和 AI 规划会根据配置访问外部服务。
 
-首次使用默认是空的行程库。想先试交互，可在全新的安装目录用 `start.py --demo` 准备一份标明来源的演示行程。真实生成需要把项目根目录的 `.env.example` 复制为 `.env` 并填写 `AMAP_WEB_SERVICE_KEY` 和 `DEEPSEEK_API_KEY`，然后重启。默认 MapLibre 底图不需要高德 JS Key。首页会显示底图、地点检索、路线、模型和游客经验的配置情况。
+首次使用默认是空的行程库。想先试交互，可在全新的安装目录用 `start.py --demo` 准备一份标明来源的演示行程。真实生成既可以把项目根目录的 `.env.example` 复制为 `.env` 手动填写，也可以启动后直接打开左侧底部的 **「本地设置」（`/settings`）** 页面可视化填写 `AMAP_WEB_SERVICE_KEY` 和 `DEEPSEEK_API_KEY`、切换 DeepSeek 联网经验搜索（`TRAVEL_NOTES_PROVIDER=deepseek_search`）、一键诊断连通性，以及手动触发 SQLite 热备份快照。默认 MapLibre 底图不需要高德 JS Key。
+
+本地个人版已彻底移除多用户账号登录、公网分享链接、离线补丁同步与整工作区归档等公网部署模块，规划防误点间隔默认放宽为 3 秒，网页资料提取默认放行任意公开 HTTPS 网页（仍严格拦截内网/保留 IP 与重定向）。
 
 ## 升级已有安装
 
@@ -27,4 +29,4 @@
 | `--repair` | 重新检查和安装依赖，重新构建前端。 |
 | `--database 路径` | 使用已有的 SQLite 文件，适合读取旧安装的数据或验证备份副本。 |
 
-小红书 MCP 是独立服务，可按你的系统选择安装方式。PDF/OCR 需要 `pdftotext`、`tesseract` 和 Linux `prlimit`。普通 Windows 或 macOS 本地安装可使用文本导入和粘贴原文。见[小红书配置](../deploy/xiaohongshu/README.md)和[资料提取说明](WORKSPACE_FEATURES.md#资料提取与中文ocr)。
+PDF/OCR 需要 `pdftotext`、`tesseract` 和 Linux `prlimit`。普通 Windows 或 macOS 本地安装可使用文本导入和粘贴原文。见[资料提取说明](WORKSPACE_FEATURES.md#资料提取与中文ocr)。

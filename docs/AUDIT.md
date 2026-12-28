@@ -225,57 +225,13 @@ fixture Provider 或记录任一声明示例就强制标示例，独立来源数
 - 浏览器无未捕获页面异常。证据位于 /workspace/experience-evidence-audit/，包括 browser.json、截图、seed.py 和运行日志。
 - 所有测试使用 mock/明确标记的 fixture、独立数据库；未访问付费模型或地图接口，未写入用户数据库。
 
-尚未实现：真实游客经验数据源、经验导入、跨行程聚合检索。该链路完成不表示已有真实小红书数据，
-也不验证示例中的出行时段、人流、预约、价格或营业信息。OpenFreeMap TLS 限制仍沿用上轮结论。
+尚未实现：真实游客经验数据源、经验导入、跨行程聚合检索。该链路完成不表示已有也不验证示例中的出行时段、人流、预约、价格或营业信息。OpenFreeMap TLS 限制仍沿用上轮结论。
 
 收尾：最终补日期/证据定向回归 37 项通过；临时演示行程已删除，只停止本轮 3010/8020 验证服务。
 
-## 小红书浏览器服务接入（2026-10-26，本轮最新）
-
-已实现 XiaohongshuMcpProvider，通过 xpzouying/xiaohongshu-mcp 的 REST API 做只读接入，
-无新 MCP 客户端框架或后端依赖。显式选择 xiaohongshu_mcp 时不会以 fixture 兜底伪装成功。
-搜索取 ID/短期访问引用后读正文，保留原文来源、发布日期与实际获取时间；按文本保守关联活动，
-不把互动计数当独立来源数，不额外采集评论，不接发布、点赞等写操作。
-
-新增配置：TRAVEL_NOTES_TIMEOUT_SECONDS、TRAVEL_NOTES_TOTAL_TIMEOUT_SECONDS、TRAVEL_NOTES_CACHE_TTL_SECONDS；
-复用 TRAVEL_NOTES_API_BASE_URL 与后端 TRAVEL_NOTES_API_KEY。httpx 验证 TLS、不跟随重定向，零自动重试，
-请求依赖在 finally 关闭客户端。经验阶段整体预算默认 30 秒，失败保留已完成部分并明确降级。
-缓存以服务/令牌哈希隔离命名空间，仅保留必要字段，不持久化 xsec_token 或作者资料。
-
-新增 GET /api/travel-notes/status 和 POST /api/travel-notes/login/qrcode，前端经验页可刷新真实连接状态、
-主动获取二维码、扫码后检查登录状态。失联时清除已登录断言；Cookie、服务令牌和用户名不下发前端。
-二维码为用户主动操作，允许最多 60 秒首次加载；前端相应请求上限 65 秒。
-
-部署：已拉取并固定镜像摘要
-xpzouying/xiaohongshu-mcp@sha256:5bc690d0c7907f069886ddeb6b37abbe4bdd37bd431975b914c7c27435b1b602。
-独立容器 travel-copilot-xhs 仅绑定 127.0.0.1:18060，启用服务鉴权；令牌仅在进程环境，不写入仓库。
-初次遇到 ERR_CERT_AUTHORITY_INVALID，已核实宿主证书链，将环境受信任 CA 配到容器实际使用的
-NSS 证书库 data/home/.pki/nssdb，保留证书校验，未修改宿主系统信任设置。
-已真实取得 connected=true、logged_in=false 和 PNG 登录二维码。账号尚未由使用者确认登录，
-因此真实搜索与正文结果仍未作为已成功验收能力汇报。
-
-主要模块：travel_notes/xiaohongshu.py、factory/config/dependencies、travel_notes 路由、planner/pipeline、
-XiaohongshuConnection 与 lib/api/types；新增 deploy/xiaohongshu/compose.yaml 及部署指南。
-README、AGENTS、PROJECT_CONTEXT、架构、设计与选型文档均已同步。
-
-验证结果：
-
-- 后端非 live 全量：337 passed、6 deselected，新增 22 项适配器/路由/流水线测试；最终定向回归 33 项通过。
-- 前端：25 项 Node 测试、lint、typecheck、生产构建通过。
-- 生产预览 Chromium：1440/390/360px × 明暗主题，29 项断言通过，无未捕获页面异常；
-  覆盖二维码显示、登录后隐藏、失联后清除已登录断言、实际服务状态与敏感信息不下发。
-- 登录态切换等界面用例使用显式模拟响应，真实服务连接和二维码另用实际 HTTP 验证，不混报为真实账号已登录。
-- Docker compose 配置校验通过，Cookie/NSS 目录被 Git 忽略；只新增部署配置和说明两个受版本管理文件。
-- 测试未调用付费模型/地图 API，使用独立 SQLite，未修改既有用户数据库或停止原有服务。
-
-保留了供用户扫码的预览：前端 3012、后端 8022、小红书服务 18060，均为当前环境本地服务。
-部署说明见 deploy/xiaohongshu/README.md；证据、截图与运行日志位于 /workspace/xhs-integration-audit/。
-尚待使用者扫码后验证真实笔记检索；经验导入、多用户账号隔离、跨行程检索仍未实现。
-
-
 ## 无账号依赖的预算与本地编辑复核（2026-10-26，本轮最新）
 
-用户暂停小红书登录后继续检查其他功能，未重新请求登录二维码。
+用户暂停未重新请求登录二维码。
 
 修复内容：
 
@@ -302,7 +258,7 @@ backend/app/services/planner/editor.py、dates.py，以及相应测试和工程�
 - 截图及可重复脚本位于 /workspace/budget-revalidation-audit/，未调用付费 API 或触碰用户数据库。
 
 限制与下一步：费用采集、币种换算、完整费用覆盖与预算优化仍未实现；
-真实小红书登录和真实厂商规划链路仍待相应条件。下一优先可完善需求修改后的重新规划闭环。
+真实和真实厂商规划链路仍待相应条件。下一优先可完善需求修改后的重新规划闭环。
 
 
 ## 需求修改与重新规划闭环（2026-10-26，本轮最新）
@@ -336,7 +292,7 @@ lib/replan-form.ts 与 lib/types.ts。无新依赖、环境变量或数据库迁
   失败保留、重复提交、结构化请求、成功回填与刷新、无横向溢出、无未捕获异常。
 - 浏览器使用显式模拟 API；后端用厂商替身，不代表真实厂商端到端验收；未调用付费 API。
 - 证据与截图 /workspace/replan-requirements-audit/；隔离构建 /tmp/travel-replan-check-v83wgvz9/frontend，
-  未改动原有 .next、用户数据库或小红书登录。
+  未改动原有 .next、用户数据库。
 
 保留限制：自然语言按天/时段控制、完整费用覆盖、预算优化、多用户与真实厂商验收仍未完成。
 
@@ -366,8 +322,8 @@ P1：锁定标记在重规划丢失、必去名称匹配不一致、指令接受
 覆盖锁定刷新与二次重规划、冲突回滚、必去名称、未支持/部分/空指令、期限与重试预算、在途保护、
 兄弟任务取消、相邻路线与跳过后的补查、缓存命中及抓取时间、资源关闭、百度完整工具链的保存与刷新。
 
-验证均使用模拟厂商/HTTP或模拟页面API；不代表真实百度/小红书/付费模型端到端成功。无新增依赖和数据库迁移，
-未触碰用户数据库、未部署公网、未重新发起小红书登录。三个新配置已同步AGENTS与.env.example。
+验证均使用模拟厂商/HTTP或模拟页面API；不代表真实百度//付费模型端到端成功。无新增依赖和数据库迁移，
+未触碰用户数据库、未部署公网、未重新发起。三个新配置已同步AGENTS与.env.example。
 证据 /workspace/agent-architecture-fixes/；前端构建 /tmp/travel-agent-fixes-ap3c6v8f/frontend，不改原有.next。
 
 边界：在途保护/限额是单进程运行控制，没有崩溃恢复、跨进程互斥、完成请求幂等重放或HTTP断连自动取消承诺；
@@ -438,7 +394,7 @@ frontend/lib/planning-notices.ts、app/trips/[id]/page.tsx；schemas/plan.py 更
 最终同一生产构建：版本 73、澄清 55、导入 73、预算 91，共 292 项 Chromium 断言通过（360/768/1440px × 明暗），无未捕获异常/横向溢出。
 预算覆盖旧状态拒绝、失败输入保留、0.01 元超支、空白与零、币种隔离/旧金额对照、刷新保存和重复面板回归。
 新分类表仅需 create_all 新建，不重建原表；所有运行均使用独立测试数据库和模拟外部服务，未修改用户数据库或调用付费 API；无新增环境变量/依赖。
-限制：费用仍为人工估算，未自动参与选点预算扣减；无自动核价/完整外部费用覆盖/汇率换算/预算主动优化，亦无新增真实小红书/地图/模型验收。
+限制：费用仍为人工估算，未自动参与选点预算扣减；无自动核价/完整外部费用覆盖/汇率换算/预算主动优化，亦无新增真实/地图/模型验收。
 详细复现资料：/workspace/version-history-audit/、clarification-audit/、experience-import-audit/、budget-estimates-audit/。
 
 ## 分类费用参与选点（2026-10-26，本轮最新）
@@ -449,7 +405,7 @@ frontend/lib/planning-notices.ts、app/trips/[id]/page.tsx；schemas/plan.py 更
 全部 475 passed、6 live deselected；前端 53 项，类型/Lint/隔离生产构建通过。
 新增浏览器 97 项通过：金额未保存禁用、固定预留/上限、失败保留、实际请求标志与摘要、连点保护、成功刷新与快照通知、未知类别、固定超支、币种不符及唯一面板；覆盖 360/768/1440px 双主题，无异常/溢出。
 专项复现资料 `/workspace/budget-allocation-audit/`；fixtures.py 使用真实 API 与隔离数据库，地图/模型是替身；浏览器接口为 mock。
-无新增配置/依赖/数据库迁移，未改用户数据库，未调用真实付费 API 或恢复小红书登录。
+无新增配置/依赖/数据库迁移，未改用户数据库，未调用真实付费 API 或恢复。
 限制：地图报价没有可靠每人/整组口径，仅作排序参考，未实现自动采价/完整核价/汇率或保证总开支的预算优化。
 
 本轮最终兼容性回归：同一生产构建上预算选点 97 项，加版本 73、澄清 55、导入 73、原分类预算 91，共 389 项浏览器断言通过。
@@ -479,7 +435,7 @@ frontend/lib/planning-notices.ts、app/trips/[id]/page.tsx；schemas/plan.py 更
 新增浏览器覆盖半分舍入、显式应用、失败保留、来源范围提交、保存回读、预算选点快照、切回总额/移除明细、历史引用与改期后的拦截；各回归证据独立保存在 /workspace/budget-pricing-audit/。
 fixtures 来自真实本地 API/隔离 SQLite/地图与模型替身，浏览器模拟接口；上述结果不等于真实厂商价格或服务验收。未修改用户数据库，未访问出处网页或真实付费 API。
 本轮无新增表/迁移、依赖或环境变量，继续复用出处 JSON；无须用户补配置。报价/数量/适用范围全部用户填写，仍未独立核价。
-下一步：分类下多笔费用与混合票种汇总；授权价格源、汇率及完整预算优化仍待开发，小红书登录保持暂停。
+下一步：分类下多笔费用与混合票种汇总；授权价格源、汇率及完整预算优化仍待开发。
 
 ## 多笔费用与混合票价（2026-10-27，本轮最新）
 
@@ -495,7 +451,7 @@ fixtures 来自真实本地 API/隔离 SQLite/地图与模型替身，浏览器�
 新增浏览器覆盖：增删保留正确行、未知不当零、应用/保存/失败保留、输出字段不提交、独立使用日期、补价/刷新、历史仍保留原未知报价、移除保持总额、日期冲突、固定部分预留和小计避免漏算；审看过 360px 展开表单截图。
 证据：/workspace/budget-line-items-audit/，fixtures 来自真实本地 API、隔离 SQLite 和地图/模型替身，UI 模拟接口。结果不代表实时价格或厂商验收；未改用户数据库，未访问出处网页或调用真实付费 API。
 无新增依赖、环境变量、表或迁移，继续复用费用出处 JSON。无需用户配置；单价/数量/范围仍用户填写，尚未独立核价、推断儿童政策或换汇。
-下一步：可做离线行程导出；授权价格源、独立核价、汇率和完整预算优化仍待开发，小红书登录继续暂停。
+下一步：可做离线行程导出；授权价格源、独立核价、汇率和完整预算优化仍待开发。
 
 ## 交互式 HTML 行程导出（2026-10-27，本轮最新）
 
@@ -509,8 +465,8 @@ fixtures 来自真实本地 API/隔离 SQLite/地图与模型替身，浏览器�
 最终生产浏览器新增 146 项：实际下载/错误无文件/改选项失效、sandbox 预览、独立离线页面筛选/主题/详情/打印全日期并恢复、未知/示例/历史费用、JS 关闭原生详情、恶意文本不能执行及零外部请求；360/768/1440px 双主题无异常或横向溢出，审看了 360px 离线页面截图。
 既有 810 项（明细 199、单价 127、预算选点 97、填报 91、出处 95、版本 73、澄清 55、导入 73）在同一最终生产构建回归通过；合计 956 项断言。
 环境限制：浏览器策略对 file:// 导航返回 ERR_BLOCKED_BY_ADMINISTRATOR。未修改或绕过策略；用实际下载 HTML 文件原始字节创建 Blob 独立页面、offline=true 验收，所有离线页面无 http(s) 请求。此结果证明下载内容的自包含离线交互，不代表此环境直接双击 file:// 的实测。
-资料：/workspace/html-export-audit/，实际 API/隔离 SQLite/外部替身生成快照后明确覆盖示例标记/未知路线/恶意测试文本；前端合约 fixture 在 tests/fixtures/trip-export.json。均非真实 POI、价格或小红书数据。无新增真实厂商验收或用户数据库修改。
-无需新增配置/依赖/表或迁移。地图瓦片、在线图片未打包；出处链接需联网后主动打开，文件不会随后续行程修改自动更新。无公开分享链接或服务器文件存储，小红书登录保持暂停。
+资料：/workspace/html-export-audit/，实际 API/隔离 SQLite/外部替身生成快照后明确覆盖示例标记/未知路线/恶意测试文本；前端合约 fixture 在 tests/fixtures/trip-export.json。均非真实 POI、价格数据。无新增真实厂商验收或用户数据库修改。
+无需新增配置/依赖/表或迁移。地图瓦片、在线图片未打包；出处链接需联网后主动打开，文件不会随后续行程修改自动更新。无公开分享链接或服务器文件存储。
 后续可补指定日期范围与精简分享内容；本轮 HTML 导出已完成。
 
 ## 指定范围 HTML 导出（2026-10-27，本轮最新）
@@ -525,7 +481,7 @@ fixtures 来自真实本地 API/隔离 SQLite/地图与模型替身，浏览器�
 生产浏览器：新增范围 122 项 + 原整趟 HTML 导出 146 项，共 268 项通过；360/768/1440px 双主题，无未捕获异常或横向溢出；离线内容无 HTTP 请求，审看 360px 部分文件截图。
 新增交互覆盖倒置请求前拦截、范围版预览/实际下载文件名与原文、按天/全局提示区分、非日说明省略、费用不分摊、离线搜索/全部日期/打印不能找回其他活动、回切整趟、最新快照缺少日期的失败保护。
 本轮针对范围与原整趟导出回归；其余功能的浏览器结果保留在前轮审计，没有把旧 956 项重复计入本轮。资料 /workspace/html-range-audit/，均为隔离示例合约/模拟接口，不代表真实厂商数据。
-file:// 浏览器策略限制不变，按下载字节在断网 Blob 独立页面验收，未绕过策略。无新依赖、配置、数据库变更或付费调用；小红书登录仍暂停。
+file:// 浏览器策略限制不变，按下载字节在断网 Blob 独立页面验收，未绕过策略。无新依赖、配置、数据库变更或付费调用。
 后续可补精简分享字段选择；本轮范围导出完成，无需用户提供配置。
 
 ## HTML 精简分享字段选择（2026-10-27，本轮最新）
@@ -540,8 +496,8 @@ file:// 浏览器策略限制不变，按下载字节在断网 Blob 独立页面
 单元覆盖：旧调用兼容、默认/精简字段差异、费用父子参数冲突与无费用快照、每类字段独立、手动重开说明/经验、范围组合、原始快照不变、自由文本不自动脱敏。
 最终同一生产构建浏览器：分享新增 188 + 范围 122 + 原 HTML 146 = 456 项通过。360/768/1440px 明暗主题无横向溢出/未捕获异常，断网内容无 http(s) 请求；审看 360px 精简离线文件及工作台截图。
 浏览器覆盖：预设本地生效/不额外请求、旧文件失效、七项选择状态、费用 API 查询参数、实际下载字节排除所有测试标记、说明单独重开不恢复其他字段、保留范围、父子复选框、离线筛选/打印无法找回省略内容。
-资料：/workspace/html-share-audit/（ui.json 188 项，regressions/range/ui.json 122 项，regressions/export/ui.json 146 项，下载 HTML 与截图）。全部为明确示例合约/模拟接口，不代表真实 POI/价格/小红书内容。仅上述导出浏览器回归在本轮运行，未把更早其他模块结果计入。
-环境仍禁止 file:// 直接导航；使用实际下载字节生成独立 Blob 页面、offline=true 验收，未绕过策略，也不宣称直接双击文件实测。无新依赖、环境变量、数据库迁移或用户配置；小红书登录继续暂停。
+资料：/workspace/html-share-audit/（ui.json 188 项，regressions/range/ui.json 122 项，regressions/export/ui.json 146 项，下载 HTML 与截图）。全部为明确示例合约/模拟接口，不代表真实 POI/价格/内容。仅上述导出浏览器回归在本轮运行，未把更早其他模块结果计入。
+环境仍禁止 file:// 直接导航；使用实际下载字节生成独立 Blob 页面、offline=true 验收，未绕过策略，也不宣称直接双击文件实测。无新依赖、环境变量、数据库迁移或用户配置。
 下一步建议行前核对清单；授权价格源/独立核价、汇率、在线地图/图片打包和真实厂商验收仍未实现。
 
 ## 行前核对清单与后端冷启动修复（2026-10-27，本轮最新）
@@ -561,8 +517,8 @@ file:// 浏览器策略限制不变，按下载字节在断网 Blob 独立页面
 最终同一前端生产构建 /tmp/travel-preflight-final-0pxvn966/frontend：清单新增 151 + 分享 188 + 范围 122 + 原 HTML 146 = 607 项浏览器断言通过，360/768/1440px 明暗主题无未捕获异常或横向溢出；审看 360px 清单截图。
 清单浏览器覆盖显式加载/失败/禁用、类别与原日期组合/空状态、保存失败不勾选及刷新恢复、409 提示、正确状态摘要/单项请求、重开保留/撤销、人工勾选后未知仍在、未记录筛选、跨日/连续定位、版本不符禁止定位、改期资料复核与草稿空清单。
 证据 /workspace/preflight-audit/（ui.json 151，regressions/share/ui.json 188，regressions/share/regressions/range/ui.json 122，regressions/share/regressions/export/ui.json 146，fixtures.py/json、截图及启动日志）。全部示例/外部替身/隔离 DB，不代表实际 POI/预约/价格验收；本轮只计上述浏览器回归，未累加更早其他模块结果。
-限制：不接入预约/票务/订单系统，不核验实时价格/营业变化；不自动取消实际冲突或改变规划约束。HTML 不含清单，原导出离线验收仍以实际下载字节 Blob 页面进行，未绕过 file:// 策略；无新增真实厂商请求或小红书账号操作。
-下一步：可选将清单快照加入离线 HTML，保留人工核对与未知/冲突状态、所选日期和分享字段边界；小红书登录继续暂停，无需用户补配置。
+限制：不接入预约/票务/订单系统，不核验实时价格/营业变化；不自动取消实际冲突或改变规划约束。HTML 不含清单，原导出离线验收仍以实际下载字节 Blob 页面进行，未绕过 file:// 策略；无新增真实厂商请求操作。
+下一步：可选将清单快照加入离线 HTML，保留人工核对与未知/冲突状态、所选日期和分享字段边界，无需用户补配置。
 
 ## HTML 行前核对快照附件（2026-10-27，本轮最新）
 
@@ -579,7 +535,7 @@ file:// 浏览器策略限制不变，按下载字节在断网 Blob 独立页面
 最终生产构建 /tmp/travel-preflight-export-final-skfc8lmd/frontend：新附件 173 + 工作台核对 151 + 分享 188 + 范围 122 + 原 HTML 146 = 780 项浏览器断言通过，360/768/1440px 双主题无未捕获错误/横向溢出，离线页面无外部 http(s) 请求，审看 360px 筛选清单截图。
 新增交互覆盖默认关闭/单快照参数、真实下载原文无令牌、只读行与核对时间、原事实/过期状态、离线三种筛选/空状态、打印全部已附带项与返回视图、范围和费用裁剪、精简默认及手动附带、旧后端/版本不符失败、刷新/保存保留选择但清除文件、晚到响应不可恢复旧文件、无 JS 与恶意标题。
 资料 /workspace/preflight-export-audit/（ui.json 173，regressions/workbench/ui.json 151，其内 share 188、range 122、export 146 的 ui.json；fixtures.py/json、实际下载 HTML 和截图）。全部隔离示例/外部替身，不代表实际 POI/预约或价格，未把更早其他浏览器模块结果重复计入。
-另起隔离 Uvicorn 8035，显式使用该目录 http.db，经实际 HTTP 验证 include_budget=false&include_preflight=true 返回同版本只读 DTO/no-store，费用不附带且内部键/原文均无。未改用户数据库，未调用真实厂商或恢复小红书登录。
+另起隔离 Uvicorn 8035，显式使用该目录 http.db，经实际 HTTP 验证 include_budget=false&include_preflight=true 返回同版本只读 DTO/no-store，费用不附带且内部键/原文均无。未改用户数据库，未调用真实厂商或恢复。
 限制：离线只读，不保存或同步人工变更，不抓第三方页面/订单/报价。file:// 浏览器策略不变，使用实际下载字节生成独立 Blob、offline=true 验收，未绕过策略或声称本机直接双击实测。无新表、迁移、环境变量或配置。
 下一步可做出行执行视图和下一站导航入口；真实数据源验收/独立核价/汇率及完整预算优化仍待后续条件。
 
@@ -597,7 +553,7 @@ file:// 浏览器策略限制不变，按下载字节在断网 Blob 独立页面
 新增后端覆盖：只读无副作用、原行程/费用/核对/版本/updated_at 不变、手动乱序/撤销/幂等/旧标签页、日期及恢复失效、费用独立、严格输入、缺失/草稿/跨行程/伪造及交通项、失败回滚、规划锁、SQLite WAL 并发读取一致快照、级联删除。
 最终同一构建浏览器：出行新增 146 + HTML 行前附件 173 + 工作台核对 151 + 分享 188 + 范围 122 + 原 HTML 146 = 926 项通过。覆盖 360/768/1440px 明暗主题、无未捕获异常、长名称/地址无横向溢出；审看 360px 页面截图。新测试覆盖入口、GET 错误重试、未来安排不自动完成、交通段不计数、方式/安全链接/无起点/无 referrer、写失败不伪成功、409/刷新、成功切换下一项、全部完成/重开/撤销/跨日、变更重核、新摘要、示例阻止、百度坐标转换、未知日期、空日及草稿。
 测试脚本曾将 Alert 误作 role=alert（实际为 status），并在刷新完成前读取旧 DOM；已修正选择器和同步等待后全量重跑通过，未削弱断言或修改产品行为以迎合脚本。
-HTTP：显式使用隔离 /workspace/execution-audit/http.db 的独立 Uvicorn，经真实 GET/PUT/readback/撤销恢复检查 no-store、进度持久化和原详情不变。仅测试替身数据，无用户数据库初始化/修改、无真实地图/模型/小红书调用。新表创建沿用既有启动，无新增配置或依赖，小红书登录继续暂停。
+HTTP：显式使用隔离 /workspace/execution-audit/http.db 的独立 Uvicorn，经真实 GET/PUT/readback/撤销恢复检查 no-store、进度持久化和原详情不变。仅测试替身数据，无用户数据库初始化/修改、无真实地图/模型/调用。新表创建沿用既有启动，无新增配置或依赖。
 资料：[本轮验收报告](/workspace/execution-audit/REPORT.md)、ui.json（146 项）、regressions/html 及其嵌套 workbench/share/range/export 的 ui.json（共 780 项）、fixtures.py/json、http-smoke.json、build-verification.json、测试日志/截图/实际下载文件。测试源均为隔离示例或外部替身，不代表实际 POI/到访/价格；导航正例使用来源字段契约，不据此宣称真实地图已核实。
 限制：导航需联网，无本应用实时路况/自动到访、离线进度写入/同步、完成证据或 HTML 执行进度附件。原 HTML 离线只读；file:// 环境策略沿用真实下载字节 Blob 断网验收，未绕过策略或宣称本机双击实测。下一步可选只读出行进度快照，离线可写同步需另行设计冲突处理。
 
@@ -613,9 +569,9 @@ HTTP：显式使用隔离 /workspace/execution-audit/http.db 的独立 Uvicorn�
 复查补充：初版在保存失败时仍保留旧预览，已改为保存开始或错误状态就失效；增加浏览器失败保存检查，确认旧下载消失且完成未伪成功。修正后重新隔离构建并在同一最终构建全量跑完下列相关浏览器回归。原 test_execution 默认导出断言从键不存在更新为 execution=null，适配可空新增契约，仍禁止泄出内部 completions。
 测试：634 后端 passed（新增导出 5 项）、6 live deselected、1 条既有 Starlette/httpx 弃用警告；113 前端（新增快照 6 项/API 1 项），类型/Lint/隔离生产构建/git diff --check 通过。后端覆盖显式附件/准确字段集合、只读/无费用及其他状态改变、默认不读、独选不读费用、改期失效、SQLite 并发一致、三附件单次详情/费用读取及无效查询。前端覆盖缺失/版本不符、原对象不变、元数据不渲染、过期完成优先、范围与精简、两个附件独立、未知日期、空记录及恶意标题/无网络脚本。
 最终构建 /tmp/travel-execution-export-final-ty2dgvne/frontend（build-final.log，当前 app/components/lib/tests 逐字节相同，build-verification.json）；新附件 167 + 出行 146 + HTML 行前附件 173 + 工作台核对 151 + 分享 188 + 范围 122 + 原 HTML 146 = 1093 项浏览器断言全通过。360/768/1440px 明暗主题、无未捕获异常/横向溢出，离线无 http(s) 请求；审看 360px 明暗进度附件截图。新测试实测两个入口、默认/精简/单快照参数、预览及实际下载字节、状态/时间/只读/无令牌、筛选独立/打印恢复/无 JS/注入保护、完成与失败保存失效、刷新保留选项、重新生成的新记录、范围原文排除、缺失/版本不符/空附件。
-HTTP：独立 Uvicorn 显式使用 /workspace/execution-export-audit/http.db，实际 GET include_budget=false&include_preflight=true&include_execution=true 检查 no-store、两个只读附件同版本、费用不附带、字段集合严格、默认不附进度。仅隔离替身数据，无用户库操作、真实厂商调用或小红书登录。
+HTTP：独立 Uvicorn 显式使用 /workspace/execution-export-audit/http.db，实际 GET include_budget=false&include_preflight=true&include_execution=true 检查 no-store、两个只读附件同版本、费用不附带、字段集合严格、默认不附进度。仅隔离替身数据，无用户库操作、真实厂商调用。
 证据：[本轮验收报告](/workspace/execution-export-audit/REPORT.md)、ui.json（167）、regressions/execution（146）、regressions/html（173）及其嵌套 workbench（151）、share（188）、range（122）、export（146）；browser-summary.json、fixtures.py/json、build-final.log、http-smoke.json、测试日志/截图/真实下载 HTML。全部示例合约或外部替身，非真实 POI/到访/预约/价格。未把不相关更早模块的浏览器结果计入。
-限制：无离线修改/同步、定位到访证据、实际花费、第三方地图/手机实际验收。环境 file:// 限制不变，使用下载字节独立 Blob 页面且 offline=true 测试，未绕过策略或宣称本机直接双击实测。无新表、迁移、配置或依赖，小红书登录继续暂停。下一步可做出行复盘/实际开销记录，保持计划费用与用户实付独立。
+限制：无离线修改/同步、定位到访证据、实际花费、第三方地图/手机实际验收。环境 file:// 限制不变，使用下载字节独立 Blob 页面且 offline=true 测试，未绕过策略或宣称本机直接双击实测。无新表、迁移、配置或依赖。下一步可做出行复盘/实际开销记录，保持计划费用与用户实付独立。
 
 
 ## 出行复盘与实付账本（2026-10-28，本轮最新）
@@ -631,9 +587,9 @@ HTTP：独立 Uvicorn 显式使用 /workspace/execution-export-audit/http.db，�
 测试：669 后端 passed（新增账本 35 项）、6 live deselected，1 条既有 Starlette/httpx 弃用警告；120 前端全通过（新增输入/过滤/日期 6 项及 API 1 项），typecheck/Lint/最终隔离 next build/git diff --check 通过。针对性测试 36 passed 是追加预算/币种/复盘边界用例前的账本与冷启动组合结果，最终全量已包含新增全部用例。
 后端覆盖只读无副作用、空/零/Decimal 舍入、退款与多币种/排除类别、编辑/同内容/旧标签页/删除/缺失/跨行程、日期及恢复保留、当前估算/币种变化拒绝旧请求且不换算、超预算、21 种严格实付输入与 4 种复盘边界、200 笔上限仍可编辑删除、失败回滚、规划锁、WAL 并发快照与删除级联。前端纯逻辑覆盖空/零/退款、允许字段输出、金额/date/code/类别/备注错误、编辑保留原日期/币种、无副作用筛选和未知日期；API 验证路径编码、方法与摘要。
 最终构建 /tmp/travel-recap-final-8ldprmgz/frontend（build-final.log，app/components/lib/tests 与当前源码逐字节一致）；新复盘 176 + 出行进度附件 167 + 出行视图 146 + 行前附件 173 + 工作台核对 151 + 分享 188 + 范围 122 + 原 HTML 146 = 1269 项浏览器断言全通过。360/768/1440px 明暗主题，无未捕获异常/横向溢出。新测试覆盖两个入口、GET 错误重试、无记录未知、输入前拦截、保存失败/409/并发保护、正确摘要及重置、恶意文本转义、提前支付日期提示、多币种/退款/当前估算、筛选空/汇总不变、编辑定位/保留复盘草稿、备注保存、移除取消与确认、重开、改期、明确零、长文本、上限仍编辑、草稿提前支付及无自动写入。
-HTTP：显式使用隔离 /workspace/recap-audit/http.db 的 Uvicorn，实际 GET/POST/PUT/DELETE/复盘写入，验证 no-store、零/正退款、读回持久化、原详情不变；临时记录移除、原备注和账本内容恢复。浏览器页面使用隔离接口合约/外部替身，HTTP 冒烟另走真实本地后端；没有真实地图、支付、模型或小红书调用，也未初始化/修改用户数据库。
+HTTP：显式使用隔离 /workspace/recap-audit/http.db 的 Uvicorn，实际 GET/POST/PUT/DELETE/复盘写入，验证 no-store、零/正退款、读回持久化、原详情不变；临时记录移除、原备注和账本内容恢复。浏览器页面使用隔离接口合约/外部替身，HTTP 冒烟另走真实本地后端；没有真实地图、支付、模型或也未初始化/修改用户数据库。
 资料：[本轮验收报告](/workspace/recap-audit/REPORT.md)、ui.json（176）、regressions/progress（167）、regressions/prior/execution（146）和 prior/html（173）及其嵌套 workbench/share/range/export（151/188/122/146）；browser-summary.json、fixtures.py/json、build-verification.json、http-smoke.json、测试日志/截图及实际下载 HTML。所有金额和地点均为示例/测试替身，不是真实用户财务、支付、POI 或到访。
-限制：实付/复盘不进入现有 HTML，无支付/票据核验、图片上传/OCR、自动复盘、离线修改/同步或换汇。既有离线导出仍使用实际下载字节的独立 Blob + offline=true，未绕过 file:// 策略或宣称本机直接双击实测。无新依赖/配置；小红书登录暂停。后续可增加显式选择的只读实付/复盘 HTML 附件，保持默认不分享、原日期范围与币种语义。
+限制：实付/复盘不进入现有 HTML，无支付/票据核验、图片上传/OCR、自动复盘、离线修改/同步或换汇。既有离线导出仍使用实际下载字节的独立 Blob + offline=true，未绕过 file:// 策略或宣称本机直接双击实测。无新依赖/配置。后续可增加显式选择的只读实付/复盘 HTML 附件，保持默认不分享、原日期范围与币种语义。
 
 
 ## HTML 实付账本与整趟复盘附件（2026-10-28，本轮最新）
@@ -650,15 +606,15 @@ HTTP：显式使用隔离 /workspace/recap-audit/http.db 的 Uvicorn，实际 GE
 后端覆盖明确选择、精确输出字段和只读/其他数据不变、未选不读/独立开关/空记录、SQLite 并发更新快照、所有附件详情/费用/账本各读一次、改期保留未知日期/原币种/零/退款、两个无效查询。前端覆盖默认原文缺席/不含元数据/原对象不变、整数分计算/币种独立/空零负值、实际日期范围裁剪/未知日期与整趟复盘保护、费用父子冲突/独立原文、附件缺失/版本不符/空值/恶意内容/打印/无网络脚本，以及同一 API 请求参数。
 最终构建 /tmp/travel-recap-export-0s77_jvm/frontend（build.log，当前 app/components/lib/tests 逐字节一致，build-verification.json）；新财务导出 210 + 原复盘 176 + 原进度附件 167 + 原出行 146 + 原行前附件 173 + 原工作台核对 151 + 原分享 188 + 原范围 122 + 原 HTML 146 = 1479 项浏览器断言同构建通过。360/768/1440px 明暗主题，无未捕获异常/横向溢出；离线页面无外部 HTTP 请求，审看 360px 明暗账本附件截图。
 新浏览器覆盖三个入口、默认不读财务/新选项使旧文件失效、单快照参数、沙箱/真实下载原文字节/无内部键、未知及行程外记录保留、分币种小计、筛选独立/空/打印恢复/无 JS、费用父子开关及重新开启、部分复盘请求前拦截、部分账本原文排除和小计重算、未知日期部分失败/整趟成功、精简仅复盘、缺失/版本不符/空附件、账本保存/失败失效与刷新保留选择、最新金额、未保存原文排除、复盘保存后旧内容清除、长文本/注入。
-HTTP：隔离 Uvicorn 显式使用 /workspace/recap-export-audit/http.db，真实 GET include_budget=false&include_expenses=true&include_reflection=true，验证 no-store、同版本两附件、费用不附、精确字段、默认二者关闭及导出前后 RecapReport 完全不变。浏览器使用隔离 API 合约/外部替身，HTTP 另用真实本地后端；无用户库操作、真实支付/地图/模型/小红书调用。
+HTTP：隔离 Uvicorn 显式使用 /workspace/recap-export-audit/http.db，真实 GET include_budget=false&include_expenses=true&include_reflection=true，验证 no-store、同版本两附件、费用不附、精确字段、默认二者关闭及导出前后 RecapReport 完全不变。浏览器使用隔离 API 合约/外部替身，HTTP 另用真实本地后端；无用户库操作、真实支付/地图/模型/调用。
 环境检查：按 [cloud-environment-runtime](skill://plugin_connector_1p_c5b7d5df5d7081918f2c4be5a633ed5d/cloud-environment-runtime/SKILL.md) 读取网络策略与 environment_status，当前配置观察有效、运行中、HTTP 策略 enforced/unrestricted、VPN 未配置、无声明的秘密/身份绑定；未打印凭据值、改代理或环境配置，未使用 Docker/VPN。
 证据：[验收报告](/workspace/recap-export-audit/REPORT.md)、ui.json（210）、regressions/recap（176）、regressions/prior/progress（167）及其 prior/execution（146）、prior/html（173）、嵌套 workbench/share/range/export（151/188/122/146）；browser-summary.json、fixtures.py/json、build-verification.json、http-smoke.json、日志、截图及真实下载 HTML。所有财务和地点均为明确示例/外部替身，非真实用户财务/支付/到访。
-边界：离线只读，无支付/票据核验、自动复盘、汇率或跨设备同步。file:// 策略保持，使用真实下载字节独立 Blob + offline=true 验收，未绕过策略或宣称双击实测。无新表、迁移、依赖或配置，小红书登录继续暂停。后续可考虑整趟数据备份与恢复。
+边界：离线只读，无支付/票据核验、自动复盘、汇率或跨设备同步。file:// 策略保持，使用真实下载字节独立 Blob + offline=true 验收，未绕过策略或宣称双击实测。无新表、迁移、依赖或配置。后续可考虑整趟数据备份与恢复。
 
 
 ## 已有活动的指定日期与计划时段编辑（2026-10-29，本轮最新）
 
-阶段范围：根据待开发路线先完成可验证的已有活动跨日与时间窗编辑，结构化与自然语言共用执行器；不是“室内新地点替换”，也没有把交通预约、备份、多城、协作或实时数据标成完成。真实源联调未开展，小红书登录继续暂停；下阶段交通/预约记录与衔接，再做备份恢复。
+阶段范围：根据待开发路线先完成可验证的已有活动跨日与时间窗编辑，结构化与自然语言共用执行器；不是“室内新地点替换”，也没有把交通预约、备份、多城、协作或实时数据标成完成。真实源联调未开展；下阶段交通/预约记录与衔接，再做备份恢复。
 主要文件：backend/app/schemas/place.py/plan.py/schedule.py、db/models.py/session.py、repositories/trips.py、services/planner/scoped_schedule.py/reschedule.py/instructions.py/versions.py、services/llm/prompts.py、api/routes/schedule.py/trips.py/main.py、tests/test_scoped_schedule.py；frontend/components/trip/schedule-editor.tsx、lib/schedule.ts/types.ts/api.ts、工作台/时间轴/出行页/版本比较/HTML生成和相关测试，同步项目文档。
 模型/迁移：ScheduleWindow 严格同日 HH:MM，开始早于结束；Activity.schedule_window 可空 JSON，旧活动/历史快照默认 null。启动 _ensure_activity_schedule_window 只补可空列，幂等 ALTER ADD，无重建/回填，旧记录/索引保留；测试仅隔离旧表/库，未在用户库初始化或修改。窗口保存在当前活动和版本快照，刷新、本地编辑、改期、恢复都遵守；版本对比包含窗，卡片/出行页/精简 HTML 标用户计划，并非营业或预约证明。
 接口：GET /api/trips/{id}/schedule 返回 {current_version,state_token,days}、no-store，首查前 SQLite BEGIN。POST /activities/{key}/schedule 接收 source_day_index/target_day_index（严格0–13整数）、expected_current_version（严格正整数）、64位state_token；time_window/start_at/clear_window 三选一，均无则保留原窗。拒绝额外字段/跨午夜，精确开始按已有停留时长由代码计算结束，模型不加时间。
@@ -671,8 +627,8 @@ HTTP：隔离 Uvicorn 显式使用 /workspace/recap-export-audit/http.db，真�
 后端覆盖跨日+窗、未影响日逐字段一致、地点事实/财务不变、未知路线、不漏必去、持久化与旧状态拒绝；本地编辑/改期/恢复/导出保留窗；精确开始/清除/幂等、12类严格输入、6类不存在/不可能时段、锁定/重复/分段/规划锁、自然解析不选点/不需地图/混合拒绝/全局阻止、兼容迁移索引数据保留、写失败回滚、缺失/草稿、歧义及提交前期限。前端覆盖原日索引/摘要、预设与开始不算终点、显式清除、无效窗/锁定/交通/缺日期拦截，API编码与守卫，以及精简HTML保留结构化计划窗并区分预约事实。
 最终构建 /tmp/travel-scoped-schedule-lq1w4hwd/frontend（build.log，app/components/lib/tests 与当前源码逐字节一致）。新局部编辑121 + 财务导出210 + 复盘176 + 进度附件167 + 出行146 + 行前附件173 + 工作台核对151 + 分享188 + 范围122 + 原HTML146 = 1600项浏览器断言通过；360/768/1440px 双主题，无未捕获异常/横向溢出，审看360px表单截图。
 浏览器覆盖显式读/错误恢复/无自动写入、非交通选项和版本、反向窗前置拦截、保存失败/409不伪成功、并发禁用/正确摘要、成功目标日与窗显示、刷新保留、显式清窗、新自然语言请求/版本更新、完整重规划错误不丢窗、全锁/空日、报告版本冲突和刷新恢复、未知日历、预设具体时钟、长标题与手机布局。刷新工作台会重建折叠面板，脚本已等待实际GET完成/加载结束再重新展开，保留原断言，最终完整重跑通过；不是为了脚本修改产品行为。
-HTTP：独立 Uvicorn 使用 /workspace/scoped-schedule-audit/http.db，实际 GET schedule、POST A跨日14–17窗、读取当前详情，验证 no-store/版本+1/窗持久化/未影响日不变/新读回一致/旧摘要409。只操作隔离示例；自然语言使用确定性解析器替身，未调用真实模型、地图、小红书或用户数据库。仅结构化端点作真实HTTP冒烟，未声称真实模型已理解所有表达。
-证据：[本轮报告](/workspace/scoped-schedule-audit/REPORT.md)、ui.json（121）及 regressions 下9份旧功能ui.json（1479）、browser-summary.json、fixtures.py/json、http-smoke.json、build-verification.json、测试日志/截图和原导出下载文件。全部测试样例/模拟接口，非真实POI/预约/到访或用户财务。环境沿 cloud-environment-runtime 只读检查、HTTP策略enforced/unrestricted，未改配置、读取凭据值或恢复小红书登录。
+HTTP：独立 Uvicorn 使用 /workspace/scoped-schedule-audit/http.db，实际 GET schedule、POST A跨日14–17窗、读取当前详情，验证 no-store/版本+1/窗持久化/未影响日不变/新读回一致/旧摘要409。只操作隔离示例；自然语言使用确定性解析器替身，未调用真实模型、地图。仅结构化端点作真实HTTP冒烟，未声称真实模型已理解所有表达。
+证据：[本轮报告](/workspace/scoped-schedule-audit/REPORT.md)、ui.json（121）及 regressions 下9份旧功能ui.json（1479）、browser-summary.json、fixtures.py/json、http-smoke.json、build-verification.json、测试日志/截图和原导出下载文件。全部测试样例/模拟接口，非真实POI/预约/到访或用户财务。环境沿 cloud-environment-runtime 只读检查、HTTP策略enforced/unrestricted，未改配置、读取凭据值或恢复。
 仍待：室内新地点替换/局部搜索、一次批量多活动、真实模型/地图/设备验收、交通/住宿订单与预约衔接、备份恢复及其余路线。无新依赖或环境变量，新增活动可空列在后端正常启动时兼容补齐；用户库本轮未操作。旧HTML离线回归仍使用实际下载字节Blob断网，不绕过file://策略或宣称双击实测。
 
 
@@ -692,14 +648,14 @@ HTTP：独立 Uvicorn 使用 /workspace/scoped-schedule-audit/http.db，实际 G
 浏览器139项新页面覆盖360/768/1440双主题、读取失败与重试、无自动写入、明确时区、无效/不完整/反向时间前置拦截、保存失败保留输入/禁写、请求摘要/禁重复、刷新持久化、自报确认、显式关联与时段冲突、删除本地确认/取消/409/成功、未知时间/已取消/长标题/跨日住宿/无横向溢出，无未捕获异常。首版脚本把全局Alert的role=status当作alert，已按既有语义修正脚本并全量重跑，未为脚本改变组件行为。
 同最终构建重新运行既有日期窗121、财务HTML210、出行146、原HTML146、范围122、分享188、工作台核对151、行前HTML173、进度HTML167、复盘176，共1600项均通过。离线文件仍使用实际下载字节在独立Blob页断网测试，未绕过file://限制，不声称设备双击验收。
 实际服务：8044 Uvicorn 使用显式 /workspace/reservations-audit/http.db、空地图/模型Key；3044 Next生产代理指向该服务。HTTP冒烟真实创建隔离草稿，跨午夜记录新增/修改/时区/删除/新GET一致/no-store/stale409、自报确认仍unknown、原行程及账本不变。另12项浏览器通过真实Next代理读写同隔离库：住宿跨日新增/刷新/取消标记/本地移除确认/删除/360px/原行程账本不变；没有接口mock或外部订单操作。
-证据：[本轮报告](/workspace/reservations-audit/REPORT.md)、backend-tests.log、focused-final.log、frontend-tests.log、typecheck.log、lint.log、build.log/build-verification.json、ui.json及10份regressions/*/ui.json、browser-summary.json、fixtures.py/json、http-smoke.py/json、e2e.cjs/json及截图。真实地图/模型/订单/设备/小红书账号未验收，小红书登录继续暂停；没有读取凭据值或修改云环境配置。
+证据：[本轮报告](/workspace/reservations-audit/REPORT.md)、backend-tests.log、focused-final.log、frontend-tests.log、typecheck.log、lint.log、build.log/build-verification.json、ui.json及10份regressions/*/ui.json、browser-summary.json、fixtures.py/json、http-smoke.py/json、e2e.cjs/json及截图。真实地图/模型/订单/设备/没有读取凭据值或修改云环境配置。
 仍待：真实厂商订单核验/订购/取消/支付、接驳路线与实时延误、提醒推送、完整预约交互HTML附件、票据/OCR导入。下一优先项整趟数据备份/导入恢复，需覆盖独立记录与事务保护；其余Agent/实时价格/汇率/账号/多城市路线未完成。
 
 
 ## 单趟JSON备份、摘要预览与导入新副本（2026-10-29，本轮最新）
 
 完成的功能：工作台 /trips/[id]/backup 生成及下载完整支持的单趟JSON，行程库新增导入入口 /trips/backup，无现有行程也可选择文件。下载文件名清理路径/脚本字符并包含目的地和源行程短ID，避免多份备份无法区分。导入分为本地选择、服务端只读摘要、明确选择创建新行程及打开结果；这属于产品内恢复流程，没有额外向用户申请开发许可。
-范围：文件包含TravelRequest、当前Itinerary/日历/锁定/计划窗、全部支持的历史版本/修订/用量分项、分类费用与出处/明细、实付/退款/原发生日、复盘、预约/记录所在地与行程时区、人工核对及完成历史、源ID和原创建/更新时间。不含未保存输入、全局经验库、孤立缓存/图片缓存、服务配置、API认证或小红书登录；用户自由原文不自动脱敏。不是SQLite整库镜像，HTML仍为只读分享且不能恢复。
+范围：文件包含TravelRequest、当前Itinerary/日历/锁定/计划窗、全部支持的历史版本/修订/用量分项、分类费用与出处/明细、实付/退款/原发生日、复盘、预约/记录所在地与行程时区、人工核对及完成历史、源ID和原创建/更新时间。不含未保存输入、全局经验库、孤立缓存/图片缓存、服务配置、API认证或用户自由原文不自动脱敏。不是SQLite整库镜像，HTML仍为只读分享且不能恢复。
 契约：GET /api/trips/{id}/backup 返回attachment/no-store/nosniff JSON。envelope={format:travel-copilot-backup,schema_version:1,exported_at,data,checksum}，SHA256基于规范化模型JSON，仅检测一致性、不认证来源。POST /trips/backups/preview 有界解码和完整一致性校验，无Session/写入；POST /trips/backups/import 相同正文加X-Backup-Preview（checksum）及X-Import-Key（32位hex）创建副本。导入头绑定当前文件和重试操作，不充当授权认证。
 校验：16 MiB正文，200个连续完整版本、每日期200活动、2000修订、200实付、100预约、每类人工历史2000项；严格顶层/快照允许字段、版本整数、完整需求/日期/天数/行程身份、唯一活动键与顺序、钟表/时长一致、计划窗覆盖、路线端点、非未来修订、独立记录ID唯一、有效IANA时区和费用出处汇总。空白地点名/ID或住宿保留占位符拒绝；实际生成的长交通key可保留。重复JSON键、非有限数、空字符、深度40/每集合20000/文本10000等边界拒绝。损坏/不兼容/超限整份拒绝，不猜旧需求、不截断历史。旧快照若缺完整request等，导出会明确拒绝，而不是宣称部分数据可完整恢复。
 事务与并发：GET首个SELECT前显式BEGIN，当前行、历史及独立表同一只读快照。正文有界收取后线程池解析，同步导入在线程池写库，避免大文件处理阻塞事件循环。mutation_guard按import_key串行；新Trip/行表/历史/独立记录/来源元信息一次commit，flush或保存失败全部回滚。TripBackupImport（trip_backup_imports）新增trip_id级联主键、import_key唯一、checksum/source_trip_id/exported_at/imported_at，create_all建缺失表，不重建旧表或读取用户数据库文件。相同key/checksum重试找回同一副本，不再次创建/覆盖；不同文件复用key返回409；跨worker唯一键竞争时回滚失败副本并查询已提交副本。
@@ -717,7 +673,7 @@ HTTP：独立 Uvicorn 使用 /workspace/scoped-schedule-audit/http.db，实际 G
 实际HTTP：8045 Uvicorn只使用 /workspace/backup-audit/http.db、空地图/模型凭据；3047最终Next代理指向它。真实预览/新ID复制/同key找回/再次下载和导入/所有源报告逐字段不变/各独立页面读取、坏checksum及重复键422、预览头过期409、11 MiB代理200/超限413通过。没有备份接口mock，没有调用真实厂商。
 真实浏览器19项通过最终Next代理：下载JSON→用实际下载文件选择→真实摘要→确认导入→新ID和相同原文字节/摘要→需求/窗口/记录保留→外部来源未知/人工历史需重核→相同key找回→所有源报告完全不变→打开真实工作台持久来源提示→不自动取图→出行视图不提供未核实导航→360px无溢出。仅阻止外部网络及暂停的经验来源接口，备份和恢复/工作台/出行数据均来自本轮隔离后端；不代表真实地图/订单/支付/设备验收。
 证据：[本轮报告](/workspace/backup-audit/REPORT.md)、backend-tests.log、frontend-tests.log、typecheck.log、lint.log、build.log/build-path/build-verification.json、ui.json与11份regressions/*/ui.json、browser-summary.json、fixtures.py/json、各实际下载JSON、http-smoke.py/json、e2e.cjs/json和截图。全部样例明确隔离示例，原用户库未初始化或修改；未提交/push，云环境仅只读检查未变更配置。
-仍待：加密/整库备份、全局经验资料迁移、覆盖或合并恢复、不兼容旧历史格式升级、在线协作同步、真实服务/设备验收；完整预约HTML附件也尚未实现。下一优先补后者，继续显式选择/范围/精简与隐私边界，小红书登录继续暂停。
+仍待：加密/整库备份、全局经验资料迁移、覆盖或合并恢复、不兼容旧历史格式升级、在线协作同步、真实服务/设备验收；完整预约HTML附件也尚未实现。下一优先补后者，继续显式选择/范围/精简与隐私边界。
 
 
 ## 预约记录的可选交互HTML附件（2026-10-29，本轮最新）
@@ -728,7 +684,7 @@ HTTP：独立 Uvicorn 使用 /workspace/scoped-schedule-audit/http.db，实际 G
 隐私：预约为独立主动选择，包含名称/地点/原起止/自报状态，不受费用或地点电话/坐标字段开关伪脱敏；备注需二次选择原文，可能含个人信息或其他已关闭字段，不自动匿名化。关闭父项清子项，再开不自动恢复。既有行前核对是整趟独立项，部分日期若主动附核对清单，仍可能带其他日预约标题，界面已明确提示。完整API快照仅供页面读取，不可把未裁剪JSON当精简分享文件。
 离线：新reservations.ts按原day_index选范围、检查附件/版本/备注取得、裁记录和关联标题，再只渲染允许字段并转义；无原始JSON或用户内容入脚本。reservations-runtime.ts仅筛DOM，空状态不说无需预约，无网络/存储/定位/下单/取消/写回。打印CSS恢复全部已附行，beforeprint展开备注，afterprint恢复原详情/筛选；被省略记录无法通过筛选/打印恢复。文件状态固定为导出时，所有确认/取消均用户自报，不是厂商/支付/到访核验；接驳、安检、延误及可行性仍未知。
 页面：lib/api.ts透传两个新参数且仅显式true追加，旧调用URL不变，notes无父项时客户端也不发送。TripExport新增reservationState失效标识，预约页持有服务端状态/导出busy/错误与请求序号，保存开始/失败/刷新清artifact、释放URL但保留选项；只导出已保存数据，不带输入草稿。检查发现读取失败时原条件会卸载组件丢选择，已保持组件挂载、失败时禁生成，并补读取失败与重试浏览器回归。其他三个页面同样透传新字段，仍不承诺跨标签页同步。
-主要文件：backend/app/schemas/export.py、api/routes/exports.py、services/exports.py、新services/reservation_exports.py、tests/test_reservation_exports.py；frontend/lib/types.ts/api.ts、trip-export/options.ts/document.ts/styles.ts、新reservations.ts/reservations-runtime.ts、components/trip/trip-export.tsx/trip-export-fields.tsx、工作台/出行/复盘/预约页和相关测试；同步上下文/架构/契约/前端/路线/Agent审查/README/规范。无新表/迁移/依赖/环境变量，用户库未初始化/修改，未提交或push，小红书登录继续暂停。
+主要文件：backend/app/schemas/export.py、api/routes/exports.py、services/exports.py、新services/reservation_exports.py、tests/test_reservation_exports.py；frontend/lib/types.ts/api.ts、trip-export/options.ts/document.ts/styles.ts、新reservations.ts/reservations-runtime.ts、components/trip/trip-export.tsx/trip-export-fields.tsx、工作台/出行/复盘/预约页和相关测试；同步上下文/架构/契约/前端/路线/Agent审查/README/规范。无新表/迁移/依赖/环境变量，用户库未初始化/修改，未提交或push。
 验证：788后端passed（新增8项）、6 live deselected、1条既有Starlette/httpx弃用警告；157前端（新增7项）、类型/Lint/最终隔离生产构建/git diff --check通过。最终构建 /tmp/travel-reservation-export-final-5lgfo12a/frontend，144个app/components/lib/tests/config文件与源码逐字节一致，未重建仓库或其他运行服务器的.next。
 后端新增8项覆盖：显式附件/备注/严格允许字段和所有原报告不变，跨时区/午夜退房/已取消/未知/范围外归属，未知行程时区/日期，当前及失效关联名称，不选附件不读/非法子开关，读取期间并发修改时区/备注仍同快照，DST缺失午夜不伪安全边界，空记录及所有附件组合。新模块+原导出定向32项、最终全量788项通过。前端新增6项生成/范围/隐私/失败/XSS/打印纯逻辑与1项API父子标志测试，全量157通过。
 浏览器177项（三种宽度360/768/1440×明暗主题及无JS）覆盖默认不开/不读、精简后独立选择与子开关清除、实际下载中备注/ID排除和恶意文本转义、部分范围只剩相交项/完整跨日时间/未选关联名称不出现、未知时区/HTTP失败不发布旧文件且保留选择、保存开始/成功/失败/刷新/读取失败及重试的失效与选择保持、无未保存草稿入文件、长页面无横向溢出；离线7记录分类/状态/日期/未归属/空状态、打印全部7项/返回恢复3项筛选，部分文件只能打印3项，无JS全部可读、零网络与零未捕获异常。

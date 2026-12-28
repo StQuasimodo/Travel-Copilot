@@ -38,7 +38,7 @@
 不会推断儿童优惠、房间数或住宿晚数，适用日期仍由用户提供、未经独立核实。
 现在每类最多可录 20 笔混合票价/房型费用，分别保留出处和使用期；有未知价格时保留未知总额，已知固定明细仍预留。
 
-用户资料和费用填报均未经独立核实。自动采价、汇率换算、自动预算优化与真实小红书账号验收仍待完成。
+用户资料和费用填报均未经独立核实。自动采价、汇率换算与自动预算优化仍待完成。
 本轮验证（2026-10-29）：后端 703 项、前端 134 项，类型/Lint/隔离构建与隔离 Uvicorn 接口通过；新增日期时段编辑 121 项及原有相关 1479 项，共 1600 项浏览器断言通过；验收边界见 docs/AUDIT.md。
 
 ---
@@ -257,7 +257,7 @@ AMAP_SIGN_ENABLED=false
 不配置也能看到真实地图（默认用 OpenFreeMap 开放瓦片）。若想用高德原生底图：
 
 1. 在同一个控制台再创建一个 Key，这次**类型选择「Web端(JS API)」**。
-2. 在 Key 上配置**域名白名单**（例如 `localhost`、`127.0.0.1` 与你的生产域名），
+2. 在 Key 上配置**域名白名单**（例如 `localhost` 与 `127.0.0.1`），
    防止 Key 被其他站点盗用。
 3. 填写并切换渲染器：
 
@@ -303,11 +303,12 @@ MAP_TILE_ATTRIBUTION=
 
 ```env
 PLANNER_MAX_CANDIDATES=40          # 单次规划的候选地点上限
-EXTERNAL_API_CONCURRENCY=4         # 外部 API 并发上限
-PLAN_RATE_LIMIT_SECONDS=60         # 同一行程重复触发规划的最小间隔
+EXTERNAL_API_CONCURRENCY=2         # 外部 API 并发上限
+PLAN_RATE_LIMIT_SECONDS=3          # 同一行程重复触发规划的最小间隔（本地个人版默认 3 秒防误点）
 CACHE_POI_TTL_SECONDS=86400        # POI 详情缓存
 CACHE_ROUTE_TTL_SECONDS=1800       # 路线结果缓存
 MAP_TRAFFIC_ENABLED=false          # 实时路况默认关闭（见下）
+TRAVEL_NOTES_PROVIDER=deepseek_search # 游客经验来源：deepseek_search | fixture | disabled
 ```
 
 这些都有默认值，通常不需要改。重复点击「生成行程」会被后端拦截并提示剩余等待秒数，
@@ -317,13 +318,6 @@ MAP_TRAFFIC_ENABLED=false          # 实时路况默认关闭（见下）
 > 「如需申请，可进行商务咨询」，且仅覆盖约 40 个城市。普通个人 Key 不应假定可用，
 > 因此本应用默认关闭，并在界面与 API 中如实返回"不可用及原因"，而不是编造路况。
 > 若你已获得相应授权，可设置 `MAP_TRAFFIC_ENABLED=true`。
-
-### 小红书经验来源（可选）
-
-已接入 [xpzouying/xiaohongshu-mcp](https://github.com/xpzouying/xiaohongshu-mcp) 的只读 REST 适配器。
-启动独立服务后，设置 `TRAVEL_NOTES_PROVIDER=xiaohongshu_mcp`、`TRAVEL_NOTES_API_BASE_URL` 和后端 `TRAVEL_NOTES_API_KEY`，
-在经验页获取二维码并扫码。无需新增 MCP 框架；浏览器拿不到服务令牌和 Cookie。默认仍为明确标记的 fixture。
-完整启动、配置与当前云环境证书说明见 [小红书部署指南](deploy/xiaohongshu/README.md)。
 
 ## 使用流程
 
@@ -398,8 +392,8 @@ travel_agent/
 `AMAP_WEB_SERVICE_KEY` 或 `BAIDU_MAP_AK` 后即可启用。
 
 **Q：提示「该行程刚刚规划过」**
-这是刻意的防重复消耗机制。默认 60 秒内不允许对同一行程重复触发规划，
-可用 `PLAN_RATE_LIMIT_SECONDS` 调整。
+这是刻意的防重复误点机制。本地个人版默认 3 秒内不允许对同一行程重复触发规划，
+可在「本地设置」（`/settings`）或 `.env` 中通过 `PLAN_RATE_LIMIT_SECONDS` 调整（设为 0 则关闭）。
 
 **Q：`npm install` 卡住不动，`node_modules` 一直不出现**
 本机网络对 `registry.npmjs.org` 存在 TLS 中间人（Node 报 `DEPTH_ZERO_SELF_SIGNED_CERT`），
@@ -477,9 +471,8 @@ curl "http://127.0.0.1:8000/api/map/traffic?lng=116.40&lat=39.91"  # 路况（�
 - **不做预订与支付**，不提供机票/火车票比价。
 - **营业时间普遍缺失**：高德 POI 多数不含结构化营业时间，因此该维度校验多为提示级别。
 - **步行量为近似值**：高德步行路径规划不返回步数，步行距离由路径距离近似，且只统计已验证路段。
-- **游客经验默认是示例数据**：可显式启用小红书浏览器服务，需使用者扫码；来源内容与地点关联仍需核实。
-  详见 [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) 的调研结论与可选方案。
-- 日常使用以本机单用户为主，账号功能默认关闭。要把行程发给他人，可导出单文件交互式 HTML。
+- **游客经验支持 DeepSeek 联网搜索与手工导入**：可在 `/settings` 将 `TRAVEL_NOTES_PROVIDER` 设为 `deepseek_search`（复用 `DEEPSEEK_API_KEY` 检索公开网页攻略与避坑摘要，仍标注为参考经验而非独立核实事实），也可手工导入文本/文件/公开 HTTPS 网页作为规划参考。
+- **纯个人电脑本地单用户运行**：无需登录，数据保存在本机 SQLite，可在 `/settings` 一键管理密钥、诊断连通性与创建数据库热备份快照。要把行程发给他人，可导出单文件只读交互式 HTML。
 - **地图服务条款**。高德协议 3.5 限制存储和缓存其服务数据，而本项目会将 POI 写入 SQLite 以支持行程恢复。个人认证配额也有使用范围和有效期。[数据持久化与配额说明](docs/MAP_PROVIDERS.md)
 
 ## 文档
