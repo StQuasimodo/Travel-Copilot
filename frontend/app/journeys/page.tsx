@@ -3,10 +3,40 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { AppHeader } from '@/components/app-header';
-import { Alert, Button, Card } from '@/components/ui';
+import { Alert, Badge, Button, Card } from '@/components/ui';
 import { RecordForm } from '@/components/workspace/record-form';
 import { advancedRequest } from '@/lib/api';
 import type { Journey } from '@/lib/advanced-types';
+
+function escapeHtml(value: string): string {
+  return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
+}
+
+function downloadJourneyHtml(journey: Journey): void {
+  const stopsHtml = journey.stops
+    .map((stop, index) => {
+      const transfers = journey.transfers
+        .filter((entry) => entry.from_index === index)
+        .map(
+          (entry) =>
+            `<p class="transfer">自报城际衔接：${escapeHtml(entry.title)} · ${escapeHtml(entry.starts_at)} 至 ${escapeHtml(entry.ends_at)} (${escapeHtml(entry.timezone)})${entry.note ? ` · ${escapeHtml(entry.note)}` : ''}</p>`,
+        )
+        .join('');
+      return `<section class="stop"><h2>${index + 1}. ${escapeHtml(stop.destination)}</h2><p>天数：${stop.duration_days} 天 · 日期：${escapeHtml(stop.start_date || '日期未定')}${stop.end_date ? ` 至 ${escapeHtml(stop.end_date)}` : ''} · 状态：${escapeHtml(stop.status)}</p>${stop.anchor ? `<p class="meta">参考真实位置：${escapeHtml(stop.anchor.place_name)}（${stop.anchor.lng.toFixed(4)}, ${stop.anchor.lat.toFixed(4)} · ${escapeHtml(stop.anchor.coordinate_system)}）</p>` : '<p class="meta">该城市尚未生成真实核实行程坐标。</p>'}${transfers}</section>`;
+    })
+    .join('');
+  const warningsHtml = journey.date_warnings?.length
+    ? `<div class="warn"><strong>日期衔接提醒：</strong><ul>${journey.date_warnings.map((w) => `<li>${escapeHtml(w)}</li>`).join('')}</ul></div>`
+    : '';
+  const html = `<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><title>${escapeHtml(journey.title)} · 多城市行程汇总</title><style>body{font-family:system-ui,sans-serif;max-width:780px;margin:2rem auto;padding:0 1rem;color:#1f2937;line-height:1.6}h1{font-size:1.5rem}.stop{border:1px solid #e5e7eb;border-radius:10px;padding:1rem;margin:1rem 0}.meta{color:#6b7280;font-size:.875rem}.transfer{background:#f3f4f6;padding:.5rem .75rem;border-radius:6px;font-size:.875rem}.warn{background:#fef3c7;border:1px solid #f59e0b;border-radius:8px;padding:.75rem 1rem;margin:1rem 0}</style></head><body><h1>${escapeHtml(journey.title)}</h1><p class="meta">${escapeHtml(journey.notice)}</p>${warningsHtml}${stopsHtml}</body></html>`;
+  const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = `journey-${journey.id.slice(0, 8)}.html`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
 
 export default function JourneysPage() {
   const [journeys,setJourneys]=useState<Journey[]|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);const inFlight=useRef(false);
@@ -25,8 +55,33 @@ export default function JourneysPage() {
           await advancedRequest('/api/journeys','POST',{title:values.title,stops});await load();
         })}/></Card>
     {!journeys&&!error?<p role="status">正在读取城市行程…</p>:null}{journeys?.length===0?<p>还没有多城市旅行。</p>:null}
-    {journeys?.map(journey=><Card key={journey.id} className="space-y-4"><h2 className="text-lg font-semibold">{journey.title}</h2><ol className="space-y-3">{journey.stops.map((stop,index)=><li key={stop.id}><Link className="text-brand" href={`/trips/${encodeURIComponent(stop.id)}`}>{index+1}. {stop.destination} · {stop.duration_days}天 · {stop.start_date||'日期未定'} · 进入规划</Link>
-      {journey.transfers.filter(entry=>entry.from_index===index).map(entry=><p key={entry.from_index} className="break-words text-sm text-fg-muted">自报衔接：{entry.title} · {entry.starts_at} 至 {entry.ends_at} {entry.timezone} · {entry.note}</p>)}</li>)}</ol>
+    {journeys?.map(journey=><Card key={journey.id} className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-semibold">{journey.title}</h2>
+          <Badge tone="neutral">{journey.stops.length} 城 · 共 {journey.stops.reduce((sum, s) => sum + s.duration_days, 0)} 天</Badge>
+          {journey.date_warnings?.length ? <Badge tone="warning">{journey.date_warnings.length} 项日期提醒</Badge> : <Badge tone="success">日期衔接正常</Badge>}
+        </div>
+        <Button size="sm" variant="secondary" onClick={() => downloadJourneyHtml(journey)}>导出多城汇总 HTML</Button>
+      </div>
+      {journey.date_warnings?.length ? (
+        <Alert tone="warning" title="城际日期衔接提醒">
+          <ul className="list-disc pl-4 text-sm">{journey.date_warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
+        </Alert>
+      ) : null}
+      <ol className="space-y-3">{journey.stops.map((stop,index)=><li key={stop.id} className="space-y-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <Link className="text-brand hover:underline" href={`/trips/${encodeURIComponent(stop.id)}`}>{index+1}. {stop.destination} · {stop.duration_days}天 · {stop.start_date||'日期未定'} · 进入规划</Link>
+          {stop.anchor ? (
+            <span className="text-xs text-fg-muted">
+              （已定位：{stop.anchor.place_name} · {stop.anchor.lng.toFixed(3)}, {stop.anchor.lat.toFixed(3)}）
+            </span>
+          ) : (
+            <span className="text-xs text-fg-subtle">（尚无真实核实坐标）</span>
+          )}
+        </div>
+        {journey.transfers.filter(entry=>entry.from_index===index).map(entry=><p key={entry.from_index} className="break-words text-sm text-fg-muted">自报衔接：{entry.title} · {entry.starts_at} 至 {entry.ends_at} {entry.timezone} · {entry.note}</p>)}
+      </li>)}</ol>
       <p className="text-sm text-fg-muted">{journey.notice}</p><Button size="sm" variant="secondary" disabled={busy} onClick={()=>void run(async()=>{await advancedRequest(`/api/journeys/${journey.id}`,'DELETE');await load();})}>移除分组（保留子行程）</Button><details><summary>添加或修改跨城衔接备忘</summary><div className="pt-3"><RecordForm busy={busy} label="保存衔接记录" fields={[{key:'from_index',label:'第几个城市段之后（从1开始）',type:'number',min:1,max:journey.stops.length-1,value:'1'},
         {key:'title',label:'班次或衔接名称'},{key:'starts_at',label:'出发当地时间',type:'datetime-local'},{key:'ends_at',label:'到达时间（同一所选时区）',type:'datetime-local'},
         {key:'timezone',label:'IANA时区',value:'Asia/Shanghai'},{key:'note',label:'接驳说明',required:false}]} onSubmit={values=>void run(async()=>{await advancedRequest(`/api/journeys/${journey.id}/transfer`,'PUT',{...values,from_index:Number(values.from_index)-1,revision:journey.revision});await load();})}/></div></details>

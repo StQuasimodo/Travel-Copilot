@@ -10,7 +10,10 @@ export interface Conversation { id:string; revision:number; stale:boolean; ready
 export interface AgentReport { conversations:Conversation[]; jobs:AgentJob[] }
 export interface ShareEntry { id:string; revoked:boolean; expires_at:string }
 export interface ShareCreated { id:string; path:string; expires_at:string }
-export interface Journey { id:string; title:string; stops:TripSummary[]; revision:number;
+export interface JourneyStop extends TripSummary {
+  anchor?: { lng: number; lat: number; coordinate_system: string; place_name: string } | null;
+}
+export interface Journey { id:string; title:string; stops:JourneyStop[]; revision:number; date_warnings?:string[];
   transfers:Array<{ from_index:number; title:string; starts_at:string; ends_at:string; timezone:string; note:string }>; notice:string }
 export interface OfflineWorkfile { format:string; schema_version:1; key:string; trip_id:string; baseline:Record<string,string>;
   detail:TripDetail; execution:{items:Array<{day_index:number;activity_key:string;completed:boolean}>}; recap:{reflection:string} }

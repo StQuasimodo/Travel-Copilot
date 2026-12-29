@@ -74,7 +74,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
   const {
     operationBusy, detailOpen, detailFocusRequest, detail,
     versionHistory, loading, error, notice, setNotice,
-    selectedKey, panelCollapsed, busyKey, planning, budgetReport,
+    selectedKey, panelCollapsed, busyKey, planning, planProgress, budgetReport,
     preflightLoading, scheduleReport, scheduleLoading, scheduleError, budgetLoading,
     exporting, exportError, budgetError, budgetMessage, requirementReview,
     checkingRequirements, requirementError, setReloadToken, mobileMode, setMobileMode,
@@ -263,7 +263,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
               </div>
             </header>
 
-            {isEmpty ? <><WorkspaceStatus detail={detail} notice={notice} planning={planning} onDismiss={() => setNotice(null)} />{editControls}</> : null}
+            {isEmpty ? <><WorkspaceStatus detail={detail} notice={notice} planning={planning} planProgress={planProgress} onDismiss={() => setNotice(null)} />{editControls}</> : null}
 
             {/* 手机端三模式切换。放在这里是因为它控制的是下方工作台区域，
                 放在页头会让人以为切换的是整页。 */}
@@ -442,7 +442,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
 
                     {/* 面板主体：按 workbenchTab 切换，桌面端在这里独立滚动 */}
                     <div className="scrollbar-slim min-h-0 flex-1 space-y-3 overflow-y-auto px-3.5 py-2.5" data-itinerary-scroll>
-                      <WorkspaceStatus compact detail={detail} notice={notice} planning={planning} onDismiss={() => setNotice(null)} />
+                      <WorkspaceStatus compact detail={detail} notice={notice} planning={planning} planProgress={planProgress} onDismiss={() => setNotice(null)} />
 
                       {workbenchTab === 'itinerary' ? (
                         <>

@@ -586,4 +586,19 @@ export const commitReplacement = (tripId: string, candidateId: string) =>
     body: { candidate_id: candidateId },
   });
 
+export interface PlanProgress {
+  active: boolean;
+  run_id: string | null;
+  phase: string;
+  step_index: number;
+  total_steps: number;
+  label: string;
+  map_requests: number;
+  llm_requests: number;
+  elapsed_ms: number;
+}
+
+export const getPlanProgress = (tripId: string) =>
+  request<PlanProgress>(`/trips/${encodeURIComponent(tripId)}/plan-progress`);
+
 export const getTravelNotesStatus = () => request<TravelNotesStatus>('/travel-notes/status');

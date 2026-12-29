@@ -373,6 +373,17 @@ class ReorderDayRequest(BaseModel):
     ordered_keys: list[str] = Field(min_length=1, max_length=40)
 
 
+@router.get(
+    "/{trip_id}/plan-progress",
+    summary="查询当前行程正在执行的规划阶段进度（内存只读）",
+)
+def read_plan_progress(trip_id: str, session: SessionDep) -> dict[str, object]:
+    _load_trip(session, trip_id)
+    from app.services.planner.runtime import get_plan_progress
+
+    return get_plan_progress(trip_id)
+
+
 @router.post(
     "/{trip_id}/duplicate",
     response_model=TripDetail,

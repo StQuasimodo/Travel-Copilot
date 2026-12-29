@@ -1,13 +1,60 @@
-from datetime import timedelta
+from datetime import date, timedelta
 
 from fastapi import APIRouter
 
 from app.api.dependencies import SessionDep
 from app.core.errors import AppError, ErrorCode, NotFoundError
 from app.repositories import trips, workspace
+from app.schemas.enums import Confidence
 from app.schemas.workspace import JourneyInput, TransferInput
 
 router = APIRouter(prefix="/journeys", tags=["journeys"])
+
+
+def _extract_anchor(detail) -> dict | None:
+    """取该城市子行程首个真实核实地点坐标作为城市位置锚点；无真实坐标时返回 None。"""
+    for day in detail.itinerary.days:
+        for activity in day.activities:
+            place = activity.place
+            if (
+                place is not None
+                and place.confidence == Confidence.VERIFIED
+                and place.provider.value in {"amap", "baidu", "huawei"}
+                and place.location.is_usable
+            ):
+                return {
+                    "lng": place.location.lng,
+                    "lat": place.location.lat,
+                    "coordinate_system": place.coordinate_system.value,
+                    "place_name": place.name,
+                }
+    return None
+
+
+def _build_date_warnings(stops: list[dict]) -> list[str]:
+    warnings: list[str] = []
+    for idx in range(len(stops) - 1):
+        curr = stops[idx]
+        nxt = stops[idx + 1]
+        c_end = curr.get("end_date")
+        n_start = nxt.get("start_date")
+        if not c_end or not n_start:
+            continue
+        try:
+            d_end = date.fromisoformat(str(c_end))
+            d_start = date.fromisoformat(str(n_start))
+        except ValueError:
+            continue
+        gap = (d_start - d_end).days
+        if gap < 0:
+            warnings.append(
+                f"第 {idx + 1} 段（{curr['destination']} 结束于 {c_end}）与第 {idx + 2} 段（{nxt['destination']} 开始于 {n_start}）日期重叠。"
+            )
+        elif gap > 1:
+            warnings.append(
+                f"第 {idx + 1} 段（{curr['destination']}）与第 {idx + 2} 段（{nxt['destination']}）之间存在 {gap - 1} 天未安排空档。"
+            )
+    return warnings
 
 
 def serialize(row, session) -> dict:
@@ -15,12 +62,16 @@ def serialize(row, session) -> dict:
     for identity in row.stops:
         trip = trips.get_trip(session, identity)
         if trip is not None:
-            stops.append(trips.build_trip_detail(session, trip).summary.model_dump(mode="json"))
+            detail = trips.build_trip_detail(session, trip)
+            summary = detail.summary.model_dump(mode="json")
+            summary["anchor"] = _extract_anchor(detail)
+            stops.append(summary)
     return {
         "id": row.id,
         "title": row.title,
         "stops": stops,
         "transfers": row.transfers,
+        "date_warnings": _build_date_warnings(stops),
         "revision": row.revision,
         "notice": "跨城交通为手工记录，未核实票务、接驳或可行性。每个城市段单独规划。",
     }

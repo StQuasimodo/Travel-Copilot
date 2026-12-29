@@ -521,4 +521,9 @@ date_intervals用IANA行程时区将已确定日历的00:00至次日00:00转UTC�
 - **已移除公网 Web 模块**：彻底移除多用户账号与成员权限（`accounts`、`AccountMiddleware`、`current_actor`）、在线只读分享（`shares`、`/s/[token]`）、离线编辑补丁同步（`offline`、`offline-workfile.ts`）与整工作区归档（`workspace_archive`、`/workspace-backup`）。SQLite 历史表定义保留在 `models.py` 中，确保旧本地数据库无损启动。
 - **保留与新增后端路由**：`workspace`、`agent`、`replacement`、`extraction`、`journeys`、`saved_places`、`settings`（`/api/settings` 本地配置与 SQLite 热备份快照）。`travel_notes` 新增 `deepseek_search` 适配器（复用 `DEEPSEEK_API_KEY` 调用 `/v1/tools/search`，带 TTL/LRU 缓存与超时保护）。
 - **本地个人版放宽限制**：`PLAN_RATE_LIMIT_SECONDS` 默认 3 秒（防误点）；`IMPORT_ALLOWED_HOSTS` 默认留空以放行任意公开 HTTPS 网页（仍严格拦截内网/保留 IP、凭据链接与重定向）。
-- **前端整合**：服务端状态统一走 `lib/api.ts`。新增 `/settings` 可视化本地设置页（密钥脱敏写入 `.env`、一键连通性诊断、SQLite 快照备份）；主工作台 `/trips/[id]` 左侧悬浮面板整合为「行程 / 核对 / 预算 / 工具与导出」四标签切换，同时保留各子页面路由。原只读离线交互式 HTML 与浏览器端 Web Crypto（AES-256-GCM）单趟加密备份保持不变。
+- **前端整合**：服务端状态统一走 `lib/api.ts`。新增 `/settings` 可视化本地设置页（密钥脱敏写入 `.env`、一键连通性诊断、SQLite 快照备份与下载、API 用量与缓存统计看板）；主工作台 `/trips/[id]` 左侧悬浮面板整合为「行程 / 核对 / 预算 / 工具与导出」四标签切换，同时保留各子页面路由。原只读离线交互式 HTML 与浏览器端 Web Crypto（AES-256-GCM）单趟加密备份保持不变。
+- **Phase A–D 个人本地版功能补齐（2026-12-28）**：
+  - **Windows 本地 PDF 提取与用量看板**：引入轻量纯 Python `pypdf` 替代 Linux `pdftotext/prlimit` 实现 Windows 原生 PDF 前 20 页提取；新增 `GET /api/settings/usage` 聚合 `ApiUsage` 调用/Token/缓存命中率，新增 `GET /api/settings/backups/{filename}` 安全下载快照。
+  - **工作台高频编辑与拖拽**：新增 `POST /api/trips/{id}/duplicate` 单事务复制行程副本、`PATCH /api/trips/{id}/activities/{key}` 调整停留时长与个人备注并重排校验、`POST /api/trips/{id}/days/{day_index}/reorder` 支持原生 HTML5 当日拖拽重排与跨日拖拽移动。
+  - **周边餐厅替换与收藏夹联动**：新增 `POST /api/trips/{id}/replacement/meals` 围绕当前/相邻景点坐标检索周边真实餐厅候选（提交复用 `/replacement/commit`）；`/saved` 支持多选批量预填 `/trips/new`，工作台顶部搜索框新增「收藏」模式一键设为必去。
+  - **规划实时进度与多城市增强**：`runtime.py` 按 `trip_id` 跟踪内存阶段进度并暴露只读 `GET /api/trips/{id}/plan-progress`，前端规划期间轮询展示步骤条；`/api/journeys` 自动生成城际日期衔接提醒（`date_warnings`）与真实位置锚点（`anchor`），前端支持导出多城汇总只读离线 HTML。

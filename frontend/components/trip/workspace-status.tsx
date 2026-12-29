@@ -1,4 +1,5 @@
 import { Alert, Button } from '@/components/ui';
+import type { PlanProgress } from '@/lib/api';
 import { planningNotice } from '@/lib/planning-notices';
 import type { TripDetail } from '@/lib/types';
 
@@ -10,11 +11,14 @@ export interface WorkspaceNotice {
   fields?: { field: string; message: string }[];
 }
 
-export function WorkspaceStatus({ detail, notice, planning, onDismiss, compact = false }: {
-  detail: TripDetail; notice: WorkspaceNotice | null; planning: boolean; onDismiss: () => void; compact?: boolean;
+export function WorkspaceStatus({ detail, notice, planning, planProgress, onDismiss, compact = false }: {
+  detail: TripDetail; notice: WorkspaceNotice | null; planning: boolean; planProgress?: PlanProgress | null; onDismiss: () => void; compact?: boolean;
 }) {
   const samplePlaces = detail.itinerary.days.some(day => day.activities.some(activity => activity.place && (activity.place.provider === 'none' || activity.place.source === 'fixture')));
   if (compact && !detail.degraded.length && !notice && !planning) return null;
+  const stepPct = planProgress && planProgress.total_steps > 0
+    ? Math.min(100, Math.max(8, Math.round((planProgress.step_index / planProgress.total_steps) * 100)))
+    : 12;
   return <div className="workspace-status space-y-2">
     {!compact && (detail.is_sample_notes || samplePlaces) ? <p className="inline-flex items-center gap-1 text-[10px] text-warning-fg"><span className="size-1.5 rounded-pill bg-warning" aria-hidden />{samplePlaces ? '示例地点' : ''}{samplePlaces && detail.is_sample_notes ? '与' : ''}{detail.is_sample_notes ? '示例经验' : ''} · 非真实数据</p> : null}
     {detail.degraded.length ? <details className="workspace-disclosures text-[11px]">
@@ -27,6 +31,32 @@ export function WorkspaceStatus({ detail, notice, planning, onDismiss, compact =
       <p>{notice.message}</p>{notice.hint ? <p>{notice.hint}</p> : null}
       {notice.fields?.length ? <ul className="list-disc pl-4">{notice.fields.map(field => <li key={field.field}>{field.field}：{field.message}</li>)}</ul> : null}
     </Alert> : null}
-    {planning ? <p role="status" className="rounded-lg bg-brand-soft p-3 text-[12px] text-brand">正在等待规划结果，可能需要几分钟。结果返回后会更新行程。</p> : null}
+    {planning ? (
+      <div role="status" className="space-y-2 rounded-lg border border-brand/20 bg-brand-soft/70 p-3 text-[12px] text-brand-strong">
+        <div className="flex items-center justify-between gap-2">
+          <span className="font-medium">
+            {planProgress?.active
+              ? `${planProgress.step_index}/${planProgress.total_steps} · ${planProgress.label}`
+              : '正在启动规划流程，请稍候…'}
+          </span>
+          {planProgress?.active ? (
+            <span className="tabular text-[11px] text-fg-muted">
+              {(planProgress.elapsed_ms / 1000).toFixed(1)}s
+            </span>
+          ) : null}
+        </div>
+        <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface">
+          <div
+            className="h-full rounded-full bg-brand transition-all duration-300"
+            style={{ width: `${stepPct}%` }}
+          />
+        </div>
+        {planProgress?.active ? (
+          <p className="text-[11px] text-fg-muted">
+            已发起地图调用 {planProgress.map_requests} 次 · 模型调用 {planProgress.llm_requests} 次（结果返回后自动更新）
+          </p>
+        ) : null}
+      </div>
+    ) : null}
   </div>;
 }

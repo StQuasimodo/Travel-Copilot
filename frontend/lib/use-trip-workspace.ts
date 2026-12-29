@@ -4,7 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { scrollBehavior } from '@/lib/motion';
 import type { WorkspaceNotice as Notice } from '@/components/trip/workspace-status';
 import type { WorkspaceMode } from '@/components/trip/mobile-workspace-tabs';
-import { ApiError, commitReplacement, deleteActivity, duplicateTrip, getActiveMapConfig, getTrip, lockActivity, moveActivity, planTrip, reorderDay, searchMealAlternatives, setTripDates, restoreVersion, reviewRequirements, getBudget, saveBudget, getTripExport, getPreflight, savePreflight, getSchedule, scheduleActivity, updateActivity, type MealCandidate } from '@/lib/api';
+import { ApiError, commitReplacement, deleteActivity, duplicateTrip, getActiveMapConfig, getPlanProgress, getTrip, lockActivity, moveActivity, planTrip, reorderDay, searchMealAlternatives, setTripDates, restoreVersion, reviewRequirements, getBudget, saveBudget, getTripExport, getPreflight, savePreflight, getSchedule, scheduleActivity, updateActivity, type MealCandidate, type PlanProgress } from '@/lib/api';
 import { usePlanVersions } from '@/lib/use-plan-versions';
 import { preflightContext } from '@/lib/preflight';
 import type { ActiveMapConfig, Activity, PreflightItem, PreflightReport, PlanRequestPayload, PlanTrigger, ReplanResponse, TripDetail, RestoreVersionPayload, RequirementReview, BudgetReport, SaveBudgetPayload, TripExportSnapshot, ScheduleReport, SchedulePayload } from '@/lib/types';
@@ -77,6 +77,7 @@ export function useTripWorkspace(tripId: string) {
   const [committingCandidateId, setCommittingCandidateId] = useState<string | null>(null);
   const [mealCandidates, setMealCandidates] = useState<{ activityKey: string; notice: string; items: MealCandidate[] } | null>(null);
   const [planning, setPlanning] = useState(false);
+  const [planProgress, setPlanProgress] = useState<PlanProgress | null>(null);
   const [savingDates, setSavingDates] = useState(false);
   const [budgetReport, setBudgetReport] = useState<BudgetReport | null>(null);
   const [preflightState, setPreflightState] = useState<{ context: string; report: PreflightReport | null; error: string | null; message: string | null } | null>(null);
@@ -162,6 +163,28 @@ export function useTripWorkspace(tripId: string) {
     const node = document.getElementById(`activity-${selectedKey}`);
     if (node?.getClientRects().length) node.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' });
   }, [selectedKey]);
+
+  // 规划进行中轻量轮询阶段进度，结束立即停止
+  useEffect(() => {
+    if (!planning || !tripId) {
+      setPlanProgress(null);
+      return;
+    }
+    let active = true;
+    const poll = () => {
+      void getPlanProgress(tripId)
+        .then((data) => {
+          if (active) setPlanProgress(data);
+        })
+        .catch(() => undefined);
+    };
+    poll();
+    const timer = setInterval(poll, 800);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+  }, [planning, tripId]);
 
   const applyReplanResponse = useCallback((response: ReplanResponse, title: string) => {
     setDetail(response.detail);
@@ -656,7 +679,7 @@ export function useTripWorkspace(tripId: string) {
   return {
     operationBusy, toolsRef, detailOpen, detailFocusRequest, detail,
     versionHistory, loading, error, notice, setNotice,
-    selectedKey, panelCollapsed, busyKey, planning, budgetReport,
+    selectedKey, panelCollapsed, busyKey, planning, planProgress, budgetReport,
     preflightLoading, scheduleReport, scheduleLoading, scheduleError, budgetLoading,
     exporting, exportError, budgetError, budgetMessage, requirementReview,
     checkingRequirements, requirementError, setReloadToken, mobileMode, setMobileMode,
