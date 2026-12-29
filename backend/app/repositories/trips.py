@@ -957,8 +957,9 @@ def build_request(trip: Trip) -> TravelRequest:
     )
 
 
-def build_summary(session: Session, trip: Trip) -> TripSummary:
-    itinerary = build_itinerary(session, trip)
+def build_summary(session: Session, trip: Trip, *, itinerary: Itinerary | None = None) -> TripSummary:
+    if itinerary is None:
+        itinerary = build_itinerary(session, trip)
     known_costs = [
         day.summary.estimated_cost
         for day in itinerary.days
@@ -1022,7 +1023,7 @@ def build_trip_detail(
             feature='backup_imported', reason='此行程从备份文件导入；导入时未重新核实外部数据。',
             hint='文件中的来源声明不代表本机核验；请按当前来源标记核对地点、路线、报价及人工记录。')]
     return TripDetail(
-        summary=build_summary(session, trip),
+        summary=build_summary(session, trip, itinerary=itinerary),
         request=build_request(trip),
         preferences=build_preferences(trip),
         itinerary=itinerary,

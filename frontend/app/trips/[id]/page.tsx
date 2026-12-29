@@ -56,7 +56,11 @@ export default function TripWorkspacePage() {
 
 function TripWorkspaceContent({ tripId }: { tripId: string }) {
   const router = useRouter();
-  const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>('itinerary');
+  const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>(() => {
+    if (typeof window === 'undefined') return 'itinerary';
+    const raw = new URLSearchParams(window.location.search).get('tab');
+    return raw === 'preflight' || raw === 'budget' || raw === 'tools' ? raw : 'itinerary';
+  });
   const [dropDayIndex, setDropDayIndex] = useState<number | null>(null);
   const [duplicating, setDuplicating] = useState(false);
 

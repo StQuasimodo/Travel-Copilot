@@ -167,6 +167,7 @@ export default function LibraryPage() {
               </div>
 
               <div className="flex shrink-0 flex-wrap gap-3">
+                <Link href="/journeys" className={SECONDARY_LINK_CLASSES}>多城市旅行</Link>
                 <Link href="/trips/backup" className={SECONDARY_LINK_CLASSES}>导入行程备份</Link>
                 <Link href="/trips/new" className={PRIMARY_LINK_CLASSES}>
                   <Plus className="size-4" aria-hidden />

@@ -161,6 +161,16 @@ def convert_path(
     return converted
 
 
+def haversine_meters(lng1: float, lat1: float, lng2: float, lat2: float) -> float:
+    """两点间球面直线距离（米），仅用于排序、折返检测或展示参考，严禁替代实际交通距离。"""
+    from math import asin, cos, radians, sin, sqrt
+
+    rlat1, rlon1, rlat2, rlon2 = map(radians, (lat1, lng1, lat2, lng2))
+    dlat, dlon = rlat2 - rlat1, rlon2 - rlon1
+    h = sin(dlat / 2) ** 2 + cos(rlat1) * cos(rlat2) * sin(dlon / 2) ** 2
+    return 2.0 * 6371000.0 * asin(sqrt(min(1.0, h)))
+
+
 __all__ = [
     "bd09_to_gcj02",
     "bd09_to_wgs84",
@@ -168,6 +178,7 @@ __all__ = [
     "convert_path",
     "gcj02_to_bd09",
     "gcj02_to_wgs84",
+    "haversine_meters",
     "out_of_china",
     "wgs84_to_bd09",
     "wgs84_to_gcj02",
