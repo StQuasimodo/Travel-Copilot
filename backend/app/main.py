@@ -21,7 +21,6 @@ from app.api.routes import config as config_routes
 from app.api.routes import health as health_routes
 from app.api.routes import map as map_routes, images as image_routes
 from app.api.routes import places as place_routes
-from app.api.routes import routes as route_routes
 from app.api.routes import trips as trip_routes
 from app.api.routes import travel_notes as travel_notes_routes
 from app.api.routes import experiences as experience_routes
@@ -166,7 +165,6 @@ def create_app() -> FastAPI:
     app.include_router(reservation_routes.router, prefix="/api")
     app.include_router(backup_routes.router, prefix="/api")
     app.include_router(place_routes.router, prefix="/api")
-    app.include_router(route_routes.router, prefix="/api")
     app.include_router(config_routes.router, prefix="/api")
     # 地图 Provider 架构的对外入口（配置 / 能力 / 诊断 / 路线 / 路况 / 地理编码）
     app.include_router(map_routes.router, prefix="/api")

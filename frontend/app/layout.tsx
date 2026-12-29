@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from 'next';
 
-import { MobileTabBar } from '@/components/mobile-tab-bar';
 import { NavRail } from '@/components/nav-rail';
 import { THEME_INIT_SCRIPT } from '@/lib/theme';
 
@@ -33,12 +32,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
       </head>
       <body className="min-h-screen antialiased">
-        {/* 桌面端左侧图标栏：固定定位，内容区在 md 以上让出 64px */}
         <NavRail />
-        {/* 手机端底部标签栏是固定定位的，这里预留出它的高度，
-            避免最后一段内容被遮挡 */}
-        <div className="app-shell pb-[var(--mobile-nav-height)] md:pb-0">{children}</div>
-        <MobileTabBar />
+        <div className="app-shell">{children}</div>
       </body>
     </html>
   );

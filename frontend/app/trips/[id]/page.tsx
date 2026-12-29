@@ -3,7 +3,7 @@
 /** 地图、日期与详情共享控制器；所有修改保留原有后端校验和并发守卫。 */
 import Link from 'next/link';
 import dynamic from 'next/dynamic';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { Copy, MapPinned, RefreshCw, Sparkles } from 'lucide-react';
 import { AppHeader } from '@/components/app-header';
@@ -26,8 +26,6 @@ import { DayExperiencePanel } from '@/components/trip/day-experience-panel';
 import { IssuesPanel } from '@/components/trip/issues-panel';
 import { PlanReview } from '@/components/trip/plan-review';
 import { MealPlanPanel } from '@/components/trip/meal-plan-panel';
-import { MobileTripDrawer } from '@/components/trip/mobile-trip-drawer';
-import { MobileWorkspaceTabs } from '@/components/trip/mobile-workspace-tabs';
 import { OverviewPanel } from '@/components/trip/overview-panel';
 import { Alert, Badge, Button, EmptyState, LoadingState } from '@/components/ui';
 import { formatDateRange, formatDateTime } from '@/lib/format';
@@ -58,26 +56,17 @@ export default function TripWorkspacePage() {
 
 function TripWorkspaceContent({ tripId }: { tripId: string }) {
   const router = useRouter();
-  const [desktop, setDesktop] = useState(false);
-  const [hasOpenedMap, setHasOpenedMap] = useState(false);
   const [workbenchTab, setWorkbenchTab] = useState<WorkbenchTab>('itinerary');
   const [dropDayIndex, setDropDayIndex] = useState<number | null>(null);
   const [duplicating, setDuplicating] = useState(false);
 
-  useEffect(() => {
-    const breakpoint = window.matchMedia('(min-width: 768px)');
-    const update = () => setDesktop(breakpoint.matches);
-    update();
-    breakpoint.addEventListener('change', update);
-    return () => breakpoint.removeEventListener('change', update);
-  }, []);
   const {
     operationBusy, detailOpen, detailFocusRequest, detail,
     versionHistory, loading, error, notice, setNotice,
     selectedKey, panelCollapsed, busyKey, planning, planProgress, budgetReport,
     preflightLoading, scheduleReport, scheduleLoading, scheduleError, budgetLoading,
     exporting, exportError, budgetError, budgetMessage, requirementReview,
-    checkingRequirements, requirementError, setReloadToken, mobileMode, setMobileMode,
+    checkingRequirements, requirementError, setReloadToken,
     handlePlanRequest, handleSaveDates, handleRegenerate, handleLoadBudget, handleBudgetPlan,
     handleSaveBudget, handleReviewRequirements, handleClarifiedPlan, handleRestoreVersion, handleSelectActivity,
     closeDetails, handleSelectDay, handleDeleteActivity, handleMoveActivity,
@@ -86,12 +75,11 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
     days, safeDayIndex, selectedDay, selectedDayActivities,
     selectedActivity, isEmpty, readonly, mutationBlocked, currentPreflight,
     handleLoadSchedule, handleSchedule, handleLoadPreflight, handleCheckPreflight, handleLocatePreflight,
-    handlePrepareExport, mealReplaceBlockedReason, showTimeline, showExperience, hideMapOnMobile,
-    selectedDayEvidenceCount,
+    handlePrepareExport, mealReplaceBlockedReason,
   } = useTripWorkspace(tripId);
 
   const toolControls = detail ? (
-    <div className={cn('space-y-3', mobileMode !== 'itinerary' && 'hidden md:block')}>
+    <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         {!isEmpty ? <Link href={`/trips/${encodeURIComponent(tripId)}/go`} className={SECONDARY_LINK_CLASSES}>打开出行视图</Link> : null}
         <Link href={`/trips/${encodeURIComponent(tripId)}/recap`} className={SECONDARY_LINK_CLASSES}>出行复盘与实付账本</Link>
@@ -217,7 +205,6 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                  * 目的地、日期、人数都已在面板头部重复呈现。
                  */
                 !isEmpty && 'hidden',
-                mobileMode === 'map' && 'hidden md:flex',
               )}
             >
               <div className="min-w-0 space-y-1">
@@ -261,17 +248,6 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
 
             {isEmpty ? <><WorkspaceStatus detail={detail} notice={notice} planning={planning} planProgress={planProgress} onDismiss={() => setNotice(null)} />{toolControls}</> : null}
 
-            {/* 手机端三模式切换。放在这里是因为它控制的是下方工作台区域，
-                放在页头会让人以为切换的是整页。 */}
-            <MobileWorkspaceTabs
-              mode={mobileMode}
-              onChange={mode => {
-                if (mode === 'map') setHasOpenedMap(true);
-                setMobileMode(mode);
-              }}
-              experienceCount={selectedDayEvidenceCount}
-            />
-
             {isEmpty ? (
               <EmptyState
                 icon={<MapPinned className="size-9" />}
@@ -313,19 +289,13 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                 )}
               >
                 <button type="button" className="panel-toggle glass-panel-solid" onClick={() => window.dispatchEvent(new Event('toggle-planner-panel'))}>{panelCollapsed ? '展开行程' : '收起行程'} <span aria-hidden>{panelCollapsed ? '⌄' : '⌃'}</span></button>
-                <div
-                  id="workspace-panel-map" role="tabpanel" aria-labelledby="workspace-tab-map"
-                  className={cn(
-                    'order-1 mobile-map-layer',
-                    hideMapOnMobile && 'hidden md:block',
-                  )}
-                >
-                  {desktop || hasOpenedMap ? <MapCanvasLayer
+                <div id="workspace-panel-map" className="order-1 mobile-map-layer">
+                  <MapCanvasLayer
                     activities={selectedDayActivities}
                     selectedKey={selectedKey}
                     onSelectActivity={handleSelectActivity}
-                    compactNotice={mobileMode === 'map'}
-                  /> : null}
+                    compactNotice={false}
+                  />
                 </div>
 
                 {selectedActivity?.place ? (
@@ -351,7 +321,6 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                     // 收起后彻底移出布局，让地图拿到全部宽度
                     panelCollapsed && 'md:hidden',
                     detailOpen && selectedActivity?.place && 'md:max-xl:hidden',
-                    mobileMode === 'map' && 'hidden md:block',
                   )}
                 >
                   <div className="glass-panel itinerary-panel flex flex-col overflow-hidden rounded-panel md:h-full">
@@ -443,11 +412,8 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                       {workbenchTab === 'itinerary' ? (
                         <>
                           <div
-                            id="workspace-panel-itinerary" role="tabpanel" aria-labelledby="workspace-tab-itinerary"
-                            className={cn(
-                              planning && 'pointer-events-none opacity-60',
-                              !showTimeline && 'hidden md:block',
-                            )}
+                            id="workspace-panel-itinerary"
+                            className={cn(planning && 'pointer-events-none opacity-60')}
                             aria-busy={planning || undefined}
                           >
                             {selectedDay ? (
@@ -475,7 +441,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                           </div>
 
                           {selectedDay ? (
-                            <div id="workspace-panel-experience" role="tabpanel" aria-labelledby="workspace-tab-experience" className={cn(!showExperience && 'hidden md:block')}>
+                            <div id="workspace-panel-experience">
                               <DayExperiencePanel day={selectedDay} />
                             </div>
                           ) : null}
@@ -489,10 +455,9 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                             replacingKey={replacingMealKey}
                             committingCandidateId={committingCandidateId}
                             replaceBlockedReason={mealReplaceBlockedReason}
-                            className={cn(!showTimeline && 'hidden md:block')}
                           />
 
-                          <div className={cn(!showTimeline && 'hidden md:block')}>
+                          <div>
                             <IssuesPanel
                               issues={detail.issues}
                               selectedDayIndex={safeDayIndex}
@@ -567,7 +532,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                         </div>
                       ) : null}
                     </div>
-                    <div className={cn(mobileMode !== 'itinerary' && 'hidden md:block')}>
+                    <div>
                       <TripAiComposer
                         key={tripId}
                         dayIndex={safeDayIndex}
@@ -584,51 +549,6 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
             <p className="pt-1 text-[12px] leading-relaxed text-fg-muted md:sr-only">
               {describeDataSource(detail)}
             </p>
-
-            {mobileMode === 'map' && selectedDay ? (
-              <MobileTripDrawer
-                covered={detailOpen}
-                title={`第 ${safeDayIndex + 1} 天 · ${selectedDayActivities.filter((a) => a.place !== null).length} 个地点`}
-                subtitle={`${selectedDay.activities.length} 个活动 · 点条目可在地图上高亮`}
-              >
-                <ol className="space-y-1">
-                  {selectedDayActivities
-                    .filter((activity) => activity.place !== null)
-                    .map((activity, index) => (
-                      <li key={activity.key}>
-                        <button
-                          type="button"
-                          onClick={event => handleSelectActivity(activity.key, event.detail === 0)}
-                          className={cn(
-                            'flex w-full items-baseline gap-2 rounded-md px-2 py-2 text-left text-[13px] transition-colors',
-                            selectedKey === activity.key
-                              ? 'bg-brand text-brand-fg'
-                              : 'text-fg hover:bg-surface-2',
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'tabular w-4 shrink-0',
-                              selectedKey === activity.key ? 'text-brand-fg/70' : 'text-fg-subtle',
-                            )}
-                          >
-                            {index + 1}
-                          </span>
-                          <span
-                            className={cn(
-                              'tabular shrink-0',
-                              selectedKey === activity.key ? 'text-brand-fg/80' : 'text-fg-muted',
-                            )}
-                          >
-                            {activity.start_time}
-                          </span>
-                          <span className="min-w-0 flex-1 truncate">{activity.title}</span>
-                        </button>
-                      </li>
-                    ))}
-                </ol>
-              </MobileTripDrawer>
-            ) : null}
           </>
         ) : null}
       </main>

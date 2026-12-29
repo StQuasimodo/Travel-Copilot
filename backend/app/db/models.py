@@ -536,37 +536,6 @@ class TripReservation(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
 
 
-class WorkspaceAccount(Base):
-    __tablename__ = 'workspace_accounts'
-    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    username: Mapped[str] = mapped_column(String(60), unique=True)
-    password_hash: Mapped[str] = mapped_column(String(300))
-    is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
-
-
-class WorkspaceSession(Base):
-    __tablename__ = 'workspace_sessions'
-    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
-    account_id: Mapped[str] = mapped_column(ForeignKey('workspace_accounts.id', ondelete='CASCADE'), index=True)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-
-
-class TripMember(Base):
-    __tablename__ = 'trip_members'
-    __table_args__ = (UniqueConstraint('trip_id', 'account_id'),)
-    id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), index=True)
-    account_id: Mapped[str] = mapped_column(ForeignKey('workspace_accounts.id', ondelete='CASCADE'), index=True)
-    role: Mapped[str] = mapped_column(String(10))
-
-
-class ExperienceOwner(Base):
-    __tablename__ = 'experience_owners'
-    experience_id: Mapped[str] = mapped_column(ForeignKey('imported_experiences.id', ondelete='CASCADE'), primary_key=True)
-    account_id: Mapped[str] = mapped_column(ForeignKey('workspace_accounts.id', ondelete='CASCADE'), index=True)
-
-
 class AgentConversation(Base):
     __tablename__ = 'agent_conversations'
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
@@ -604,41 +573,15 @@ class TripWorkspace(Base):
 class TripJourney(Base):
     __tablename__ = 'trip_journeys'
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    owner_id: Mapped[str | None] = mapped_column(ForeignKey('workspace_accounts.id', ondelete='CASCADE'), nullable=True)
     title: Mapped[str] = mapped_column(String(120))
     stops: Mapped[list] = mapped_column(JSON)
     transfers: Mapped[list] = mapped_column(JSON, default=list)
     revision: Mapped[int] = mapped_column(Integer, default=1)
 
 
-class PublicTripShare(Base):
-    __tablename__ = 'public_trip_shares'
-    token_hash: Mapped[str] = mapped_column(String(64), primary_key=True)
-    id: Mapped[str] = mapped_column(String(32), default=_uuid, unique=True)
-    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), index=True)
-    snapshot: Mapped[dict] = mapped_column(JSON)
-    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    revoked: Mapped[bool] = mapped_column(Boolean, default=False)
-
-
-class OfflineReceipt(Base):
-    __tablename__ = 'offline_receipts'
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    trip_id: Mapped[str] = mapped_column(ForeignKey('trips.id', ondelete='CASCADE'), index=True)
-    digest: Mapped[str] = mapped_column(String(64))
-
-
-class WorkspaceArchiveReceipt(Base):
-    __tablename__ = 'workspace_archive_receipts'
-    id: Mapped[str] = mapped_column(String(64), primary_key=True)
-    checksum: Mapped[str] = mapped_column(String(64))
-    result: Mapped[dict] = mapped_column(JSON)
-
-
 class SavedPlace(Base):
     __tablename__ = 'saved_places'
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
-    owner_id: Mapped[str | None] = mapped_column(ForeignKey('workspace_accounts.id', ondelete='CASCADE'), nullable=True, index=True)
     provider: Mapped[str] = mapped_column(String(24))
     provider_place_id: Mapped[str] = mapped_column(String(128))
     name: Mapped[str] = mapped_column(String(160))
@@ -652,7 +595,7 @@ class SavedPlace(Base):
     note: Mapped[str | None] = mapped_column(String(500), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     __table_args__ = (
-        UniqueConstraint('owner_id', 'provider', 'provider_place_id', name='uq_saved_place_identity'),
+        UniqueConstraint('provider', 'provider_place_id', name='uq_saved_place_identity'),
     )
 
 

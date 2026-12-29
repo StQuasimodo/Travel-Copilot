@@ -37,7 +37,7 @@ def journey(session: Session, identity: str, lock: bool = False) -> TripJourney 
 
 
 def create_journey(session: Session, title: str, stops: list) -> TripJourney:
-    row = TripJourney(title=title, stops=stops, owner_id=None)
+    row = TripJourney(title=title, stops=stops)
     session.add(row)
     session.flush()
     return row

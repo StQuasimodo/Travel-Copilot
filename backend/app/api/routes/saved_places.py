@@ -94,7 +94,6 @@ def save_place(payload: SavePlaceRequest, session: SessionDep) -> SavedPlaceItem
             session.refresh(existing)
         return _to_item(existing)
     row = SavedPlace(
-        owner_id=None,
         provider=payload.provider,
         provider_place_id=payload.provider_place_id,
         name=payload.name,

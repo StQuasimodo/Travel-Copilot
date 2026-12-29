@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { scrollBehavior } from '@/lib/motion';
 import type { WorkspaceNotice as Notice } from '@/components/trip/workspace-status';
-import type { WorkspaceMode } from '@/components/trip/mobile-workspace-tabs';
 import { ApiError, commitReplacement, deleteActivity, duplicateTrip, getActiveMapConfig, getPlanProgress, getTrip, lockActivity, moveActivity, planTrip, reorderDay, searchMealAlternatives, setTripDates, restoreVersion, reviewRequirements, getBudget, saveBudget, getTripExport, getPreflight, savePreflight, getSchedule, scheduleActivity, updateActivity, type MealCandidate, type PlanProgress } from '@/lib/api';
 import { usePlanVersions } from '@/lib/use-plan-versions';
 import { preflightContext } from '@/lib/preflight';
@@ -103,11 +102,6 @@ export function useTripWorkspace(tripId: string) {
   const [reloadToken, setReloadToken] = useState(0);
   /** 当前地图能力，用于判断饮食面板的"替换餐厅"是否真的可用 */
   const [mapConfig, setMapConfig] = useState<ActiveMapConfig | null>(null);
-  /**
-   * 手机端视图模式。桌面与平板不使用它（宽度足够并排，切换只会增加操作）。
-   * 默认"行程"：打开工作台时最常做的是看当天怎么安排。
-   */
-  const [mobileMode, setMobileMode] = useState<WorkspaceMode>('itinerary');
   /**
    * 同一帧内的连点只能靠 ref 拦住：React 的 state 更新是异步的，
    * 只按 planning / busyKey 判断会漏掉快速双击，导致一次点击触发两次规划。
@@ -603,7 +597,7 @@ export function useTripWorkspace(tripId: string) {
   const handleLocatePreflight = (item: PreflightItem): void => {
     const index = days.findIndex(day => day.day_index === item.day_index);
     if (index < 0) return;
-    handleSelectDay(index); setMobileMode('itinerary');
+    handleSelectDay(index);
     const target = item.activity_key && days[index].activities.some(activity => activity.key === item.activity_key)
       ? item.activity_key : days[index].activities[0]?.key;
     if (target) {
@@ -652,29 +646,13 @@ export function useTripWorkspace(tripId: string) {
     return null;
   })();
 
-  /**
-   * 手机端各面板的显隐。
-   *
-   * 三种模式是互斥的"专注视图"：一次只做好一件事，避免在窄屏上
-   * 于时间轴与地图之间反复长距离滚动。
-   * md 以上一律显示 —— 平板与桌面宽度足够并排，切换只会增加操作。
-   */
-  const showTimeline = mobileMode === 'itinerary';
-  const showExperience = mobileMode === 'experience';
-  /** 手机上不在行程模式时，地图列让位给当前模式 */
-  const hideMapOnMobile = mobileMode !== 'map';
-  /** 经验模式标签上的计数：当前选中日的证据条数，为 0 时显示 0 而不是隐藏 */
-  const selectedDayEvidenceCount =
-    selectedDay?.activities.reduce((sum, activity) => sum + activity.evidence.length, 0) ?? 0;
-
-  
   return {
     operationBusy, detailOpen, detailFocusRequest, detail,
     versionHistory, loading, error, notice, setNotice,
     selectedKey, panelCollapsed, busyKey, planning, planProgress, budgetReport,
     preflightLoading, scheduleReport, scheduleLoading, scheduleError, budgetLoading,
     exporting, exportError, budgetError, budgetMessage, requirementReview,
-    checkingRequirements, requirementError, setReloadToken, mobileMode, setMobileMode,
+    checkingRequirements, requirementError, setReloadToken,
     handlePlanRequest, handleSaveDates, handleRegenerate, handleLoadBudget, handleBudgetPlan,
     handleSaveBudget, handleReviewRequirements, handleClarifiedPlan, handleRestoreVersion, handleSelectActivity,
     closeDetails, handleSelectDay, handleDeleteActivity, handleMoveActivity,
@@ -683,7 +661,6 @@ export function useTripWorkspace(tripId: string) {
     days, safeDayIndex, selectedDay, selectedDayActivities,
     selectedActivity, isEmpty, readonly, mutationBlocked, currentPreflight,
     handleLoadSchedule, handleSchedule, handleLoadPreflight, handleCheckPreflight, handleLocatePreflight,
-    handlePrepareExport, mealReplaceBlockedReason, showTimeline, showExperience, hideMapOnMobile,
-    selectedDayEvidenceCount,
+    handlePrepareExport, mealReplaceBlockedReason,
   };
 }

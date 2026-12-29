@@ -239,14 +239,15 @@ def test_places_search_without_key_returns_not_configured(client: TestClient) ->
 
 def test_route_preview_without_key_returns_not_configured(client: TestClient) -> None:
     response = client.post(
-        "/api/routes",
+        "/api/map/route",
         json={
             "origin": {"lng": 120.15, "lat": 30.28},
             "destination": {"lng": 120.16, "lat": 30.29},
             "mode": "walking",
         },
     )
-    assert response.status_code == 409
+    assert response.status_code == 200
+    assert response.json()["found"] is False
 
 
 def test_delete_trip_removes_it(client: TestClient) -> None:
