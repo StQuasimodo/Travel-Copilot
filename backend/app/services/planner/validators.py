@@ -36,12 +36,9 @@ PACE_TOLERANCE = 1
 
 def _haversine_meters(a_lng: float, a_lat: float, b_lng: float, b_lat: float) -> float:
     """仅用于折返检测的直线距离。绝不作为交通距离展示。"""
-    from math import asin, cos, radians, sin, sqrt
+    from app.services.map.coordinates import haversine_meters
 
-    lat1, lon1, lat2, lon2 = map(radians, (a_lat, a_lng, b_lat, b_lng))
-    dlat, dlon = lat2 - lat1, lon2 - lon1
-    h = sin(dlat / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dlon / 2) ** 2
-    return 2 * 6371000 * asin(sqrt(h))
+    return haversine_meters(a_lng, a_lat, b_lng, b_lat)
 
 
 def _clock_to_minutes(value: str | None) -> int | None:

@@ -122,10 +122,9 @@ def _haversine_meters(a: GeoPoint, b: GeoPoint) -> float:
     """
     from math import asin, cos, radians, sin, sqrt
 
-    lat1, lon1, lat2, lon2 = map(radians, (a.lat, a.lng, b.lat, b.lng))
-    dlat, dlon = lat2 - lat1, lon2 - lon1
-    h = sin(dlat / 2) ** 2 + cos(lat1) * cos(lat2) * sin(dlon / 2) ** 2
-    return 2 * 6371000 * asin(sqrt(h))
+    from app.services.map.coordinates import haversine_meters
+
+    return haversine_meters(a.lng, a.lat, b.lng, b.lat)
 
 
 def _order_by_proximity(
