@@ -217,26 +217,16 @@ async def gather_candidates(
     others = [place for place in available if place.provider_place_id not in mandatory]
     candidates = required + others[:max(0, limit - len(required))]
 
-    # 游客经验：数据源不可用时不阻塞规划，但要在响应中说明
+    # 游客经验：先对前 6 个高优/必去候选并发检索（不阻塞主流程），入选但未查过的地点在选点后再补查
     experience_notes: list[dict[str, object]] = []
     if notes_provider is not None and notes_provider.supports_search:
-        try:
-            async with asyncio.timeout(notes_timeout_seconds or settings.travel_notes_total_timeout_seconds):
-                for place in candidates[:12]:
-                    notes = await notes_provider.search_notes(
-                        place.name, NoteSearchFilters(city=constraints.destination, limit=NOTES_PER_PLACE)
-                    )
-                    for note in notes[:NOTES_PER_PLACE]:
-                        experience_notes.append(note_payload(note, place, notes_provider))
-        except Exception as exc:  # 经验是增强项；取消或进程退出仍按 BaseException 正常传播。
-            code = exc.code.value if isinstance(exc, AppError) else (
-                'UPSTREAM_TIMEOUT' if isinstance(exc, TimeoutError) else 'UPSTREAM_UNAVAILABLE')
-            logger.warning('planner.notes_failed', extra={'code': code})
-            degraded.append(DegradedFeature(
-                feature='travel_notes',
-                reason=f'游客经验获取未完成（{code}），已保留此前成功获取的记录。',
-                hint='请到经验页检查来源连接和登录状态；本次仍按地图数据完成规划。',
-            ))
+        experience_notes, notes_degraded = await _fetch_notes_concurrently(
+            places=candidates[:6],
+            city=constraints.destination,
+            notes_provider=notes_provider,
+            total_timeout=notes_timeout_seconds or settings.travel_notes_total_timeout_seconds,
+        )
+        degraded.extend(notes_degraded)
 
     if not candidates:
         raise AppError(
@@ -249,6 +239,58 @@ async def gather_candidates(
         )
 
     return candidates, experience_notes, degraded
+
+
+async def _fetch_notes_concurrently(
+    *,
+    places: list[Place],
+    city: str,
+    notes_provider: TravelNoteProvider,
+    total_timeout: float,
+    concurrency: int = 3,
+) -> tuple[list[dict[str, object]], list[DegradedFeature]]:
+    """按有界并发（默认 3）拉取地点经验，单点失败或超时不阻塞主规划。"""
+    if not places:
+        return [], []
+    collected: list[dict[str, object]] = []
+    degraded: list[DegradedFeature] = []
+    semaphore = asyncio.Semaphore(max(1, concurrency))
+
+    async def fetch_one(place: Place) -> list[dict[str, object]]:
+        async with semaphore:
+            notes = await notes_provider.search_notes(
+                place.name, NoteSearchFilters(city=city, limit=NOTES_PER_PLACE)
+            )
+            return [note_payload(note, place, notes_provider) for note in notes[:NOTES_PER_PLACE]]
+
+    first_error: Exception | None = None
+    try:
+        async with asyncio.timeout(total_timeout):
+            results = await asyncio.gather(*(fetch_one(p) for p in places), return_exceptions=True)
+            for item in results:
+                if isinstance(item, list):
+                    collected.extend(item)
+                elif isinstance(item, Exception):
+                    if first_error is None:
+                        first_error = item
+                elif isinstance(item, BaseException):
+                    raise item
+    except Exception as exc:
+        first_error = exc
+
+    if first_error is not None:
+        code = first_error.code.value if isinstance(first_error, AppError) else (
+            'UPSTREAM_TIMEOUT' if isinstance(first_error, TimeoutError) else 'UPSTREAM_UNAVAILABLE'
+        )
+        logger.warning('planner.notes_failed', extra={'code': code})
+        degraded.append(
+            DegradedFeature(
+                feature='travel_notes',
+                reason=f'部分游客经验获取未完成（{code}），已保留此前成功获取的记录。',
+                hint='可在「本地设置」检查经验数据源与 API Key 配置；本次仍按地图数据完成规划。',
+            )
+        )
+    return collected, degraded
 
 
 async def enrich_selected_places(
@@ -492,8 +534,31 @@ async def plan_trip(
         draft = draft.model_copy(update={"selections": selections})
 
         set_phase('details')
-        # 4) 补全详情
+        # 4) 补全详情，并补充入选但尚未查过经验的地点
         selected_ids = [selection.provider_place_id for selection in draft.selections]
+        if notes_provider is not None and notes_provider.supports_search:
+            already_noted = {
+                str(item.get('provider_place_id'))
+                for item in experience_notes
+                if item.get('provider_place_id')
+            }
+            by_id_cand = {place.provider_place_id: place for place in candidates}
+            missing_note_places = [
+                by_id_cand[pid]
+                for pid in dict.fromkeys(selected_ids)
+                if pid in by_id_cand and pid not in already_noted
+            ]
+            if missing_note_places:
+                set_phase('notes')
+                extra_notes, extra_degraded = await _fetch_notes_concurrently(
+                    places=missing_note_places,
+                    city=constraints.destination,
+                    notes_provider=notes_provider,
+                    total_timeout=settings.travel_notes_total_timeout_seconds,
+                )
+                experience_notes.extend(extra_notes)
+                degraded.extend(extra_degraded)
+                set_phase('details')
         places_by_id = await enrich_selected_places(
             selected_ids=selected_ids,
             candidates=candidates,

@@ -2,6 +2,7 @@
 
 import base64
 import ipaddress
+import os
 import shutil
 import socket
 import subprocess
@@ -19,6 +20,27 @@ from app.schemas.experience import ImportExperienceRequest
 from app.schemas.workspace import StrictInput
 
 MAX_FILE = 5 * 1024 * 1024
+
+
+def find_tesseract_binary() -> str | None:
+    """跨平台查找 tesseract 可执行文件（Windows 额外探测默认安装目录）。"""
+    found = shutil.which("tesseract")
+    if found:
+        return found
+    if os.name == "nt":
+        for base in (os.environ.get("ProgramFiles"), os.environ.get("ProgramFiles(x86)")):
+            if not base:
+                continue
+            candidate = Path(base) / "Tesseract-OCR" / "tesseract.exe"
+            if candidate.is_file():
+                return str(candidate)
+    return None
+
+
+def ocr_available() -> bool:
+    if os.name == "nt":
+        return find_tesseract_binary() is not None
+    return bool(find_tesseract_binary() and shutil.which("prlimit"))
 
 
 def ocr_options() -> tuple[list[str], str]:
@@ -145,10 +167,11 @@ def file_text(payload: ExtractInput) -> dict:
         extracted = _extract_pdf_with_pypdf(raw)
         if extracted is not None:
             return result(extracted, "pdf", file_name=payload.file_name)
-    tool = "pdftotext" if pdf else "tesseract"
-    if not shutil.which(tool) or not shutil.which("prlimit"):
+    binary = shutil.which("pdftotext") if pdf else find_tesseract_binary()
+    need_prlimit = os.name != "nt"
+    if not binary or (need_prlimit and not shutil.which("prlimit")):
         fail(
-            "当前运行环境未安装图片 OCR 工具（tesseract / prlimit）；文本与 PDF 已原生支持，图片内容请先粘贴原文。",
+            "当前运行环境未安装图片 OCR 工具（tesseract）；文本与 PDF 已原生支持，图片内容请先安装 Tesseract-OCR 或粘贴原文。",
             409,
         )
     with tempfile.TemporaryDirectory(prefix="travel-extract-") as directory:
@@ -156,19 +179,22 @@ def file_text(payload: ExtractInput) -> dict:
         source.write_bytes(raw)
         output = Path(directory) / "extracted"
         command = (
-            [tool, "-f", "1", "-l", "20", "-enc", "UTF-8", str(source), str(output) + ".txt"]
+            [binary, "-f", "1", "-l", "20", "-enc", "UTF-8", str(source), str(output) + ".txt"]
             if pdf
-            else [tool, str(source), str(output), *ocr_options()[0]]
+            else [binary, str(source), str(output), *ocr_options()[0]]
         )
-        command = ["prlimit", "--as=536870912", "--cpu=12", "--fsize=2097152", "--", *command]
+        if need_prlimit:
+            command = ["prlimit", "--as=536870912", "--cpu=12", "--fsize=2097152", "--", *command]
+        run_kwargs: dict = {
+            "stdout": subprocess.DEVNULL,
+            "stderr": subprocess.DEVNULL,
+            "timeout": 15,
+            "check": False,
+        }
+        if os.name == "nt" and hasattr(subprocess, "CREATE_NO_WINDOW"):
+            run_kwargs["creationflags"] = subprocess.CREATE_NO_WINDOW
         try:
-            completed = subprocess.run(
-                command,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.DEVNULL,
-                timeout=15,
-                check=False,
-            )
+            completed = subprocess.run(command, **run_kwargs)
             if completed.returncode != 0:
                 fail("文件提取失败或超出资源限制；扫描PDF可先转为单张图片。")
             content = Path(str(output) + ".txt").read_text(encoding="utf-8", errors="replace")

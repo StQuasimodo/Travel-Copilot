@@ -34,7 +34,7 @@ class RegistryPlannerTools:
     async def search_around(self, *, location: GeoPoint, keywords: str | None = None,
                             radius_meters: int = 1500, page_size: int = 12) -> list[Place]:
         return self._validate(await self.registry.search_around(
-            location=location, keywords=keywords, radius_meters=radius_meters, page_size=page_size))
+            center=location, keywords=keywords, radius_meters=radius_meters, page_size=page_size))
 
     async def get_place_detail(self, provider_place_id: str) -> Place | None:
         place = await self.registry.get_place_detail(provider_place_id)

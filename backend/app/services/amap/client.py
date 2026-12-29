@@ -408,7 +408,28 @@ class AmapClient:
         page_size: int = 20,
         page_num: int = 1,
     ) -> list[Place]:
-        """关键字搜索地点（/v5/place/text）。"""
+        """关键字搜索地点（/v5/place/text），带 SQLite 持久化查询缓存以节省个人配额。"""
+        from app.services.map.persistent_cache import (
+            get_cached_json,
+            make_cache_key,
+            set_cached_json,
+        )
+
+        ttl = float(self._settings.cache_poi_ttl_seconds)
+        cache_key = make_cache_key(
+            "amap",
+            "place_text",
+            [keywords.strip(), (city or "").strip(), (types or "").strip(), min(page_size, 25), page_num],
+        )
+        if ttl > 0 and self._owns_client and self.configured:
+            cached_raw = get_cached_json(cache_key)
+            if isinstance(cached_raw, list):
+                record_cache_hit("amap", "place_text")
+                cached_places = [Place.model_validate(item) for item in cached_raw]
+                for place in cached_places:
+                    self._place_cache.set(place.provider_place_id, place.model_copy(deep=True))
+                return cached_places
+
         payload = await self._request(
             "/v5/place/text",
             {
@@ -431,6 +452,14 @@ class AmapClient:
             if place is not None:
                 places.append(place)
                 self._place_cache.set(place.provider_place_id, place.model_copy(deep=True))
+        if ttl > 0 and places and self._owns_client and self.configured:
+            set_cached_json(
+                cache_key,
+                provider="amap",
+                kind="place_text",
+                payload=[place.model_dump(mode="json") for place in places],
+                ttl_seconds=ttl,
+            )
         return places
 
     async def search_around(

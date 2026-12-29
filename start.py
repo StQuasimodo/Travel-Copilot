@@ -207,7 +207,7 @@ def backup_database(database: Path) -> Path:
     directory = DATA / "backups"
     directory.mkdir(exist_ok=True)
     with tempfile.NamedTemporaryFile(
-        prefix=f"travel-{datetime.now():%Y%m%d-%H%M%S}-", suffix=".sqlite3", dir=directory, delete=False,
+        prefix=f"travel-{datetime.now():%Y%m%d-%H%M%S}-", suffix=".db", dir=directory, delete=False,
     ) as handle:
         snapshot = Path(handle.name)
     try:
@@ -220,7 +220,11 @@ def backup_database(database: Path) -> Path:
     except BaseException:
         snapshot.unlink(missing_ok=True)
         raise
-    backups = sorted(directory.glob("travel-*.sqlite3"), key=lambda item: item.stat().st_mtime, reverse=True)
+    backups = sorted(
+        (p for p in directory.iterdir() if p.is_file() and p.name.startswith("travel-") and p.suffix in {".db", ".sqlite3"}),
+        key=lambda item: item.stat().st_mtime,
+        reverse=True,
+    )
     for stale in backups[20:]:
         stale.unlink(missing_ok=True)
     return snapshot

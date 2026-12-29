@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import hashlib
+import time
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
@@ -18,6 +19,7 @@ import httpx
 from app.core.cache import TtlCache
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger
+from app.services.planner.runtime import current_run
 from app.services.travel_notes.base import (
     ExperienceNote,
     NoteSearchFilters,
@@ -128,6 +130,9 @@ class DeepSeekSearchNoteProvider:
         if ttl > 0:
             cached = _SEARCH_CACHE.get(cache_key)
             if cached is not None:
+                run = current_run()
+                if run is not None:
+                    run.usage.record(provider="deepseek_search", operation="search_notes", cache_hits=1)
                 return [item.model_copy(deep=True) for item in cached]
 
         timeout = httpx.Timeout(float(self._settings.travel_notes_timeout_seconds))
@@ -138,6 +143,7 @@ class DeepSeekSearchNoteProvider:
             "Content-Type": "application/json",
             "Accept": "application/json",
         }
+        started = time.monotonic()
 
         try:
             async with httpx.AsyncClient(
@@ -148,18 +154,46 @@ class DeepSeekSearchNoteProvider:
             ) as client:
                 response = await client.post(endpoint, json=payload, headers=headers)
         except httpx.HTTPError as exc:
+            run = current_run()
+            if run is not None:
+                run.usage.record(
+                    provider="deepseek_search",
+                    operation="search_notes",
+                    calls=1,
+                    errors=1,
+                    duration_ms=(time.monotonic() - started) * 1000,
+                )
             logger.warning(
                 "travel_notes.deepseek_search_network_error",
                 extra={"error": type(exc).__name__},
             )
             return []
 
+        elapsed_ms = (time.monotonic() - started) * 1000
         if response.status_code != 200:
+            run = current_run()
+            if run is not None:
+                run.usage.record(
+                    provider="deepseek_search",
+                    operation="search_notes",
+                    calls=1,
+                    errors=1,
+                    duration_ms=elapsed_ms,
+                )
             logger.warning(
                 "travel_notes.deepseek_search_http_error",
                 extra={"status_code": response.status_code},
             )
             return []
+
+        run = current_run()
+        if run is not None:
+            run.usage.record(
+                provider="deepseek_search",
+                operation="search_notes",
+                calls=1,
+                duration_ms=elapsed_ms,
+            )
 
         try:
             data = response.json()

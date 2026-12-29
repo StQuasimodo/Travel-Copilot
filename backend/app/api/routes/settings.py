@@ -29,7 +29,7 @@ from app.services.travel_notes.deepseek_search import clear_deepseek_search_cach
 router = APIRouter(prefix="/settings", tags=["settings"])
 
 _MAX_BACKUPS = 20
-_BACKUP_FILENAME_RE = re.compile(r"^travel-[0-9\-]+\.db$")
+_BACKUP_FILENAME_RE = re.compile(r"^travel-[A-Za-z0-9_\-]+\.(db|sqlite3)$")
 
 
 def _env_file_path() -> Path:
@@ -93,6 +93,7 @@ class UpdateLocalSettingsRequest(BaseModel):
     deepseek_api_key: str | None = Field(default=None, max_length=256, repr=False)
     amap_web_service_key: str | None = Field(default=None, max_length=256, repr=False)
     next_public_amap_js_key: str | None = Field(default=None, max_length=256, repr=False)
+    next_public_amap_security_code: str | None = Field(default=None, max_length=256, repr=False)
     unsplash_access_key: str | None = Field(default=None, max_length=256, repr=False)
 
     @field_validator(
@@ -102,6 +103,7 @@ class UpdateLocalSettingsRequest(BaseModel):
         "deepseek_api_key",
         "amap_web_service_key",
         "next_public_amap_js_key",
+        "next_public_amap_security_code",
         "unsplash_access_key",
     )
     @classmethod
@@ -189,6 +191,10 @@ def _build_response(settings: Settings) -> LocalSettingsResponse:
                 configured=bool(settings.next_public_amap_js_key.strip()),
                 masked=_mask_secret(settings.next_public_amap_js_key),
             ),
+            "next_public_amap_security_code": SecretStatus(
+                configured=bool(settings.next_public_amap_security_code.strip()),
+                masked=_mask_secret(settings.next_public_amap_security_code),
+            ),
             "unsplash_access_key": SecretStatus(
                 configured=bool(settings.unsplash_access_key.strip()),
                 masked=_mask_secret(settings.unsplash_access_key),
@@ -259,6 +265,7 @@ def update_local_settings(payload: UpdateLocalSettingsRequest) -> UpdateSettings
         "DEEPSEEK_API_KEY": payload.deepseek_api_key,
         "AMAP_WEB_SERVICE_KEY": payload.amap_web_service_key,
         "NEXT_PUBLIC_AMAP_JS_KEY": payload.next_public_amap_js_key,
+        "NEXT_PUBLIC_AMAP_SECURITY_CODE": payload.next_public_amap_security_code,
         "UNSPLASH_ACCESS_KEY": payload.unsplash_access_key,
     }
     updates = {env_key: val for env_key, val in mapping.items() if val is not None}
@@ -277,7 +284,9 @@ def update_local_settings(payload: UpdateLocalSettingsRequest) -> UpdateSettings
     clear_deepseek_search_cache()
     refreshed = get_settings()
 
-    restart_frontend = "NEXT_PUBLIC_AMAP_JS_KEY" in updates
+    restart_frontend = bool(
+        {"NEXT_PUBLIC_AMAP_JS_KEY", "NEXT_PUBLIC_AMAP_SECURITY_CODE"}.intersection(updates)
+    )
     msg = (
         "设置已保存到 .env 并立即在后端生效。由于修改了浏览器端高德 JS Key，请重启启动器以让前端生效。"
         if restart_frontend
@@ -298,7 +307,7 @@ def list_database_backups() -> DatabaseBackupListResponse:
     items: list[DatabaseBackupItem] = []
     if bdir.is_dir():
         files = sorted(
-            (p for p in bdir.iterdir() if p.is_file() and p.suffix == ".db"),
+            (p for p in bdir.iterdir() if p.is_file() and p.suffix in {".db", ".sqlite3"}),
             key=lambda p: p.stat().st_mtime,
             reverse=True,
         )
@@ -360,7 +369,7 @@ def create_database_backup() -> DatabaseBackupItem:
 
     # 仅保留最近 20 份快照，避免占满磁盘
     all_snapshots = sorted(
-        (p for p in bdir.iterdir() if p.is_file() and p.suffix == ".db"),
+        (p for p in bdir.iterdir() if p.is_file() and p.suffix in {".db", ".sqlite3"}),
         key=lambda p: p.stat().st_mtime,
         reverse=True,
     )
@@ -499,3 +508,17 @@ def read_local_usage(
         providers=providers,
         recent=recent,
     )
+
+
+@router.get("/map-cache", summary="查看本地持久化地图缓存统计")
+def read_map_cache_stats() -> dict[str, int]:
+    from app.services.map.persistent_cache import map_cache_stats
+
+    return map_cache_stats()
+
+
+@router.delete("/map-cache", summary="清空本地持久化地图缓存")
+def purge_map_cache() -> dict[str, int]:
+    from app.services.map.persistent_cache import clear_map_cache
+
+    return {"cleared": clear_map_cache()}

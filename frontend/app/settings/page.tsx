@@ -20,12 +20,14 @@ import { AppHeader } from '@/components/app-header';
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, LoadingState } from '@/components/ui';
 import {
   ApiError,
+  clearLocalMapCache,
   createDatabaseBackup,
   databaseBackupDownloadUrl,
   diagnoseMapProvider,
   getHealth,
   getLocalSettings,
   getLocalUsage,
+  getMapCacheStats,
   getTravelNotesStatus,
   listDatabaseBackups,
   updateLocalSettings,
@@ -66,7 +68,10 @@ export default function LocalSettingsPage() {
   const [deepseekKey, setDeepseekKey] = useState('');
   const [amapWebKey, setAmapWebKey] = useState('');
   const [amapJsKey, setAmapJsKey] = useState('');
+  const [amapSecurityCode, setAmapSecurityCode] = useState('');
   const [unsplashKey, setUnsplashKey] = useState('');
+  const [mapCache, setMapCache] = useState<{ total: number; valid: number } | null>(null);
+  const [clearingCache, setClearingCache] = useState(false);
 
   const [saving, setSaving] = useState(false);
   const [saveMessage, setSaveMessage] = useState<string | null>(null);
@@ -96,17 +101,19 @@ export default function LocalSettingsPage() {
     setLoading(true);
     setError(null);
     try {
-      const [s, b, n, u] = await Promise.all([
+      const [s, b, n, u, mc] = await Promise.all([
         getLocalSettings(),
         listDatabaseBackups(),
         getTravelNotesStatus(),
         getLocalUsage(usageDays),
+        getMapCacheStats(),
       ]);
       setSettings(s);
       syncForm(s);
       setBackups(b);
       setNotesStatus(n);
       setUsage(u);
+      setMapCache(mc);
     } catch (caught) {
       setError(caught instanceof ApiError ? caught.message : '无法读取本地设置，请确认后端服务已启动。');
     } finally {
@@ -156,6 +163,7 @@ export default function LocalSettingsPage() {
     if (deepseekKey.trim()) payload.deepseek_api_key = deepseekKey.trim();
     if (amapWebKey.trim()) payload.amap_web_service_key = amapWebKey.trim();
     if (amapJsKey.trim()) payload.next_public_amap_js_key = amapJsKey.trim();
+    if (amapSecurityCode.trim()) payload.next_public_amap_security_code = amapSecurityCode.trim();
     if (unsplashKey.trim()) payload.unsplash_access_key = unsplashKey.trim();
 
     try {
@@ -165,6 +173,7 @@ export default function LocalSettingsPage() {
       setDeepseekKey('');
       setAmapWebKey('');
       setAmapJsKey('');
+      setAmapSecurityCode('');
       setUnsplashKey('');
       if (result.restart_frontend_recommended) {
         setSaveWarning(result.message);
@@ -181,7 +190,12 @@ export default function LocalSettingsPage() {
   };
 
   const handleClearKey = async (
-    keyName: 'deepseek_api_key' | 'amap_web_service_key' | 'next_public_amap_js_key' | 'unsplash_access_key',
+    keyName:
+      | 'deepseek_api_key'
+      | 'amap_web_service_key'
+      | 'next_public_amap_js_key'
+      | 'next_public_amap_security_code'
+      | 'unsplash_access_key',
     label: string,
   ) => {
     setSaving(true);
@@ -479,6 +493,38 @@ export default function LocalSettingsPage() {
                   </Field>
 
                   <Field
+                    htmlFor="amap-sec-code"
+                    label="高德 JS 安全密钥 securityJsCode（可选）"
+                    hint={
+                      settings.keys.next_public_amap_security_code?.configured
+                        ? `当前已配置：${settings.keys.next_public_amap_security_code.masked}`
+                        : '仅当启用高德原生底图且使用 2021-12 后新 Key 时需要'
+                    }
+                  >
+                    <div className="flex gap-2">
+                      <Input
+                        id="amap-sec-code"
+                        type="password"
+                        autoComplete="off"
+                        placeholder="留空保持不变"
+                        value={amapSecurityCode}
+                        onChange={(e) => setAmapSecurityCode(e.target.value)}
+                      />
+                      {settings.keys.next_public_amap_security_code?.configured ? (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="secondary"
+                          disabled={saving}
+                          onClick={() => void handleClearKey('next_public_amap_security_code', '高德安全密钥')}
+                        >
+                          清除
+                        </Button>
+                      ) : null}
+                    </div>
+                  </Field>
+
+                  <Field
                     htmlFor="unsplash-key"
                     label="Unsplash Access Key（可选）"
                     hint={
@@ -617,9 +663,27 @@ export default function LocalSettingsPage() {
                     当前数据库：<code className="rounded bg-surface-2 px-1.5 py-0.5">{backups?.database_path ?? settings.database_path}</code>
                   </p>
                 </div>
-                <Button size="sm" variant="secondary" loading={creatingBackup} onClick={() => void handleCreateBackup()}>
-                  立即备份数据库
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    loading={clearingCache}
+                    onClick={() => {
+                      setClearingCache(true);
+                      void clearLocalMapCache()
+                        .then(async (res) => {
+                          setBackupMessage(`已清理本地持久化地图缓存 ${res.cleared} 条。`);
+                          setMapCache(await getMapCacheStats());
+                        })
+                        .finally(() => setClearingCache(false));
+                    }}
+                  >
+                    清理地图缓存（{mapCache?.valid ?? 0} 条有效）
+                  </Button>
+                  <Button size="sm" variant="secondary" loading={creatingBackup} onClick={() => void handleCreateBackup()}>
+                    立即备份数据库
+                  </Button>
+                </div>
               </div>
 
               {backupMessage ? (

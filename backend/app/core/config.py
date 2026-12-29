@@ -31,13 +31,13 @@ class Settings(BaseSettings):
     app_env: str = "development"
     backend_host: str = "127.0.0.1"
     backend_port: int = 8000
-    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
+    cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000,http://127.0.0.1:18643,http://localhost:18643"
     database_url: str = "sqlite:///./travel.db"
 
     # ── DeepSeek ──────────────────────────────────────────────
     deepseek_api_key: str = Field(default="", repr=False)
     deepseek_base_url: str = "https://api.deepseek.com"
-    deepseek_model: str = "deepseek-flash"
+    deepseek_model: str = "deepseek-chat"
     deepseek_timeout_seconds: float = Field(default=60.0, gt=0, le=120)
     deepseek_max_retries: int = Field(default=2, ge=0, le=2)
     deepseek_max_tokens: int = 8192

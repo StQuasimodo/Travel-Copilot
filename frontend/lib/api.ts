@@ -455,6 +455,7 @@ export interface LocalSettings {
     deepseek_api_key: SecretStatus;
     amap_web_service_key: SecretStatus;
     next_public_amap_js_key: SecretStatus;
+    next_public_amap_security_code?: SecretStatus;
     unsplash_access_key: SecretStatus;
   };
 }
@@ -470,6 +471,7 @@ export interface UpdateLocalSettingsPayload {
   deepseek_api_key?: string;
   amap_web_service_key?: string;
   next_public_amap_js_key?: string;
+  next_public_amap_security_code?: string;
   unsplash_access_key?: string;
 }
 
@@ -600,5 +602,10 @@ export interface PlanProgress {
 
 export const getPlanProgress = (tripId: string) =>
   request<PlanProgress>(`/trips/${encodeURIComponent(tripId)}/plan-progress`);
+
+export const getMapCacheStats = () => request<{ total: number; valid: number }>('/settings/map-cache');
+
+export const clearLocalMapCache = () =>
+  request<{ cleared: number }>('/settings/map-cache', { method: 'DELETE' });
 
 export const getTravelNotesStatus = () => request<TravelNotesStatus>('/travel-notes/status');

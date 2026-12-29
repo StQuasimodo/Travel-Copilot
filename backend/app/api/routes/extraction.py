@@ -1,21 +1,22 @@
+import importlib.util
+import shutil
 import httpx
 from fastapi import APIRouter
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
-from app.services.extraction import ExtractInput, fail, file_text, ocr_options, url_text
+from app.services.extraction import ExtractInput, fail, file_text, ocr_available, ocr_options, url_text
 
 router = APIRouter(prefix="/imports", tags=["imports"])
 
 
 @router.get("/capabilities")
 def capabilities() -> dict:
-    import shutil
-
     settings = get_settings()
+    has_pypdf = importlib.util.find_spec("pypdf") is not None
     return {
-        "pdf": bool(shutil.which("pdftotext") and shutil.which("prlimit")),
-        "ocr": bool(shutil.which("tesseract") and shutil.which("prlimit")),
+        "pdf": has_pypdf or bool(shutil.which("pdftotext") and shutil.which("prlimit")),
+        "ocr": ocr_available(),
         "ocr_language": ocr_options()[1],
         "allowed_hosts": [host for host in settings.import_allowed_hosts.split(",") if host],
     }

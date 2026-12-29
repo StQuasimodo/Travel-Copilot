@@ -654,3 +654,20 @@ class SavedPlace(Base):
     __table_args__ = (
         UniqueConstraint('owner_id', 'provider', 'provider_place_id', name='uq_saved_place_identity'),
     )
+
+
+class MapCacheEntry(Base):
+    """本地持久化地图查询缓存（跨重启复用高德 POI 搜索与路线，保护个人免费配额）。"""
+
+    __tablename__ = "map_cache_entries"
+
+    cache_key: Mapped[str] = mapped_column(String(64), primary_key=True)
+    provider: Mapped[str] = mapped_column(String(24), nullable=False)
+    kind: Mapped[str] = mapped_column(String(24), nullable=False)
+    payload_json: Mapped[dict | list] = mapped_column(JSON, nullable=False)
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=utcnow, nullable=False
+    )
+
+    __table_args__ = (Index("ix_map_cache_expires", "expires_at"),)

@@ -56,7 +56,6 @@ function noticeFromApiError(caught: unknown, title: string): Notice {
 
 export function useTripWorkspace(tripId: string) {
   const selectionTrigger = useRef<HTMLElement | null>(null);
-  const toolsRef = useRef<HTMLDetailsElement | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [detailFocusRequest, setDetailFocusRequest] = useState(0);
   const [detail, setDetail] = useState<TripDetail | null>(null);
@@ -337,13 +336,6 @@ export function useTripWorkspace(tripId: string) {
       const trigger = selectionTrigger.current;
       if (trigger?.getClientRects().length) trigger.focus({ preventScroll: true });
     });
-  }, []);
-
-  const openTools = useCallback(() => {
-    if (!toolsRef.current) return;
-    toolsRef.current.open = true;
-    toolsRef.current.scrollIntoView({ block: 'nearest', behavior: 'instant' });
-    toolsRef.current.querySelector('summary')?.focus();
   }, []);
 
   const handleSelectDay = (index: number) => {
@@ -677,7 +669,7 @@ export function useTripWorkspace(tripId: string) {
 
   
   return {
-    operationBusy, toolsRef, detailOpen, detailFocusRequest, detail,
+    operationBusy, detailOpen, detailFocusRequest, detail,
     versionHistory, loading, error, notice, setNotice,
     selectedKey, panelCollapsed, busyKey, planning, planProgress, budgetReport,
     preflightLoading, scheduleReport, scheduleLoading, scheduleError, budgetLoading,
@@ -685,7 +677,7 @@ export function useTripWorkspace(tripId: string) {
     checkingRequirements, requirementError, setReloadToken, mobileMode, setMobileMode,
     handlePlanRequest, handleSaveDates, handleRegenerate, handleLoadBudget, handleBudgetPlan,
     handleSaveBudget, handleReviewRequirements, handleClarifiedPlan, handleRestoreVersion, handleSelectActivity,
-    closeDetails, openTools, handleSelectDay, handleDeleteActivity, handleMoveActivity,
+    closeDetails, handleSelectDay, handleDeleteActivity, handleMoveActivity,
     handleToggleLock, handleUpdateActivity, handleReorderDay, handleMoveActivityToDay, handleDuplicateTrip,
     replacingMealKey, committingCandidateId, mealCandidates, handleSearchMealAlternatives, handleCommitMealCandidate,
     days, safeDayIndex, selectedDay, selectedDayActivities,

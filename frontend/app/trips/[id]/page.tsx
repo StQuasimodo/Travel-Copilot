@@ -80,7 +80,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
     checkingRequirements, requirementError, setReloadToken, mobileMode, setMobileMode,
     handlePlanRequest, handleSaveDates, handleRegenerate, handleLoadBudget, handleBudgetPlan,
     handleSaveBudget, handleReviewRequirements, handleClarifiedPlan, handleRestoreVersion, handleSelectActivity,
-    closeDetails, openTools, handleSelectDay, handleDeleteActivity, handleMoveActivity,
+    closeDetails, handleSelectDay, handleDeleteActivity, handleMoveActivity,
     handleToggleLock, handleUpdateActivity, handleReorderDay, handleMoveActivityToDay, handleDuplicateTrip,
     replacingMealKey, committingCandidateId, mealCandidates, handleSearchMealAlternatives, handleCommitMealCandidate,
     days, safeDayIndex, selectedDay, selectedDayActivities,
@@ -90,35 +90,34 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
     selectedDayEvidenceCount,
   } = useTripWorkspace(tripId);
 
-  const editControls = detail ? (
+  const toolControls = detail ? (
     <div className={cn('space-y-3', mobileMode !== 'itinerary' && 'hidden md:block')}>
-      {!isEmpty ? <Link href={`/trips/${encodeURIComponent(tripId)}/go`} className={SECONDARY_LINK_CLASSES}>打开出行视图</Link> : null}
-      <Link href={`/trips/${encodeURIComponent(tripId)}/recap`} className={SECONDARY_LINK_CLASSES}>出行复盘与实付账本</Link>
-      <Link href={`/trips/${encodeURIComponent(tripId)}/reservations`} className={SECONDARY_LINK_CLASSES}>交通、住宿与预约</Link>
-      <Link href={`/trips/${encodeURIComponent(tripId)}/backup`} className={SECONDARY_LINK_CLASSES}>备份与恢复</Link>
-      <Link href={`/trips/${encodeURIComponent(tripId)}/workspace`} className={SECONDARY_LINK_CLASSES}>Agent、提醒与扩展功能</Link>
-      <Button
-        size="sm"
-        variant="secondary"
-        loading={duplicating}
-        disabled={mutationBlocked}
-        icon={<Copy className="size-3.5" />}
-        onClick={() => {
-          setDuplicating(true);
-          void handleDuplicateTrip()
-            .then((copyId) => {
-              if (copyId) router.push(`/trips/${encodeURIComponent(copyId)}`);
-            })
-            .finally(() => setDuplicating(false));
-        }}
-      >
-        复制为新行程（A/B 对比）
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        {!isEmpty ? <Link href={`/trips/${encodeURIComponent(tripId)}/go`} className={SECONDARY_LINK_CLASSES}>打开出行视图</Link> : null}
+        <Link href={`/trips/${encodeURIComponent(tripId)}/recap`} className={SECONDARY_LINK_CLASSES}>出行复盘与实付账本</Link>
+        <Link href={`/trips/${encodeURIComponent(tripId)}/reservations`} className={SECONDARY_LINK_CLASSES}>交通、住宿与预约</Link>
+        <Link href={`/trips/${encodeURIComponent(tripId)}/backup`} className={SECONDARY_LINK_CLASSES}>备份与恢复</Link>
+        <Link href={`/trips/${encodeURIComponent(tripId)}/workspace`} className={SECONDARY_LINK_CLASSES}>Agent、提醒与扩展功能</Link>
+        <Button
+          size="sm"
+          variant="secondary"
+          loading={duplicating}
+          disabled={mutationBlocked}
+          icon={<Copy className="size-3.5" />}
+          onClick={() => {
+            setDuplicating(true);
+            void handleDuplicateTrip()
+              .then((copyId) => {
+                if (copyId) router.push(`/trips/${encodeURIComponent(copyId)}`);
+              })
+              .finally(() => setDuplicating(false));
+          }}
+        >
+          复制为新行程（A/B 对比）
+        </Button>
+      </div>
       {!isEmpty ? <ScheduleEditor key={`schedule:${tripId}:${detail.plan_version}`} report={scheduleReport} version={detail.plan_version}
         busy={mutationBlocked} loading={scheduleLoading} error={scheduleError} onLoad={handleLoadSchedule} onSave={handleSchedule} onReload={() => setReloadToken(value => value + 1)} /> : null}
-      <PreflightChecklist key={`preflight:${tripId}:${detail.plan_version}`} report={currentPreflight?.report ?? null}
-        loading={preflightLoading} busy={mutationBlocked} error={currentPreflight?.error ?? null} message={currentPreflight?.message ?? null}
-        pageVersion={detail.plan_version} onLoad={handleLoadPreflight} onCheck={handleCheckPreflight} onLocate={handleLocatePreflight} />
       <TripExport key={`export:${tripId}`}
         planState={`${detail.plan_version}:${budgetReport?.state_token ?? 'unread'}`}
         preflightState={currentPreflight?.report?.state_token}
@@ -126,9 +125,6 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
       <DateEditor key={`${tripId}-${detail.request.start_date ?? 'flexible'}`}
         startDate={detail.request.start_date} durationDays={detail.summary.duration_days}
         busy={mutationBlocked} onSave={handleSaveDates} />
-      <BudgetEditor key={`budget:${tripId}:${budgetReport?.state_token ?? 'unread'}`}
-        report={budgetReport} loading={budgetLoading} busy={mutationBlocked} error={budgetError} message={budgetMessage}
-        onLoad={handleLoadBudget} onSave={handleSaveBudget} onPlan={handleBudgetPlan} planBudget={detail.planning_budget} />
       <RequirementClarification key={`requirements:${tripId}:${requirementReview?.state_token ?? 'unread'}`}
         review={requirementReview} loading={checkingRequirements} error={requirementError}
         busy={mutationBlocked} onCheck={handleReviewRequirements} onPlan={handleClarifiedPlan} />
@@ -263,7 +259,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
               </div>
             </header>
 
-            {isEmpty ? <><WorkspaceStatus detail={detail} notice={notice} planning={planning} planProgress={planProgress} onDismiss={() => setNotice(null)} />{editControls}</> : null}
+            {isEmpty ? <><WorkspaceStatus detail={detail} notice={notice} planning={planning} planProgress={planProgress} onDismiss={() => setNotice(null)} />{toolControls}</> : null}
 
             {/* 手机端三模式切换。放在这里是因为它控制的是下方工作台区域，
                 放在页头会让人以为切换的是整页。 */}
@@ -567,7 +563,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                               setWorkbenchTab('itinerary');
                             }}
                           />
-                          {editControls}
+                          {toolControls}
                         </div>
                       ) : null}
                     </div>
@@ -577,10 +573,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                         dayIndex={safeDayIndex}
                         busy={mutationBlocked}
                         onPlan={handlePlanRequest}
-                        onOpenTools={() => {
-                          setWorkbenchTab('tools');
-                          openTools();
-                        }}
+                        onOpenTools={() => setWorkbenchTab('tools')}
                       />
                     </div>
                   </div>
