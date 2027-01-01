@@ -74,7 +74,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
     handlePlanRequest, handleSaveDates, handleRegenerate, handleLoadBudget, handleBudgetPlan,
     handleSaveBudget, handleReviewRequirements, handleClarifiedPlan, handleRestoreVersion, handleSelectActivity,
     closeDetails, handleSelectDay, handleDeleteActivity, handleMoveActivity,
-    handleToggleLock, handleUpdateActivity, handleReorderDay, handleMoveActivityToDay, handleDuplicateTrip,
+    handleToggleLock, handleUpdateActivity, handleReorderDay, handleMoveActivityToDay, handleDuplicateTrip, handleAddActivityToDay,
     replacingMealKey, committingCandidateId, mealCandidates, handleSearchMealAlternatives, handleCommitMealCandidate,
     days, safeDayIndex, selectedDay, selectedDayActivities,
     selectedActivity, isEmpty, readonly, mutationBlocked, currentPreflight,
@@ -111,6 +111,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
       {!isEmpty ? <ScheduleEditor key={`schedule:${tripId}:${detail.plan_version}`} report={scheduleReport} version={detail.plan_version}
         busy={mutationBlocked} loading={scheduleLoading} error={scheduleError} onLoad={handleLoadSchedule} onSave={handleSchedule} onReload={() => setReloadToken(value => value + 1)} /> : null}
       <TripExport key={`export:${tripId}`}
+        detail={detail}
         planState={`${detail.plan_version}:${budgetReport?.state_token ?? 'unread'}`}
         preflightState={currentPreflight?.report?.state_token}
         available={!isEmpty} days={days} busy={operationBusy} loading={exporting} error={exportError} onPrepare={handlePrepareExport} />
@@ -141,12 +142,16 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
             <TripPlaceSearch
               days={days}
               destination={detail.summary.destination}
+              currentDayIndex={safeDayIndex}
               existingMustVisits={detail.request.must_visit_places}
               canAdd={!mutationBlocked}
-              addingBusy={planning}
+              addingBusy={planning || busyKey !== null}
               onSelect={(dayIndex, key, focusDetails) => {
                 handleSelectDay(dayIndex);
                 handleSelectActivity(key, focusDetails);
+              }}
+              onAddToDay={(dayIndex, place) => {
+                void handleAddActivityToDay(dayIndex, place);
               }}
               onAddMustVisit={(placeName) => {
                 const nextMustVisits = Array.from(

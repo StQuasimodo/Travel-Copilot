@@ -472,6 +472,13 @@ def _record_place_sources(session: Session, place_row: PlaceRow, place: Place) -
     session.add_all(entries)
 
 
+def upsert_place_with_sources(session: Session, trip_id: str, place: Place) -> PlaceRow:
+    """公开包装：写入或更新地点并同步记录来源。"""
+    row = _upsert_place(session, trip_id, place)
+    _record_place_sources(session, row, place)
+    return row
+
+
 def save_plan(
     session: Session,
     *,

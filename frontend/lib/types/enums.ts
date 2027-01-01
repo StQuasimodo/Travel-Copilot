@@ -96,6 +96,7 @@ export type PlanTrigger =
   | 'restore_version';
 export type RevisionAction =
   | 'replace_activity'
+  | 'add_activity'
   | 'delete_activity'
   | 'move_activity'
   | 'toggle_lock'

@@ -568,6 +568,16 @@ export const reorderDay = (tripId: string, dayIndex: number, orderedKeys: string
     { method: 'POST', body: { ordered_keys: orderedKeys } },
   );
 
+export const addActivityToDay = (
+  tripId: string,
+  dayIndex: number,
+  payload: { place: Place; duration_minutes?: number; tips?: string[] },
+) =>
+  request<ReplanResponse>(
+    `/trips/${encodeURIComponent(tripId)}/days/${dayIndex}/activities`,
+    { method: 'POST', body: payload },
+  );
+
 export interface MealCandidate {
   id: string;
   place: Place;

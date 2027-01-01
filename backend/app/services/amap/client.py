@@ -471,15 +471,38 @@ class AmapClient:
         radius_meters: int = 3000,
         page_size: int = 20,
     ) -> list[Place]:
-        """周边搜索（/v5/place/around）。"""
+        """周边搜索（/v5/place/around），带 SQLite 持久化查询缓存以节省个人配额。"""
+        from app.services.map.persistent_cache import (
+            get_cached_json,
+            make_cache_key,
+            set_cached_json,
+        )
+
+        radius = min(max(radius_meters, 100), 50000)
+        size = min(page_size, 25)
+        ttl = float(self._settings.cache_poi_ttl_seconds)
+        p_key = make_cache_key(
+            "amap",
+            "place_around",
+            [round(center.lng, 5), round(center.lat, 5), (keywords or "").strip(), (types or "").strip(), radius, size],
+        )
+        if ttl > 0 and self._owns_client and self.configured:
+            cached_raw = get_cached_json(p_key)
+            if isinstance(cached_raw, list):
+                record_cache_hit("amap", "place_around")
+                cached_places = [Place.model_validate(item) for item in cached_raw]
+                for place in cached_places:
+                    self._place_cache.set(place.provider_place_id, place.model_copy(deep=True))
+                return cached_places
+
         payload = await self._request(
             "/v5/place/around",
             {
                 "location": center.location_string(),
                 "keywords": keywords,
                 "types": types,
-                "radius": min(max(radius_meters, 100), 50000),
-                "page_size": min(page_size, 25),
+                "radius": radius,
+                "page_size": size,
                 # 必须带上 photos：行程规划走的是周边搜索，
                 # 少了这个字段，所有地点都会没有图片 ——
                 # 而关键字搜索有 photos，会造成"手动搜索有图、行程里没图"的怪异现象。
@@ -495,14 +518,38 @@ class AmapClient:
             if place is not None:
                 places.append(place)
                 self._place_cache.set(place.provider_place_id, place.model_copy(deep=True))
+        if ttl > 0 and places and self._owns_client and self.configured:
+            set_cached_json(
+                p_key,
+                provider="amap",
+                kind="place_around",
+                payload=[place.model_dump(mode="json") for place in places],
+                ttl_seconds=ttl,
+            )
         return places
 
     async def get_place_detail(self, poi_id: str) -> Place | None:
-        """按 POI ID 获取详情，带缓存。"""
+        """按 POI ID 获取详情，带内存 + SQLite 二级缓存。"""
         cached = self._place_cache.get(poi_id)
         if cached is not None:
             record_cache_hit('amap', '地点详情')
             return cached.model_copy(deep=True)
+
+        from app.services.map.persistent_cache import (
+            get_cached_json,
+            make_cache_key,
+            set_cached_json,
+        )
+
+        ttl = float(self._settings.cache_poi_ttl_seconds)
+        p_key = make_cache_key("amap", "place_detail", [poi_id.strip()])
+        if ttl > 0 and self._owns_client and self.configured:
+            cached_raw = get_cached_json(p_key)
+            if isinstance(cached_raw, dict):
+                record_cache_hit('amap', '地点详情')
+                place = Place.model_validate(cached_raw)
+                self._place_cache.set(poi_id, place.model_copy(deep=True))
+                return place
 
         payload = await self._request(
             "/v5/place/detail",
@@ -515,16 +562,40 @@ class AmapClient:
         place = self._parse_place(pois[0])
         if place is not None:
             self._place_cache.set(poi_id, place.model_copy(deep=True))
+            if ttl > 0 and self._owns_client and self.configured:
+                set_cached_json(
+                    p_key,
+                    provider="amap",
+                    kind="place_detail",
+                    payload=place.model_dump(mode="json"),
+                    ttl_seconds=ttl,
+                )
         return place
 
     # ── 地理编码 ──────────────────────────────────────────────
 
     async def geocode(self, address: str, city: str | None = None) -> GeoPoint | None:
-        """地址 → 坐标。解析失败返回 None。"""
+        """地址 → 坐标。解析失败返回 None，带内存 + SQLite 二级缓存。"""
         cache_key = f"{city or ''}|{address}"
         cached = self._geocode_cache.get(cache_key)
         if cached is not None:
             return cached
+
+        from app.services.map.persistent_cache import (
+            get_cached_json,
+            make_cache_key,
+            set_cached_json,
+        )
+
+        ttl = float(self._settings.cache_poi_ttl_seconds)
+        p_key = make_cache_key("amap", "geocode", [(city or "").strip(), address.strip()])
+        if ttl > 0 and self._owns_client and self.configured:
+            cached_raw = get_cached_json(p_key)
+            if isinstance(cached_raw, dict):
+                record_cache_hit("amap", "地理编码")
+                point = GeoPoint.model_validate(cached_raw)
+                self._geocode_cache.set(cache_key, point)
+                return point
 
         payload = await self._request(
             "/v3/geocode/geo",
@@ -537,6 +608,14 @@ class AmapClient:
         point = GeoPoint.parse_pair(geocodes[0].get("location"))
         if point is not None:
             self._geocode_cache.set(cache_key, point)
+            if ttl > 0 and self._owns_client and self.configured:
+                set_cached_json(
+                    p_key,
+                    provider="amap",
+                    kind="geocode",
+                    payload=point.model_dump(mode="json"),
+                    ttl_seconds=ttl,
+                )
         return point
 
     async def reverse_geocode(self, point: GeoPoint) -> dict[str, Any] | None:
@@ -599,6 +678,49 @@ class AmapClient:
                 fetched_at=cached.get('fetched_at'),
             )
 
+        from app.services.map.persistent_cache import (
+            get_cached_json,
+            make_cache_key,
+            set_cached_json,
+        )
+
+        route_ttl = float(self._settings.cache_route_ttl_seconds)
+        p_key = make_cache_key(
+            "amap",
+            f"direction_{mode.value}",
+            [
+                round(origin.lng, 5),
+                round(origin.lat, 5),
+                round(destination.lng, 5),
+                round(destination.lat, 5),
+                (city or "").strip(),
+            ],
+        )
+        if route_ttl > 0 and self._owns_client and self.configured:
+            cached_raw = get_cached_json(p_key)
+            if isinstance(cached_raw, dict):
+                record_cache_hit('amap', '路径规划')
+                fetched_at_raw = cached_raw.get("fetched_at")
+                fetched_at = (
+                    datetime.fromisoformat(fetched_at_raw)
+                    if isinstance(fetched_at_raw, str)
+                    else None
+                )
+                in_mem = {**cached_raw, "fetched_at": fetched_at}
+                self._route_cache.set(cache_key, in_mem)
+                return RouteLeg(
+                    from_key=from_key,
+                    to_key=to_key,
+                    mode=mode,
+                    distance_meters=cached_raw.get("distance_meters"),
+                    duration_minutes=cached_raw.get("duration_minutes"),
+                    verified=True,
+                    confidence=Confidence.VERIFIED,
+                    polyline=[GeoPoint(**p) for p in cached_raw.get("polyline", [])],
+                    instruction=cached_raw.get("instruction"),
+                    fetched_at=fetched_at,
+                )
+
         params: dict[str, Any] = {
             "origin": origin.location_string(),
             "destination": destination.location_string(),
@@ -649,6 +771,14 @@ class AmapClient:
 
         parsed['fetched_at'] = datetime.now(timezone.utc)
         self._route_cache.set(cache_key, parsed)
+        if route_ttl > 0 and self._owns_client and self.configured:
+            set_cached_json(
+                p_key,
+                provider="amap",
+                kind=f"direction_{mode.value}",
+                payload={**parsed, "fetched_at": parsed["fetched_at"].isoformat()},
+                ttl_seconds=route_ttl,
+            )
         return RouteLeg(
             from_key=from_key,
             to_key=to_key,

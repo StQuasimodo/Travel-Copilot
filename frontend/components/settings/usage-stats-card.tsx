@@ -4,6 +4,7 @@ import { BarChart3 } from 'lucide-react';
 
 import { Card, EmptyState } from '@/components/ui';
 import type { LocalUsageReport } from '@/lib/api';
+import { estimateProviderCostCny, formatEstimatedCny, summarizeEstimatedCostCny } from '@/lib/usage-cost';
 
 export function UsageStatsCard({
   usage,
@@ -16,6 +17,8 @@ export function UsageStatsCard({
   loading: boolean;
   onChangeDays: (days: number) => void;
 }) {
+  const costSummary = usage ? summarizeEstimatedCostCny(usage.providers) : null;
+
   return (
     <Card padding="lg" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -48,7 +51,7 @@ export function UsageStatsCard({
 
       {usage && usage.providers.length > 0 ? (
         <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-4">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <div className="rounded-lg border border-line bg-surface-2/40 p-3">
               <p className="text-[11px] text-fg-muted">外部请求次数</p>
               <p className="tabular mt-1 text-lg font-semibold text-fg">{usage.total_calls}</p>
@@ -61,6 +64,12 @@ export function UsageStatsCard({
               <p className="text-[11px] text-fg-muted">累计消耗 Token</p>
               <p className="tabular mt-1 text-lg font-semibold text-fg">
                 {usage.total_tokens.toLocaleString()}
+              </p>
+            </div>
+            <div className="rounded-lg border border-line bg-surface-2/40 p-3">
+              <p className="text-[11px] text-fg-muted">参考估算费用</p>
+              <p className="tabular mt-1 text-lg font-semibold text-fg">
+                {formatEstimatedCny(costSummary?.totalCny ?? null)}
               </p>
             </div>
             <div className="rounded-lg border border-line bg-surface-2/40 p-3">
@@ -77,6 +86,7 @@ export function UsageStatsCard({
                   <th className="px-3 py-2 font-medium">调用</th>
                   <th className="px-3 py-2 font-medium">缓存命中</th>
                   <th className="px-3 py-2 font-medium">Token</th>
+                  <th className="px-3 py-2 font-medium">参考估算</th>
                   <th className="px-3 py-2 font-medium">平均耗时</th>
                   <th className="px-3 py-2 font-medium">错误</th>
                 </tr>
@@ -90,6 +100,9 @@ export function UsageStatsCard({
                       {row.cache_hits} ({row.cache_hit_rate}%)
                     </td>
                     <td className="tabular px-3 py-2">{row.total_tokens.toLocaleString()}</td>
+                    <td className="tabular px-3 py-2 text-fg-muted">
+                      {formatEstimatedCny(estimateProviderCostCny(row))}
+                    </td>
                     <td className="tabular px-3 py-2">{row.avg_duration_ms} ms</td>
                     <td className="tabular px-3 py-2">{row.errors}</td>
                   </tr>
@@ -97,6 +110,9 @@ export function UsageStatsCard({
               </tbody>
             </table>
           </div>
+          {costSummary && costSummary.totalCny !== null ? (
+            <p className="text-[11px] text-fg-muted">{costSummary.disclaimer}</p>
+          ) : null}
         </div>
       ) : (
         <EmptyState

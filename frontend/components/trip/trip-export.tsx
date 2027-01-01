@@ -4,17 +4,31 @@ import { useEffect, useRef, useState } from 'react';
 import { Button } from '@/components/ui';
 import { buildTripHtml, tripExportFilename } from '@/lib/trip-export/document';
 import { exportTime } from '@/lib/trip-export/html';
+import { buildItineraryIcs, buildItineraryMarkdown, portableExportFilename } from '@/lib/trip-export/portable';
 import { rangeLabel, selectExportDays } from '@/lib/trip-export/scope';
 import { TripExportRange } from './trip-export-range';
 import { TripExportFields } from './trip-export-fields';
 import { DEFAULT_EXPORT_OPTIONS, exportIncludesBudget, exportIncludesExpenses } from '@/lib/trip-export/options';
 import { validateReflectionScope } from '@/lib/trip-export/expenses';
 import { validateReservationRange } from '@/lib/trip-export/reservations';
-import type { DayPlan, TripExportOptions, TripExportSnapshot } from '@/lib/types';
+import type { DayPlan, TripDetail, TripExportOptions, TripExportSnapshot } from '@/lib/types';
+
+function triggerTextDownload(content: string, filename: string, mime: string): void {
+  const blob = new Blob([content], { type: mime });
+  const objectUrl = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = objectUrl;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(objectUrl), 1000);
+}
 
 interface Artifact { html: string; filename: string; version: number; exportedAt: string; scope: string; planState: string | undefined; preflightState: string | undefined; executionState: string | undefined; recapState: string | undefined; reservationState: string | undefined; }
 
-export function TripExport({ busy, loading, error, available, days, planState, preflightState, executionState, recapState, reservationState, onPrepare }: {
+export function TripExport({ detail, busy, loading, error, available, days, planState, preflightState, executionState, recapState, reservationState, onPrepare }: {
+  detail?: TripDetail | null;
   busy: boolean; loading: boolean; error: string | null; available: boolean;
   days: DayPlan[];
   planState?: string;
@@ -31,8 +45,10 @@ export function TripExport({ busy, loading, error, available, days, planState, p
   const sequence = useRef(0);
   const [url, setUrl] = useState<string | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
+  const [portableNotice, setPortableNotice] = useState<string | null>(null);
+  const [portableError, setPortableError] = useState<string | null>(null);
   useEffect(() => {
-    sequence.current++; setArtifact(null); setPreviewOpen(false); setLocalError(null);
+    sequence.current++; setArtifact(null); setPreviewOpen(false); setLocalError(null); setPortableNotice(null); setPortableError(null);
   }, [planState, preflightState, executionState, recapState, reservationState]);
   useEffect(() => {
     if (!artifact) { setUrl(null); return; }
@@ -56,8 +72,37 @@ export function TripExport({ busy, loading, error, available, days, planState, p
     sequence.current++;
     setOptions(current => ({ ...current, ...patch })); setArtifact(null); setLocalError(null);
   };
-  return <section aria-label="行程 HTML 导出" className="space-y-3 rounded-xl border border-line bg-surface p-4">
-    <details><summary className="cursor-pointer text-sm font-medium text-fg">导出交互式 HTML</summary>
+  const handleDownloadMarkdown = (): void => {
+    if (!detail) return;
+    setPortableError(null);
+    const md = buildItineraryMarkdown(detail);
+    triggerTextDownload(md, portableExportFilename(detail, 'md'), 'text/markdown;charset=utf-8');
+    setPortableNotice(`已导出整趟 Markdown（方案 v${detail.plan_version}）。`);
+  };
+  const handleDownloadIcs = (): void => {
+    if (!detail) return;
+    setPortableNotice(null);
+    const res = buildItineraryIcs(detail);
+    if (!res.ok) {
+      setPortableError(res.error);
+      return;
+    }
+    setPortableError(null);
+    triggerTextDownload(res.ics, portableExportFilename(detail, 'ics'), 'text/calendar;charset=utf-8');
+    setPortableNotice(`已导出整趟日历（共 ${res.eventCount} 个日程事件），可直接导入系统日历。`);
+  };
+  return <section aria-label="行程导出" className="space-y-3 rounded-xl border border-line bg-surface p-4">
+    <div className="space-y-2">
+      <h3 className="text-sm font-medium text-fg">便携格式一键导出</h3>
+      <p className="text-[12px] text-fg-muted">将已保存的整趟行程导出为 Markdown（适配微信/Obsidian/Notion）或标准 .ics 日历文件（不编造未定日期与未知耗时）。</p>
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="secondary" disabled={busy || !available || !detail} onClick={handleDownloadMarkdown}>下载 Markdown (.md)</Button>
+        <Button size="sm" variant="secondary" disabled={busy || !available || !detail} onClick={handleDownloadIcs}>下载整趟日历 (.ics)</Button>
+      </div>
+      {portableNotice ? <p role="status" className="text-[12px] text-brand-strong">{portableNotice}</p> : null}
+      {portableError ? <p role="alert" className="break-words text-[12px] text-danger-fg">{portableError}</p> : null}
+    </div>
+    <details className="border-t border-line/60 pt-3"><summary className="cursor-pointer text-sm font-medium text-fg">导出交互式离线 HTML</summary>
       <div className="mt-3 space-y-3">
         <p className="text-[12px] text-fg-muted">保存成一个 HTML 文件，离线可按天查看、筛选活动、展开详情和打印。导出只读取已保存方案，未保存输入不会进入文件。</p>
         <TripExportRange days={days} value={options.dayRange} busy={busy} onChange={dayRange => change({ dayRange })} />

@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import Link from 'next/link';
+import { ExtractImportPanel } from '@/components/experience/extract-import-panel';
 import { ImportPanel } from '@/components/experience/import-panel';
 import { Alert, Badge, Button, Card, Field, Input } from '@/components/ui';
 import { ApiError, deleteExperience, getExperience, importExperience, listExperiences } from '@/lib/api';
@@ -12,6 +12,7 @@ const errorMessage=(caught: unknown): string=>caught instanceof ApiError||caught
 
 export function ExperienceWorkspace() {
   const [result,setResult]=useState<ExperienceListResponse|null>(null);
+  const [importTab,setImportTab]=useState<'paste'|'extract'>('paste');
   const [city,setCity]=useState('');const [place,setPlace]=useState('');
   const [query,setQuery]=useState({city:'',place:'',offset:0});
   const [loading,setLoading]=useState(false);const [listError,setListError]=useState<string|null>(null);
@@ -55,10 +56,35 @@ export function ExperienceWorkspace() {
   };
   const filter=(event: FormEvent<HTMLFormElement>): void=>{event.preventDefault();setQuery({city:city.trim(),place:place.trim(),offset:0});};
   return <div className="space-y-10">
-    <Link href="/experiences/import" className="inline-flex min-h-10 items-center text-sm text-brand">提取网页、PDF或图片OCR，检查后保存</Link>
     <section id="import" aria-label="导入资料" className="scroll-mt-20 space-y-4">
-      <h2 className="text-xl font-semibold text-fg">导入自己的旅行资料</h2>
-      <ImportPanel busy={busy} error={importError} message={message} onImport={save}/>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h2 className="text-xl font-semibold text-fg">导入自己的旅行资料</h2>
+        <div role="tablist" aria-label="导入方式" className="inline-flex rounded-lg border border-line bg-surface-2 p-1 text-sm">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={importTab === 'paste'}
+            onClick={() => setImportTab('paste')}
+            className={`rounded-md px-3 py-1 font-medium transition-colors ${importTab === 'paste' ? 'bg-surface text-brand-strong shadow-xs' : 'text-fg-muted hover:text-fg'}`}
+          >
+            粘贴文本导入
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={importTab === 'extract'}
+            onClick={() => setImportTab('extract')}
+            className={`rounded-md px-3 py-1 font-medium transition-colors ${importTab === 'extract' ? 'bg-surface text-brand-strong shadow-xs' : 'text-fg-muted hover:text-fg'}`}
+          >
+            网页 / PDF / 图片提取
+          </button>
+        </div>
+      </div>
+      {importTab === 'paste' ? (
+        <ImportPanel busy={busy} error={importError} message={message} onImport={save}/>
+      ) : (
+        <ExtractImportPanel onSaved={load} />
+      )}
     </section>
     <section id="library" aria-label="已导入经验库" className="scroll-mt-20 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="text-xl font-semibold text-fg">已导入经验库</h2>

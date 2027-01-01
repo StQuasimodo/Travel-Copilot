@@ -3,10 +3,10 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { scrollBehavior } from '@/lib/motion';
 import type { WorkspaceNotice as Notice } from '@/components/trip/workspace-status';
-import { ApiError, commitReplacement, deleteActivity, duplicateTrip, getActiveMapConfig, getPlanProgress, getTrip, lockActivity, moveActivity, planTrip, reorderDay, searchMealAlternatives, setTripDates, restoreVersion, reviewRequirements, getBudget, saveBudget, getTripExport, getPreflight, savePreflight, getSchedule, scheduleActivity, updateActivity, type MealCandidate, type PlanProgress } from '@/lib/api';
+import { ApiError, addActivityToDay, commitReplacement, deleteActivity, duplicateTrip, getActiveMapConfig, getPlanProgress, getTrip, lockActivity, moveActivity, planTrip, reorderDay, searchMealAlternatives, setTripDates, restoreVersion, reviewRequirements, getBudget, saveBudget, getTripExport, getPreflight, savePreflight, getSchedule, scheduleActivity, updateActivity, type MealCandidate, type PlanProgress } from '@/lib/api';
 import { usePlanVersions } from '@/lib/use-plan-versions';
 import { preflightContext } from '@/lib/preflight';
-import type { ActiveMapConfig, Activity, PreflightItem, PreflightReport, PlanRequestPayload, PlanTrigger, ReplanResponse, TripDetail, RestoreVersionPayload, RequirementReview, BudgetReport, SaveBudgetPayload, TripExportSnapshot, ScheduleReport, SchedulePayload } from '@/lib/types';
+import type { ActiveMapConfig, Activity, Place, PreflightItem, PreflightReport, PlanRequestPayload, PlanTrigger, ReplanResponse, TripDetail, RestoreVersionPayload, RequirementReview, BudgetReport, SaveBudgetPayload, TripExportSnapshot, ScheduleReport, SchedulePayload } from '@/lib/types';
 
 const PLAN_TRIGGER_TITLES: Record<PlanTrigger, string> = {
   initial: '已生成行程',
@@ -525,6 +525,31 @@ export function useTripWorkspace(tripId: string) {
     }
   };
 
+  const handleAddActivityToDay = async (dayIndex: number, place: Place): Promise<boolean> => {
+    if (!tripId || inFlightRef.current) return false;
+    inFlightRef.current = true;
+    setBusyKey(`add-${place.provider_place_id}`);
+    setNotice(null);
+    try {
+      const response = await addActivityToDay(tripId, dayIndex, { place });
+      applyReplanResponse(response, `已加入第 ${dayIndex + 1} 天`);
+      setSelectedDayIndex(dayIndex);
+      const updatedDay = response.detail.itinerary.days.find((d) => d.day_index === dayIndex);
+      const added = updatedDay?.activities
+        .slice()
+        .reverse()
+        .find((a) => a.place?.provider_place_id === place.provider_place_id);
+      if (added) setSelectedKey(added.key);
+      return true;
+    } catch (caught: unknown) {
+      setNotice(noticeFromApiError(caught, '加入行程失败'));
+      return false;
+    } finally {
+      inFlightRef.current = false;
+      setBusyKey(null);
+    }
+  };
+
   const days = detail ? detail.itinerary.days : [];
   // 重新规划后日期数量可能变化，这里夹紧索引，保证不会越界崩溃
   const safeDayIndex = days.length === 0 ? 0 : Math.min(Math.max(selectedDayIndex, 0), days.length - 1);
@@ -656,7 +681,7 @@ export function useTripWorkspace(tripId: string) {
     handlePlanRequest, handleSaveDates, handleRegenerate, handleLoadBudget, handleBudgetPlan,
     handleSaveBudget, handleReviewRequirements, handleClarifiedPlan, handleRestoreVersion, handleSelectActivity,
     closeDetails, handleSelectDay, handleDeleteActivity, handleMoveActivity,
-    handleToggleLock, handleUpdateActivity, handleReorderDay, handleMoveActivityToDay, handleDuplicateTrip,
+    handleToggleLock, handleUpdateActivity, handleReorderDay, handleMoveActivityToDay, handleDuplicateTrip, handleAddActivityToDay,
     replacingMealKey, committingCandidateId, mealCandidates, handleSearchMealAlternatives, handleCommitMealCandidate,
     days, safeDayIndex, selectedDay, selectedDayActivities,
     selectedActivity, isEmpty, readonly, mutationBlocked, currentPreflight,

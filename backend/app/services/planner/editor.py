@@ -14,17 +14,19 @@ from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, ErrorCode, NotFoundError
 from app.core.logging import get_logger
+from app.db.models import Activity as ActivityRow
 from app.db.models import Day as DayRow
 from app.db.models import Trip
 from app.repositories import trips as trips_repository
 from app.schemas.enums import (
     ActivityKind,
+    Confidence,
     DataSource,
     PlanTrigger,
     RevisionAction,
     TransitMode,
 )
-from app.schemas.place import Activity, DayPlan, DaySummary, RouteLeg
+from app.schemas.place import Activity, DayPlan, DaySummary, Place, RouteLeg
 from app.schemas.plan import DegradedFeature, Itinerary, UsageSummary
 from app.services.planner.normalize import normalize_request
 from app.services.planner.evidence import contains_sample_evidence
@@ -183,6 +185,82 @@ class TripEditor:
         self._changed_days.add(day_index)
         return f"重排第 {day_index + 1} 天的顺序"
 
+    def add_activity(
+        self,
+        day_index: int,
+        place: Place,
+        *,
+        duration_minutes: int = 90,
+        tips: list[str] | None = None,
+    ) -> str:
+        """将已核实的真实地图地点直接加入指定天末尾，随后由 rebuild 确定性重排与校验。"""
+        day_row = self._day(day_index)
+        if (
+            place.source in {DataSource.FIXTURE, DataSource.BACKUP}
+            or place.confidence is not Confidence.VERIFIED
+            or not place.location.is_usable
+            or not place.provider_place_id.strip()
+            or not place.name.strip()
+        ):
+            raise AppError(
+                ErrorCode.VALIDATION_FAILED,
+                "仅支持将已核实的真实地图地点加入行程。",
+                status_code=422,
+            )
+        if duration_minutes < 15 or duration_minutes > 480:
+            raise AppError(ErrorCode.VALIDATION_FAILED, "停留时长需在 15 至 480 分钟之间。", status_code=422)
+
+        for existing in day_row.activities:
+            if (
+                existing.place is not None
+                and existing.place.provider == place.provider.value
+                and existing.place.provider_place_id == place.provider_place_id
+            ):
+                raise AppError(
+                    ErrorCode.VALIDATION_FAILED,
+                    f"第 {day_index + 1} 天已包含「{place.name}」，无需重复加入。",
+                    status_code=422,
+                )
+
+        place_row = trips_repository.upsert_place_with_sources(self._session, self._trip.id, place)
+        existing_keys = {
+            act.activity_key for day in self._trip.days for act in day.activities
+        }
+        base_key = f"manual-d{day_index + 1}-{place.provider_place_id[:24]}"
+        activity_key = base_key
+        suffix = 2
+        while activity_key in existing_keys:
+            activity_key = f"{base_key}-{suffix}"
+            suffix += 1
+
+        kind = place.kind if place.kind is not ActivityKind.TRANSIT else ActivityKind.SIGHTSEEING
+        next_order = max((item.order_index for item in day_row.activities), default=-1) + 1
+        cleaned_tips = [item.strip()[:200] for item in (tips or []) if item and item.strip()][:8]
+
+        day_row.activities.append(
+            ActivityRow(
+                day_id=day_row.id,
+                place_id=place_row.id,
+                activity_key=activity_key,
+                order_index=next_order,
+                kind=kind.value,
+                title=place.name,
+                # 占位时间，紧接着由 rebuild -> reschedule_day 确定性重算
+                start_time="00:00",
+                end_time="00:00",
+                duration_minutes=duration_minutes,
+                reason="手动加入的真实地图地点",
+                reason_source=DataSource.USER.value,
+                tips=cleaned_tips,
+                cost_amount=place.ticket.amount if place.ticket.is_known else None,
+                cost_source=place.ticket.source.value,
+                locked=False,
+            )
+        )
+        self._session.flush()
+        self._changed_days.add(day_index)
+        return f"在第 {day_index + 1} 天加入「{place.name}」"
+
     # ── 重新排程与校验 ────────────────────────────────────────
 
     def rebuild(self, *, trigger: PlanTrigger, description: str, action: RevisionAction) -> PlanResult:
@@ -211,8 +289,14 @@ class TripEditor:
             days.append(reschedule_day(day, constraints, cached)
                         if day.day_index in self._changed_days else day)
         itinerary = _recompute_summaries(itinerary.model_copy(update={"days": days}), request.currency)
-        # 检索不属于本地编辑；从当前已有地点解析必去要求用于缺失校验。
-        places = [activity.place for day in self._original.days for activity in day.activities if activity.place]
+        # 检索不属于本地编辑；合并原行程与更新后行程的已有地点以解析必去要求（兼顾删除与新增）。
+        places = [
+            activity.place
+            for source_days in (self._original.days, itinerary.days)
+            for day in source_days
+            for activity in day.activities
+            if activity.place
+        ]
         constraints = replace(constraints, must_visit_poi_ids=tuple(
             place.provider_place_id if (place := resolve_named_place(name, places)) else ''
             for name in constraints.must_visit_names))

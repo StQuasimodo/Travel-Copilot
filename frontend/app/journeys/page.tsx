@@ -1,5 +1,6 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { AppHeader } from '@/components/app-header';
@@ -7,6 +8,11 @@ import { Alert, Badge, Button, Card } from '@/components/ui';
 import { RecordForm } from '@/components/workspace/record-form';
 import { advancedRequest } from '@/lib/api';
 import type { Journey } from '@/lib/advanced-types';
+
+const JourneyOverviewMap = dynamic(
+  () => import('@/components/journeys/journey-overview-map').then((m) => m.JourneyOverviewMap),
+  { ssr: false },
+);
 
 function escapeHtml(value: string): string {
   return value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
@@ -69,6 +75,12 @@ export default function JourneysPage() {
           <ul className="list-disc pl-4 text-sm">{journey.date_warnings.map((w, i) => <li key={i}>{w}</li>)}</ul>
         </Alert>
       ) : null}
+      <details open={journey.stops.some((s) => Boolean(s.anchor))} className="rounded-lg border border-line/70 p-3">
+        <summary className="cursor-pointer text-sm font-medium text-fg">多城总览地图（示意连线）</summary>
+        <div className="mt-3">
+          <JourneyOverviewMap stops={journey.stops} />
+        </div>
+      </details>
       <ol className="space-y-3">{journey.stops.map((stop,index)=><li key={stop.id} className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
           <Link className="text-brand hover:underline" href={`/trips/${encodeURIComponent(stop.id)}`}>{index+1}. {stop.destination} · {stop.duration_days}天 · {stop.start_date||'日期未定'} · 进入规划</Link>

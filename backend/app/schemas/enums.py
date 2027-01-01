@@ -152,6 +152,7 @@ class RevisionAction(StrEnum):
     SCHEDULE_ACTIVITY = "schedule_activity"
     REPLACE_ACTIVITY = "replace_activity"
     UPDATE_ACTIVITY = "update_activity"
+    ADD_ACTIVITY = "add_activity"
     APPLY_INSTRUCTION = "apply_instruction"
     SET_DATES = "set_dates"
     RESTORE_VERSION = "restore_version"

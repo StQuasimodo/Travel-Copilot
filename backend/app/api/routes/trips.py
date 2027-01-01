@@ -25,6 +25,7 @@ from app.core.logging import get_logger
 from app.repositories import trips as trips_repository
 from app.repositories import experiences as experience_repository
 from app.schemas.enums import PlanTrigger, RevisionAction
+from app.schemas.place import Place
 from app.schemas.travel import TravelRequest
 from app.schemas.plan import (
     CreateTripRequest,
@@ -373,6 +374,14 @@ class ReorderDayRequest(BaseModel):
     ordered_keys: list[str] = Field(min_length=1, max_length=40)
 
 
+class AddActivityRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    place: Place
+    duration_minutes: int = Field(default=90, ge=15, le=480)
+    tips: list[str] = Field(default_factory=list, max_length=8)
+
+
 @router.get(
     "/{trip_id}/plan-progress",
     summary="查询当前行程正在执行的规划阶段进度（内存只读）",
@@ -428,6 +437,44 @@ def update_activity(
             trigger=PlanTrigger.MANUAL_EDIT,
             description=description,
             action=RevisionAction.UPDATE_ACTIVITY,
+        )
+        session.commit()
+        session.refresh(trip)
+        return ReplanResponse(
+            trip_id=trip.id,
+            plan_version=trip.current_version,
+            trigger=PlanTrigger.MANUAL_EDIT,
+            applied_summary=description + "，并已重新排程与校验",
+            detail=trips_repository.build_trip_detail(
+                session, trip, usage=result.usage, degraded=result.degraded
+            ),
+        )
+
+
+@router.post(
+    "/{trip_id}/days/{day_index}/activities",
+    response_model=ReplanResponse,
+    summary="将真实地图地点直接加入指定天末尾，本地重排并校验（0 次 LLM）",
+)
+def add_activity_to_day(
+    trip_id: str,
+    day_index: int,
+    payload: AddActivityRequest,
+    session: SessionDep,
+) -> ReplanResponse:
+    with mutation_guard(trip_id):
+        trip = _load_trip(session, trip_id)
+        editor = TripEditor(session, trip)
+        description = editor.add_activity(
+            day_index,
+            payload.place,
+            duration_minutes=payload.duration_minutes,
+            tips=payload.tips,
+        )
+        result = editor.rebuild(
+            trigger=PlanTrigger.MANUAL_EDIT,
+            description=description,
+            action=RevisionAction.ADD_ACTIVITY,
         )
         session.commit()
         session.refresh(trip)

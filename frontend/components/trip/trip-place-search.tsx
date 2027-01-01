@@ -6,26 +6,66 @@ import { SOURCE_LABELS } from '@/lib/activity-kinds';
 import { listSavedPlaces, searchPlaces, type SavedPlaceItem } from '@/lib/api';
 import { formatMoney } from '@/lib/format';
 import { searchTripPlaces, type TripSearchHit } from '@/lib/trip-search';
-import type { DayPlan, PlaceSearchResult } from '@/lib/types';
+import type { ActivityKind, CoordSystemId, DataSource, DayPlan, MapProviderId, Place, PlaceSearchResult } from '@/lib/types';
 
 type SearchMode = 'saved' | 'bookmarks' | 'external';
+
+function bookmarkToPlace(item: SavedPlaceItem): Place | null {
+  if (
+    !item.provider_place_id ||
+    item.provider === 'none' ||
+    item.source === 'fixture' ||
+    item.source === 'backup' ||
+    !Number.isFinite(item.lng) ||
+    !Number.isFinite(item.lat)
+  ) {
+    return null;
+  }
+  const kind = (['sightseeing', 'meal', 'rest', 'lodging', 'shopping', 'entertainment'].includes(item.kind)
+    ? item.kind
+    : 'sightseeing') as ActivityKind;
+  return {
+    provider: item.provider as MapProviderId,
+    coordinate_system: (item.coordinate_system || 'gcj02') as CoordSystemId,
+    provider_place_id: item.provider_place_id,
+    name: item.name,
+    kind,
+    category: null,
+    location: { lng: item.lng, lat: item.lat },
+    address: item.address,
+    city: item.city,
+    tel: null,
+    rating: null,
+    opening_hours: null,
+    ticket: { amount: null, currency: 'CNY', source: 'unknown', note: null },
+    source: item.source as DataSource,
+    confidence: 'verified',
+    fetched_at: item.created_at,
+    raw_tags: [],
+    photo_urls: [],
+  };
+}
 
 export function TripPlaceSearch({
   days,
   destination,
+  currentDayIndex = 0,
   existingMustVisits = [],
   canAdd = false,
   addingBusy = false,
   onSelect,
   onAddMustVisit,
+  onAddToDay,
 }: {
   days: DayPlan[];
   destination?: string;
+  currentDayIndex?: number;
   existingMustVisits?: string[];
   canAdd?: boolean;
   addingBusy?: boolean;
   onSelect: (dayIndex: number, key: string, focusDetails: boolean) => void;
   onAddMustVisit?: (placeName: string) => void;
+  onAddToDay?: (dayIndex: number, place: Place) => void;
 }) {
   const id = useId();
   const ref = useRef<HTMLDivElement | null>(null);
@@ -338,20 +378,36 @@ export function TripPlaceSearch({
                               {place.address ? ` · ${place.address}` : ''}
                             </p>
                           </div>
-                          {onAddMustVisit ? (
-                            <button
-                              type="button"
-                              disabled={!canAdd || addingBusy || alreadyAdded}
-                              onClick={() => {
-                                setOpen(false);
-                                onAddMustVisit(place.name);
-                              }}
-                              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2 text-[10px] font-medium text-brand-strong hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                              <Plus className="size-3" aria-hidden />
-                              {alreadyAdded ? '已在必去' : '设为必去'}
-                            </button>
-                          ) : null}
+                          <div className="flex shrink-0 items-center gap-1">
+                            {onAddToDay ? (
+                              <button
+                                type="button"
+                                disabled={!canAdd || addingBusy}
+                                onClick={() => {
+                                  setOpen(false);
+                                  onAddToDay(currentDayIndex, place);
+                                }}
+                                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-brand px-2 text-[10px] font-medium text-brand-fg hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <Plus className="size-3" aria-hidden />
+                                加入第{currentDayIndex + 1}天
+                              </button>
+                            ) : null}
+                            {onAddMustVisit ? (
+                              <button
+                                type="button"
+                                disabled={!canAdd || addingBusy || alreadyAdded}
+                                onClick={() => {
+                                  setOpen(false);
+                                  onAddMustVisit(place.name);
+                                }}
+                                className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2 text-[10px] font-medium text-brand-strong hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-50"
+                              >
+                                <Plus className="size-3" aria-hidden />
+                                {alreadyAdded ? '已在必去' : '设为必去'}
+                              </button>
+                            ) : null}
+                          </div>
                         </li>
                       );
                     })}
@@ -378,6 +434,7 @@ export function TripPlaceSearch({
                 <ul className="max-h-64 space-y-1 overflow-y-auto p-1">
                   {bookmarkHits.slice(0, 10).map((item) => {
                     const alreadyAdded = normalizedExisting.has(item.name.trim().toLocaleLowerCase());
+                    const converted = bookmarkToPlace(item);
                     return (
                       <li key={item.id} className="flex items-center justify-between gap-2 rounded-lg px-2 py-1.5 hover:bg-surface-2">
                         <div className="min-w-0 flex-1">
@@ -389,20 +446,36 @@ export function TripPlaceSearch({
                             {item.address ?? '地址未提供'}
                           </p>
                         </div>
-                        {onAddMustVisit ? (
-                          <button
-                            type="button"
-                            disabled={!canAdd || addingBusy || alreadyAdded}
-                            onClick={() => {
-                              setOpen(false);
-                              onAddMustVisit(item.name);
-                            }}
-                            className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2 text-[10px] font-medium text-brand-strong hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-50"
-                          >
-                            <Plus className="size-3" aria-hidden />
-                            {alreadyAdded ? '已在必去' : '设为必去'}
-                          </button>
-                        ) : null}
+                        <div className="flex shrink-0 items-center gap-1">
+                          {onAddToDay && converted ? (
+                            <button
+                              type="button"
+                              disabled={!canAdd || addingBusy}
+                              onClick={() => {
+                                setOpen(false);
+                                onAddToDay(currentDayIndex, converted);
+                              }}
+                              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-brand px-2 text-[10px] font-medium text-brand-fg hover:bg-brand-hover disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <Plus className="size-3" aria-hidden />
+                              加入第{currentDayIndex + 1}天
+                            </button>
+                          ) : null}
+                          {onAddMustVisit ? (
+                            <button
+                              type="button"
+                              disabled={!canAdd || addingBusy || alreadyAdded}
+                              onClick={() => {
+                                setOpen(false);
+                                onAddMustVisit(item.name);
+                              }}
+                              className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-line bg-surface px-2 text-[10px] font-medium text-brand-strong hover:bg-brand-soft disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                              <Plus className="size-3" aria-hidden />
+                              {alreadyAdded ? '已在必去' : '设为必去'}
+                            </button>
+                          ) : null}
+                        </div>
                       </li>
                     );
                   })}
