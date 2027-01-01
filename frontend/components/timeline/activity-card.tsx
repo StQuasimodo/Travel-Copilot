@@ -181,12 +181,17 @@ export function ActivityCard({
             {leg && showArrival ? <p className="tabular mt-1 flex flex-wrap items-center gap-1 text-[11px] text-fg-muted"><Route className="size-3 shrink-0" aria-hidden />从上一站{TRANSIT_MODE_LABELS[leg.mode]} · {leg.verified && leg.duration_minutes !== null ? `${leg.duration_minutes} 分钟${leg.distance_meters ? ` / ${formatDistance(leg.distance_meters)}` : ''}` : <span className="text-warning-fg">耗时未知，未计入时间</span>}</p> : null}
           </button>
           {image && !activity.place?.photo_urls?.length && safeSourceUrl(image.source_page_url) ? <a href={safeSourceUrl(image.source_page_url)!} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" title={`参考图署名：${image.attribution}；不保证是地点实拍`} aria-label={`图片来源与署名：${image.attribution}`} className="absolute left-[5.75rem] top-6 z-10 flex size-6 items-center justify-center rounded-pill bg-[var(--cover-scrim)] text-[10px] text-[var(--photo-fg)]">©</a> : null}
-          <Button variant="ghost" size="sm" aria-label={expanded ? '收起详情' : '展开详情'} onClick={() => setExpanded(value => !value)}>
+          <Button variant="ghost" size="sm" aria-expanded={expanded} aria-label={expanded ? '收起详情' : '展开详情'} onClick={() => setExpanded(value => !value)}>
             <ChevronDown className={cn('size-4 transition-transform duration-300 ease-out', !expanded && '-rotate-90')} />
           </Button>
         </div>
 
-        <div className="disclosure-grid" data-open={expanded ? 'true' : 'false'}>
+        <div
+          className="disclosure-grid"
+          data-open={expanded ? 'true' : 'false'}
+          inert={!expanded}
+          aria-hidden={!expanded}
+        >
           <div className="disclosure-inner">
           <div className="space-y-3 border-t border-line/60 bg-page/55 p-3.5">
             {activity.reason ? (

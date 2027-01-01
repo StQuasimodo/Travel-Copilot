@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent } from 'react';
 
 import { cn } from '@/lib/utils';
 
@@ -24,8 +24,10 @@ interface SegmentedControlProps<T extends string | number> {
 }
 
 /**
- * Apple 风格液态玻璃分段控件：选中态使用带镜面高光的滑动胶囊，
- * 切换时通过 GPU transform + CSS 弹簧曲线平滑滑移。
+ * Apple 风格分段控件：
+ * - 选中态使用语义化高光胶囊（随 [data-theme] 自动切换，不依赖系统媒体 dark: 错位）；
+ * - 采用 left-0 + offsetLeft 直接定位，无硬编码 padding 魔法偏移；
+ * - 完整实现 WAI-ARIA ArrowLeft/ArrowRight/Home/End 键盘导航与 roving tabIndex。
  */
 export function SegmentedControl<T extends string | number>({
   options,
@@ -46,10 +48,11 @@ export function SegmentedControl<T extends string | number>({
     ready: false,
   });
 
+  const labelSignature = options.map((opt) => `${String(opt.value)}:${opt.label}:${opt.badge ?? ''}`).join('|');
+
   const measure = useCallback(() => {
     const activeEl = itemRefs.current.get(value);
-    const container = containerRef.current;
-    if (!activeEl || !container) return;
+    if (!activeEl) return;
     setThumb({
       left: activeEl.offsetLeft,
       width: activeEl.offsetWidth,
@@ -59,15 +62,42 @@ export function SegmentedControl<T extends string | number>({
 
   useLayoutEffect(() => {
     measure();
-  }, [measure, options.length]);
+  }, [measure, labelSignature]);
 
   useEffect(() => {
     const container = containerRef.current;
+    const activeEl = itemRefs.current.get(value);
     if (!container || typeof ResizeObserver === 'undefined') return;
     const ro = new ResizeObserver(() => measure());
     ro.observe(container);
+    if (activeEl) ro.observe(activeEl);
     return () => ro.disconnect();
-  }, [measure]);
+  }, [measure, value]);
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>, currentIndex: number) => {
+    const enabledIndices = options
+      .map((opt, idx) => (disabled || opt.disabled ? -1 : idx))
+      .filter((idx) => idx >= 0);
+    if (enabledIndices.length <= 1) return;
+
+    const pos = enabledIndices.indexOf(currentIndex);
+    let nextIndex: number | null = null;
+    if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIndex = enabledIndices[(pos + 1) % enabledIndices.length];
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIndex = enabledIndices[(pos - 1 + enabledIndices.length) % enabledIndices.length];
+    } else if (event.key === 'Home') {
+      nextIndex = enabledIndices[0];
+    } else if (event.key === 'End') {
+      nextIndex = enabledIndices[enabledIndices.length - 1];
+    }
+    if (nextIndex === null) return;
+
+    event.preventDefault();
+    const target = options[nextIndex];
+    onChange(target.value);
+    itemRefs.current.get(target.value)?.focus();
+  };
 
   const itemRole = role === 'tablist' ? 'tab' : 'radio';
 
@@ -86,16 +116,19 @@ export function SegmentedControl<T extends string | number>({
         <span
           aria-hidden
           style={{
-            transform: `translate3d(${thumb.left - 4}px, 0, 0)`,
+            transform: `translate3d(${thumb.left}px, 0, 0)`,
             width: `${thumb.width}px`,
+            backgroundColor: 'var(--thumb-bg)',
+            borderColor: 'var(--thumb-border)',
+            boxShadow: 'var(--thumb-shadow)',
             transition:
               'transform var(--dur-spring) var(--ease-spring-snappy), width var(--dur-slow) var(--ease-spring-snappy)',
           }}
-          className="pointer-events-none absolute inset-y-1 left-1 rounded-[calc(var(--radius-control)-4px)] border border-white/60 bg-surface shadow-[inset_0_1px_0_rgb(255_255_255/0.85),0_2px_8px_-2px_rgb(15_23_42/0.14)] dark:border-white/12 dark:bg-surface-3/95 dark:shadow-[inset_0_1px_0_rgb(255_255_255/0.14),0_2px_10px_-2px_rgb(0_0_0/0.45)]"
+          className="pointer-events-none absolute inset-y-1 left-0 rounded-[calc(var(--radius-control)-4px)] border"
         />
       ) : null}
 
-      {options.map((option) => {
+      {options.map((option, index) => {
         const active = option.value === value;
         const isDisabled = disabled || option.disabled;
         return (
@@ -106,9 +139,11 @@ export function SegmentedControl<T extends string | number>({
             }}
             type="button"
             role={itemRole}
+            tabIndex={active ? 0 : -1}
             aria-selected={role === 'tablist' ? active : undefined}
             aria-checked={role === 'radiogroup' ? active : undefined}
             disabled={isDisabled}
+            onKeyDown={(event) => handleKeyDown(event, index)}
             onClick={() => {
               if (!isDisabled && option.value !== value) onChange(option.value);
             }}

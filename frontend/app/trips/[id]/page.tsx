@@ -290,7 +290,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                   'md:h-0',
                 )}
               >
-                <button type="button" className="panel-toggle liquid-glass-thin pressable" onClick={() => window.dispatchEvent(new Event('toggle-planner-panel'))}>{panelCollapsed ? '展开行程' : '收起行程'} <span aria-hidden>{panelCollapsed ? '⌄' : '⌃'}</span></button>
+                <button type="button" aria-expanded={!panelCollapsed} className="panel-toggle liquid-glass-thin pressable" onClick={() => window.dispatchEvent(new Event('toggle-planner-panel'))}>{panelCollapsed ? '展开行程' : '收起行程'} <span aria-hidden>{panelCollapsed ? '⌄' : '⌃'}</span></button>
                 <div id="workspace-panel-map" className="order-1 mobile-map-layer">
                   <MapCanvasLayer
                     activities={selectedDayActivities}
@@ -334,7 +334,10 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                           ariaLabel="工作台视图"
                           fullWidth
                           value={workbenchTab}
-                          onChange={setWorkbenchTab}
+                          onChange={(nextTab) => {
+                            setWorkbenchTab(nextTab);
+                            document.querySelector<HTMLElement>('[data-itinerary-scroll]')?.scrollTo({ top: 0 });
+                          }}
                           options={WORKBENCH_TABS.map((item) => ({
                             value: item.key,
                             label: item.label,

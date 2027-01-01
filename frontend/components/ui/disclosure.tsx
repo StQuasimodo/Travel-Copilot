@@ -83,7 +83,13 @@ export function Disclosure({
         </span>
       </button>
 
-      <div id={contentId} className="disclosure-grid" data-open={isOpen ? 'true' : 'false'}>
+      <div
+        id={contentId}
+        className="disclosure-grid"
+        data-open={isOpen ? 'true' : 'false'}
+        inert={!isOpen}
+        aria-hidden={!isOpen}
+      >
         <div className="disclosure-inner">
           <div className={cn('border-t border-line/60 px-3.5 py-3', contentClassName)}>
             {children}

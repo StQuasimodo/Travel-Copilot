@@ -3,7 +3,7 @@
 import { Sparkles, SlidersHorizontal, Wand2 } from 'lucide-react';
 import { useId, useState } from 'react';
 
-import { Badge, Button, Card, OptionCard, Textarea, ToggleChip } from '@/components/ui';
+import { Badge, Button, Card, OptionCard, Select, Textarea, ToggleChip } from '@/components/ui';
 import { TRANSPORT_OPTIONS } from '@/components/trip-form/step-extras';
 import {
   INTEREST_LABELS,
@@ -205,19 +205,18 @@ export function EditToolbar({ preferences, request, busy, onPlan, className }: E
                 <label htmlFor={`${id}-walking`} className="block text-[12px] text-fg-muted">
                   每日步行承受度
                 </label>
-                <select
+                <Select
                   id={`${id}-walking`}
                   value={walking}
                   disabled={busy}
                   onChange={(event) => setWalking(event.target.value as WalkingTolerance)}
-                  className="h-10 w-full rounded-xl border border-line bg-surface px-3 text-sm text-fg hover:border-line-strong focus:border-brand"
                 >
                   {WALKING_VALUES.map((value) => (
                     <option key={value} value={value}>
                       {WALKING_LABELS[value]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div className="space-y-2">

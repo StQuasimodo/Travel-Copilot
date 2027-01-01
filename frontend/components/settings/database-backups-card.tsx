@@ -32,7 +32,7 @@ export function DatabaseBackupsCard({
   onCreateBackup: () => void;
 }) {
   return (
-    <Card padding="lg" className="space-y-4">
+    <Card variant="widget" padding="lg" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="space-y-0.5">
           <div className="flex items-center gap-2">

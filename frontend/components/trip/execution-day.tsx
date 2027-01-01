@@ -46,7 +46,7 @@ export function ExecutionDay({ day, report, busy, onComplete }: {
     <div className="space-y-2"><h2 className="tabular text-lg font-semibold tracking-tight">第 {day.day_index + 1} 天 · {day.date ?? '日期未定'}</h2>
       <p role="status" className="tabular text-[13px] text-fg-muted">当天自报完成 {completed}/{steps.length} 项 · {sampleRoute ? '含示例路线，实际通勤待核实' : describeTransitTime(day)}</p>
       <p className="text-[12px] text-fg-muted">按已保存顺序显示下一项，不根据时钟猜测你是否到访。交通段仅作参考，不纳入完成计数；计划时间不会随勾选调整。</p></div>
-    {next ? <section aria-label="下一项安排" className="liquid-glass-regular space-y-3 rounded-[var(--radius-widget)] p-5">
+    {next ? <section aria-label="下一项安排" className="space-y-3 rounded-[var(--radius-widget)] border border-brand/25 bg-surface p-5 shadow-[var(--card-shadow)]">
       <p className="text-[12px] font-semibold text-brand-strong">下一项待完成安排</p><h2 className="break-words text-lg font-semibold tracking-tight">{next.activity.title}</h2>
       <p className="tabular text-[13px] text-fg-muted">计划 {next.activity.start_time}–{next.activity.end_time}</p>
       <p className="break-words text-[13px]">{next.activity.place?.address || '此活动没有已保存地址。'}</p>
