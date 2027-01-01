@@ -16,7 +16,7 @@ import {
 import { AppHeader } from '@/components/app-header';
 import { DatabaseBackupsCard } from '@/components/settings/database-backups-card';
 import { UsageStatsCard } from '@/components/settings/usage-stats-card';
-import { Alert, Badge, Button, Card, Field, Input, LoadingState } from '@/components/ui';
+import { Alert, Badge, Button, Card, Field, Input, LoadingState, Select } from '@/components/ui';
 import {
   ApiError,
   clearLocalMapCache,
@@ -585,30 +585,28 @@ export default function LocalSettingsPage() {
                     label="游客经验数据源"
                     hint="推荐选择 deepseek_search，直接复用 DeepSeek Key 检索最新公开攻略与避坑"
                   >
-                    <select
+                    <Select
                       id="notes-provider"
                       value={notesProvider}
                       onChange={(e) =>
                         setNotesProvider(e.target.value as 'deepseek_search' | 'fixture' | 'disabled')
                       }
-                      className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-[13px] text-fg"
                     >
                       <option value="deepseek_search">DeepSeek 联网搜索（推荐 · 真实公开网页摘要）</option>
                       <option value="fixture">内置示例数据（仅演示，非真实笔记）</option>
                       <option value="disabled">关闭外部经验来源（仅使用自己导入的资料）</option>
-                    </select>
+                    </Select>
                   </Field>
 
                   <Field htmlFor="map-renderer" label="浏览器地图渲染器" hint="MapLibre 无需 JS Key 即可正常显示路线与标记">
-                    <select
+                    <Select
                       id="map-renderer"
                       value={mapRenderer}
                       onChange={(e) => setMapRenderer(e.target.value as 'maplibre' | 'amap')}
-                      className="h-10 w-full rounded-lg border border-line bg-surface px-3 text-[13px] text-fg"
                     >
                       <option value="maplibre">MapLibre（默认 · 零配置可用）</option>
                       <option value="amap">高德原生 JS 地图（需配置 JS Key）</option>
-                    </select>
+                    </Select>
                   </Field>
 
                   <Field htmlFor="rate-limit" label="规划防误点间隔（秒）" hint="个人本地版默认 3 秒；设为 0 则完全不限制">

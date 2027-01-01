@@ -4,7 +4,6 @@ import {
   ArrowDown,
   ArrowUp,
   ChevronDown,
-  ChevronRight,
   Clock,
   ExternalLink,
   Footprints,
@@ -149,46 +148,47 @@ export function ActivityCard({
       className={cn('relative pl-14 transition-transform', dragOver && 'border-t-2 border-brand pt-1')}
       id={`activity-${activity.key}`}
     >
-      <time className="absolute left-0 top-1 w-9 rounded bg-surface/90 text-center text-[11px] tabular text-fg-muted">{activity.start_time}</time>
-      <span aria-hidden className={cn('absolute left-[0.65rem] top-7 flex size-4 items-center justify-center rounded-full text-[9px] font-semibold', selected && 'ring-2 ring-brand ring-offset-2 ring-offset-surface')}
+      <time className="absolute left-0 top-1 w-9 rounded-md bg-surface/90 text-center text-[11px] tabular text-fg-muted">{activity.start_time}</time>
+      <span aria-hidden className={cn('absolute left-[0.65rem] top-7 flex size-4.5 items-center justify-center rounded-full text-[10px] font-semibold shadow-xs', selected && 'ring-2 ring-brand ring-offset-2 ring-offset-surface')}
         style={{ backgroundColor: `var(--kind-${activity.kind})`, color: `var(--kind-${activity.kind}-fg)` }}>
         {markerIndex ?? <Icon className="size-2.5" />}
       </span>
-      <div className={cn('rounded-xl border border-transparent bg-transparent transition-colors hover:bg-surface/60', selected && 'border-brand/35 bg-brand-soft/35 ring-1 ring-brand/15')}>
-        <div className="flex items-start gap-1 px-1 py-0.5">
+      <div className={cn('rounded-[var(--radius-card)] border border-transparent bg-transparent transition-[background-color,border-color,box-shadow] duration-200 hover:bg-surface/65', selected && 'border-brand/35 bg-brand-soft/35 shadow-xs ring-1 ring-brand/15')}>
+        <div className="flex items-start gap-1 px-1.5 py-1">
           {draggable && !busy ? (
             <span className="mt-2 cursor-grab text-fg-subtle hover:text-fg active:cursor-grabbing" title="拖拽调整顺序，或拖到上方日期标签跨日移动" aria-hidden>
               <GripVertical className="size-3.5" />
             </span>
           ) : null}
-          <button type="button" onClick={event => onSelect(event.detail === 0)} className="min-w-0 flex-1 text-left" aria-label={`选中 ${activity.title}`}>
+          <button type="button" onClick={event => onSelect(event.detail === 0)} className="pressable min-w-0 flex-1 text-left" aria-label={`选中 ${activity.title}`}>
             <span className="sr-only">{formatClockRange(activity.start_time, activity.end_time)}</span>
             <div className="flex items-start gap-2.5">
-              <PlaceImage src={isRealPlace ? (activity.place?.photo_urls?.[0] ?? image?.url) : null} alt={`${activity.title} 的缩略图`} kind={activity.kind} aspect="thumb" rounded="rounded-lg" className="w-14 shrink-0 lg:w-15" attribution={null} />
+              <PlaceImage src={isRealPlace ? (activity.place?.photo_urls?.[0] ?? image?.url) : null} alt={`${activity.title} 的缩略图`} kind={activity.kind} aspect="thumb" rounded="rounded-[var(--radius-control)]" className="w-14 shrink-0 lg:w-15" attribution={null} />
               <div className="min-w-0 flex-1 space-y-1">
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <h3 className="break-words text-[13px] font-semibold leading-snug text-fg">{activity.title}</h3>
+                  <h3 className="break-words text-[13px] font-semibold leading-snug tracking-tight text-fg">{activity.title}</h3>
                   <Badge tone="neutral" className={cn('border-transparent', kindStyle.bg, kindStyle.text)}>{ACTIVITY_KIND_LABELS[activity.kind]}</Badge>
                   {activity.locked ? <Lock className="size-3 text-brand" aria-label="已锁定" /> : null}
                 </div>
                 <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-fg-muted">
-                  <span className="inline-flex items-center gap-1"><Clock className="size-3" aria-hidden />{formatDuration(activity.duration_minutes)} · 至 {activity.end_time}</span>
+                  <span className="tabular inline-flex items-center gap-1"><Clock className="size-3" aria-hidden />{formatDuration(activity.duration_minutes)} · 至 {activity.end_time}</span>
                   <span className="tabular">{isCostUnknown(activity.cost) ? '费用未知' : describeCost(activity.cost)}</span>
                 </div>
 
-                {activity.schedule_window ? <Badge tone="info">指定时段 {activity.schedule_window.start}–{activity.schedule_window.end}</Badge> : null}
+                {activity.schedule_window ? <Badge tone="info" className="tabular">指定时段 {activity.schedule_window.start}–{activity.schedule_window.end}</Badge> : null}
               </div>
             </div>
-            {leg && showArrival ? <p className="mt-1 flex flex-wrap items-center gap-1 text-[11px] text-fg-muted"><Route className="size-3 shrink-0" aria-hidden />从上一站{TRANSIT_MODE_LABELS[leg.mode]} · {leg.verified && leg.duration_minutes !== null ? `${leg.duration_minutes} 分钟${leg.distance_meters ? ` / ${formatDistance(leg.distance_meters)}` : ''}` : <span className="text-warning-fg">耗时未知，未计入时间</span>}</p> : null}
+            {leg && showArrival ? <p className="tabular mt-1 flex flex-wrap items-center gap-1 text-[11px] text-fg-muted"><Route className="size-3 shrink-0" aria-hidden />从上一站{TRANSIT_MODE_LABELS[leg.mode]} · {leg.verified && leg.duration_minutes !== null ? `${leg.duration_minutes} 分钟${leg.distance_meters ? ` / ${formatDistance(leg.distance_meters)}` : ''}` : <span className="text-warning-fg">耗时未知，未计入时间</span>}</p> : null}
           </button>
-          {image && !activity.place?.photo_urls?.length && safeSourceUrl(image.source_page_url) ? <a href={safeSourceUrl(image.source_page_url)!} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" title={`参考图署名：${image.attribution}；不保证是地点实拍`} aria-label={`图片来源与署名：${image.attribution}`} className="absolute left-[5.75rem] top-6 z-10 flex size-6 items-center justify-center rounded-pill bg-black/50 text-[10px] text-white">©</a> : null}
+          {image && !activity.place?.photo_urls?.length && safeSourceUrl(image.source_page_url) ? <a href={safeSourceUrl(image.source_page_url)!} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer" title={`参考图署名：${image.attribution}；不保证是地点实拍`} aria-label={`图片来源与署名：${image.attribution}`} className="absolute left-[5.75rem] top-6 z-10 flex size-6 items-center justify-center rounded-pill bg-[var(--cover-scrim)] text-[10px] text-[var(--photo-fg)]">©</a> : null}
           <Button variant="ghost" size="sm" aria-label={expanded ? '收起详情' : '展开详情'} onClick={() => setExpanded(value => !value)}>
-            {expanded ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
+            <ChevronDown className={cn('size-4 transition-transform duration-300 ease-out', !expanded && '-rotate-90')} />
           </Button>
         </div>
 
-        {expanded ? (
-          <div className="space-y-3 border-t border-line bg-page/60 p-3.5">
+        <div className="disclosure-grid" data-open={expanded ? 'true' : 'false'}>
+          <div className="disclosure-inner">
+          <div className="space-y-3 border-t border-line/60 bg-page/55 p-3.5">
             {activity.reason ? (
               <div>
                 <p className="text-[11px] font-medium text-fg-muted">推荐理由</p>
@@ -314,7 +314,8 @@ export function ActivityCard({
               任何修改都会重新计算时间轴并重跑约束校验，不会只改显示文本。
             </p>
           </div>
-        ) : null}
+          </div>
+        </div>
       </div>
     </div>
   );

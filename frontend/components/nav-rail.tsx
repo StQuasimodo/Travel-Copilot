@@ -8,8 +8,8 @@ import { usePathname } from 'next/navigation';
 import { PRIMARY_NAV, isNavActive } from '@/lib/navigation';
 import { cn } from '@/lib/utils';
 
-const itemClass = 'rail-item relative flex min-h-10 items-center gap-3 rounded-lg px-3 py-2.5 transition-colors duration-fast';
-const inactiveClass = 'text-fg-muted hover:bg-surface-2 hover:text-fg';
+const itemClass = 'rail-item pressable relative flex min-h-10 items-center gap-3 rounded-[var(--radius-control)] px-3 py-2.5';
+const inactiveClass = 'text-fg-muted hover:bg-surface/75 hover:text-fg';
 
 /** 桌面侧边主导航：统一读取 PRIMARY_NAV，地图按钮仅在当前行程工作台出现。 */
 export function NavRail() {
@@ -36,7 +36,7 @@ export function NavRail() {
       }));
 
   return (
-    <nav aria-label="工作区导航" className="workspace-rail fixed left-0 top-14 bottom-0 z-20 hidden flex-col gap-1 bg-page/55 px-2 py-3 backdrop-blur-xl md:flex">
+    <nav aria-label="工作区导航" className="workspace-rail fixed left-0 top-14 bottom-0 z-20 hidden flex-col gap-1.5 border-r border-line/55 bg-page/65 px-2 py-3 backdrop-blur-2xl backdrop-saturate-180 md:flex">
       {items.map(({ label, icon: Icon, href, active }, index) => (
         <Fragment key={href}>
           <Link href={href} aria-current={active ? 'page' : undefined} title={label}

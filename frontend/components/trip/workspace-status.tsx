@@ -1,4 +1,4 @@
-import { Alert, Button } from '@/components/ui';
+import { Alert, Button, Disclosure } from '@/components/ui';
 import type { PlanProgress } from '@/lib/api';
 import { planningNotice } from '@/lib/planning-notices';
 import type { TripDetail } from '@/lib/types';
@@ -21,12 +21,25 @@ export function WorkspaceStatus({ detail, notice, planning, planProgress, onDism
     : 12;
   return <div className="workspace-status space-y-2">
     {!compact && (detail.is_sample_notes || samplePlaces) ? <p className="inline-flex items-center gap-1 text-[10px] text-warning-fg"><span className="size-1.5 rounded-pill bg-warning" aria-hidden />{samplePlaces ? '示例地点' : ''}{samplePlaces && detail.is_sample_notes ? '与' : ''}{detail.is_sample_notes ? '示例经验' : ''} · 非真实数据</p> : null}
-    {detail.degraded.length ? <details className="workspace-disclosures text-[11px]">
-      <summary className="cursor-pointer text-fg-subtle hover:text-brand">{detail.degraded.length} 项规划说明</summary>
-      <div className="space-y-2 px-3 pb-3">{detail.degraded.map((item, index) => <Alert key={`${item.feature}-${index}`} tone={planningNotice(item.feature).tone} title={planningNotice(item.feature).title}>
-        <p>{item.reason}</p>{item.hint ? <p>{item.hint}</p> : null}
-      </Alert>)}</div>
-    </details> : null}
+    {detail.degraded.length ? (
+      <Disclosure
+        title={`${detail.degraded.length} 项规划说明`}
+        variant="inline"
+        className="w-full"
+        contentClassName="space-y-2"
+      >
+        {detail.degraded.map((item, index) => (
+          <Alert
+            key={`${item.feature}-${index}`}
+            tone={planningNotice(item.feature).tone}
+            title={planningNotice(item.feature).title}
+          >
+            <p>{item.reason}</p>
+            {item.hint ? <p>{item.hint}</p> : null}
+          </Alert>
+        ))}
+      </Disclosure>
+    ) : null}
     {notice ? <Alert tone={notice.tone} title={notice.title} action={<Button variant="ghost" size="sm" onClick={onDismiss}>知道了</Button>}>
       <p>{notice.message}</p>{notice.hint ? <p>{notice.hint}</p> : null}
       {notice.fields?.length ? <ul className="list-disc pl-4">{notice.fields.map(field => <li key={field.field}>{field.field}：{field.message}</li>)}</ul> : null}
@@ -47,8 +60,8 @@ export function WorkspaceStatus({ detail, notice, planning, planProgress, onDism
         </div>
         <div className="h-1.5 w-full overflow-hidden rounded-full bg-surface">
           <div
-            className="h-full rounded-full bg-brand transition-all duration-300"
-            style={{ width: `${stepPct}%` }}
+            className="h-full w-full origin-left rounded-full bg-brand transition-transform duration-300 ease-out"
+            style={{ transform: `scaleX(${stepPct / 100})` }}
           />
         </div>
         {planProgress?.active ? (

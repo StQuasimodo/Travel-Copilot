@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { ExtractImportPanel } from '@/components/experience/extract-import-panel';
 import { ImportPanel } from '@/components/experience/import-panel';
-import { Alert, Badge, Button, Card, Field, Input } from '@/components/ui';
+import { Alert, Badge, Button, Card, Field, Input, SegmentedControl } from '@/components/ui';
 import { ApiError, deleteExperience, getExperience, importExperience, listExperiences } from '@/lib/api';
 import { formatDateTime, safeSourceUrl } from '@/lib/format';
 import type { ExperienceListResponse, ImportExperiencePayload } from '@/lib/types';
@@ -58,27 +58,17 @@ export function ExperienceWorkspace() {
   return <div className="space-y-10">
     <section id="import" aria-label="导入资料" className="scroll-mt-20 space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-xl font-semibold text-fg">导入自己的旅行资料</h2>
-        <div role="tablist" aria-label="导入方式" className="inline-flex rounded-lg border border-line bg-surface-2 p-1 text-sm">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={importTab === 'paste'}
-            onClick={() => setImportTab('paste')}
-            className={`rounded-md px-3 py-1 font-medium transition-colors ${importTab === 'paste' ? 'bg-surface text-brand-strong shadow-xs' : 'text-fg-muted hover:text-fg'}`}
-          >
-            粘贴文本导入
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={importTab === 'extract'}
-            onClick={() => setImportTab('extract')}
-            className={`rounded-md px-3 py-1 font-medium transition-colors ${importTab === 'extract' ? 'bg-surface text-brand-strong shadow-xs' : 'text-fg-muted hover:text-fg'}`}
-          >
-            网页 / PDF / 图片提取
-          </button>
-        </div>
+        <h2 className="text-xl font-semibold tracking-tight text-fg">导入自己的旅行资料</h2>
+        <SegmentedControl
+          ariaLabel="导入方式"
+          size="md"
+          value={importTab}
+          onChange={setImportTab}
+          options={[
+            { value: 'paste', label: '粘贴文本导入' },
+            { value: 'extract', label: '网页 / PDF / 图片提取' },
+          ]}
+        />
       </div>
       {importTab === 'paste' ? (
         <ImportPanel busy={busy} error={importError} message={message} onImport={save}/>

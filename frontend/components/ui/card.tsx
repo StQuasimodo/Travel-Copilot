@@ -3,15 +3,17 @@ import type { HTMLAttributes } from 'react';
 import { cn } from '@/lib/utils';
 
 interface CardProps extends HTMLAttributes<HTMLDivElement> {
-  /** subtle 用于次级信息，避免把所有内容都做成同样的重卡片 */
-  variant?: 'default' | 'subtle' | 'outlined';
+  /** subtle 用于次级信息，glass/widget 用于 Apple 液态玻璃与 iOS 小组件卡片 */
+  variant?: 'default' | 'subtle' | 'outlined' | 'glass' | 'widget';
   padding?: 'none' | 'sm' | 'md' | 'lg';
 }
 
 const VARIANT_CLASSES = {
-  default: 'bg-surface border border-line shadow-xs',
-  subtle: 'bg-surface-2 border border-line',
-  outlined: 'bg-surface border border-line',
+  default: 'rounded-[var(--radius-card)] bg-surface border border-line shadow-xs',
+  subtle: 'rounded-[var(--radius-card)] liquid-surface-subtle',
+  outlined: 'rounded-[var(--radius-card)] bg-surface border border-line',
+  glass: 'rounded-[var(--radius-panel)] liquid-glass-regular',
+  widget: 'rounded-[var(--radius-widget)] liquid-glass-regular',
 };
 
 const PADDING_CLASSES = {
@@ -30,7 +32,7 @@ export function Card({
 }: CardProps) {
   return (
     <div
-      className={cn('rounded-[var(--radius-card)]', VARIANT_CLASSES[variant], PADDING_CLASSES[padding], className)}
+      className={cn(VARIANT_CLASSES[variant], PADDING_CLASSES[padding], className)}
       {...rest}
     >
       {children}

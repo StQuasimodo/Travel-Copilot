@@ -292,7 +292,7 @@ export function TripPlaceSearch({
       </div>
 
       {expanded ? (
-        <div className="glass-panel-solid absolute inset-x-0 top-full mt-2 animate-pop-in overflow-hidden rounded-xl p-1.5 shadow-lg">
+        <div className="absolute inset-x-0 top-full mt-2 animate-pop-in overflow-hidden rounded-[var(--radius-card)] border border-line/80 bg-surface p-1.5 shadow-xl">
           {mode === 'saved' ? (
             <>
               <div className="flex items-center justify-between gap-2 px-2 py-1">

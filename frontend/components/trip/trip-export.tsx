@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui';
+import { Button, Disclosure } from '@/components/ui';
 import { buildTripHtml, tripExportFilename } from '@/lib/trip-export/document';
 import { exportTime } from '@/lib/trip-export/html';
 import { buildItineraryIcs, buildItineraryMarkdown, portableExportFilename } from '@/lib/trip-export/portable';
@@ -91,9 +91,9 @@ export function TripExport({ detail, busy, loading, error, available, days, plan
     triggerTextDownload(res.ics, portableExportFilename(detail, 'ics'), 'text/calendar;charset=utf-8');
     setPortableNotice(`已导出整趟日历（共 ${res.eventCount} 个日程事件），可直接导入系统日历。`);
   };
-  return <section aria-label="行程导出" className="space-y-3 rounded-xl border border-line bg-surface p-4">
+  return <section aria-label="行程导出" className="liquid-surface-subtle space-y-3 rounded-[var(--radius-card)] p-4">
     <div className="space-y-2">
-      <h3 className="text-sm font-medium text-fg">便携格式一键导出</h3>
+      <h3 className="text-sm font-semibold tracking-tight text-fg">便携格式一键导出</h3>
       <p className="text-[12px] text-fg-muted">将已保存的整趟行程导出为 Markdown（适配微信/Obsidian/Notion）或标准 .ics 日历文件（不编造未定日期与未知耗时）。</p>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" variant="secondary" disabled={busy || !available || !detail} onClick={handleDownloadMarkdown}>下载 Markdown (.md)</Button>
@@ -102,8 +102,7 @@ export function TripExport({ detail, busy, loading, error, available, days, plan
       {portableNotice ? <p role="status" className="text-[12px] text-brand-strong">{portableNotice}</p> : null}
       {portableError ? <p role="alert" className="break-words text-[12px] text-danger-fg">{portableError}</p> : null}
     </div>
-    <details className="border-t border-line/60 pt-3"><summary className="cursor-pointer text-sm font-medium text-fg">导出交互式离线 HTML</summary>
-      <div className="mt-3 space-y-3">
+    <Disclosure title="导出交互式离线 HTML" variant="inline" contentClassName="space-y-3">
         <p className="text-[12px] text-fg-muted">保存成一个 HTML 文件，离线可按天查看、筛选活动、展开详情和打印。导出只读取已保存方案，未保存输入不会进入文件。</p>
         <TripExportRange days={days} value={options.dayRange} busy={busy} onChange={dayRange => change({ dayRange })} />
         <TripExportFields value={options} busy={busy} onChange={change} />
@@ -112,13 +111,12 @@ export function TripExport({ detail, busy, loading, error, available, days, plan
         {error || localError ? <p role="alert" className="break-words text-[12px] text-danger-fg">{localError || error}</p> : null}
         {artifact && url ? <div className="space-y-3">
           <p role="status" className="text-[12px] text-fg-muted">预览方案 v{artifact.version} · {artifact.scope} · 导出于 {exportTime(artifact.exportedAt)}（香港时间）。文件保留此时内容，后续修改需重新生成。</p>
-          <a href={url} download={artifact.filename} className="inline-flex min-h-9 items-center rounded-lg border border-line bg-brand-soft px-3 text-[13px] text-brand">下载 HTML 文件</a>
+          <a href={url} download={artifact.filename} className="pressable inline-flex min-h-9 items-center rounded-[var(--radius-control)] border border-line bg-brand-soft px-3 text-[13px] font-medium text-brand">下载 HTML 文件</a>
           <details onToggle={event => setPreviewOpen(event.currentTarget.open)}><summary className="cursor-pointer text-[12px] text-fg">展开交互预览</summary>
-            {previewOpen ? <iframe title="离线行程交互预览" src={url} sandbox="allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox" className="mt-3 h-96 w-full rounded-lg border border-line bg-surface" /> : null}
+            {previewOpen ? <iframe title="离线行程交互预览" src={url} sandbox="allow-scripts allow-modals allow-popups allow-popups-to-escape-sandbox" className="mt-3 h-96 w-full rounded-[var(--radius-control)] border border-line bg-surface" /> : null}
           </details>
           <p className="text-[11px] text-fg-muted">下载后用浏览器打开即可。正文不依赖在线图片、地图或脚本；出处链接需联网后主动打开。文件会包含所选内容，请按需保存或分享。</p>
         </div> : null}
-      </div>
-    </details>
+    </Disclosure>
   </section>;
 }

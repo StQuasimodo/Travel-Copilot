@@ -24,9 +24,9 @@ const VARIANT_CLASSES: Record<Variant, string> = {
 };
 
 const SIZE_CLASSES: Record<Size, string> = {
-  sm: 'h-8 px-3 text-[13px] gap-1.5 rounded-lg',
-  md: 'h-10 px-4 text-sm gap-2 rounded-xl',
-  lg: 'h-12 px-6 text-base gap-2 rounded-xl',
+  sm: 'h-8 px-3.5 text-[13px] gap-1.5 rounded-[var(--radius-control)]',
+  md: 'h-10 px-4 text-sm gap-2 rounded-[var(--radius-control)]',
+  lg: 'h-11 px-6 text-[15px] gap-2 rounded-[var(--radius-card)]',
 };
 
 export function Button({
@@ -47,8 +47,8 @@ export function Button({
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       className={cn(
-        'inline-flex items-center justify-center font-medium transition-[background-color,border-color,color,box-shadow,scale] duration-fast ease-out active:enabled:scale-[0.98] motion-reduce:active:scale-100',
-        'disabled:cursor-not-allowed',
+        'pressable inline-flex items-center justify-center font-medium',
+        'disabled:cursor-not-allowed disabled:opacity-55',
         VARIANT_CLASSES[variant],
         SIZE_CLASSES[size],
         fullWidth && 'w-full',

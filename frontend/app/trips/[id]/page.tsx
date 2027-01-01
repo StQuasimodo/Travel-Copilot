@@ -5,7 +5,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
-import { Copy, MapPinned, RefreshCw, Sparkles } from 'lucide-react';
+import { MapPinned, RefreshCw, Sparkles } from 'lucide-react';
 import { AppHeader } from '@/components/app-header';
 import { DayTimeline } from '@/components/timeline/day-timeline';
 import { BudgetEditor } from '@/components/trip/budget-editor';
@@ -27,7 +27,8 @@ import { IssuesPanel } from '@/components/trip/issues-panel';
 import { PlanReview } from '@/components/trip/plan-review';
 import { MealPlanPanel } from '@/components/trip/meal-plan-panel';
 import { OverviewPanel } from '@/components/trip/overview-panel';
-import { Alert, Badge, Button, EmptyState, LoadingState } from '@/components/ui';
+import { WorkbenchWidgets } from '@/components/trip/workbench-widgets';
+import { Alert, Badge, Button, EmptyState, LoadingState, SegmentedControl } from '@/components/ui';
 import { formatDateRange, formatDateTime } from '@/lib/format';
 import type { Activity, TripDetail } from '@/lib/types';
 import { cn } from '@/lib/utils';
@@ -39,7 +40,7 @@ const MapView = dynamic(() => import('@/components/map').then(module => module.M
 });
 
 const SECONDARY_LINK_CLASSES =
-  'inline-flex h-8 shrink-0 items-center justify-center rounded-lg border border-line bg-surface px-3 text-[13px] font-medium text-fg transition-colors hover:bg-surface-2';
+  'pressable inline-flex h-8 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-line bg-surface px-3 text-[13px] font-medium text-fg hover:bg-surface-2';
 
 type WorkbenchTab = 'itinerary' | 'preflight' | 'budget' | 'tools';
 const WORKBENCH_TABS: Array<{ key: WorkbenchTab; label: string }> = [
@@ -84,30 +85,22 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
 
   const toolControls = detail ? (
     <div className="space-y-3">
-      <div className="flex flex-wrap gap-2">
-        {!isEmpty ? <Link href={`/trips/${encodeURIComponent(tripId)}/go`} className={SECONDARY_LINK_CLASSES}>打开出行视图</Link> : null}
-        <Link href={`/trips/${encodeURIComponent(tripId)}/recap`} className={SECONDARY_LINK_CLASSES}>出行复盘与实付账本</Link>
-        <Link href={`/trips/${encodeURIComponent(tripId)}/reservations`} className={SECONDARY_LINK_CLASSES}>交通、住宿与预约</Link>
-        <Link href={`/trips/${encodeURIComponent(tripId)}/backup`} className={SECONDARY_LINK_CLASSES}>备份与恢复</Link>
-        <Link href={`/trips/${encodeURIComponent(tripId)}/workspace`} className={SECONDARY_LINK_CLASSES}>Agent、提醒与扩展功能</Link>
-        <Button
-          size="sm"
-          variant="secondary"
-          loading={duplicating}
-          disabled={mutationBlocked}
-          icon={<Copy className="size-3.5" />}
-          onClick={() => {
-            setDuplicating(true);
-            void handleDuplicateTrip()
-              .then((copyId) => {
-                if (copyId) router.push(`/trips/${encodeURIComponent(copyId)}`);
-              })
-              .finally(() => setDuplicating(false));
-          }}
-        >
-          复制为新行程（A/B 对比）
-        </Button>
-      </div>
+      <WorkbenchWidgets
+        tripId={tripId}
+        detail={detail}
+        isEmpty={isEmpty}
+        duplicating={duplicating}
+        mutationBlocked={mutationBlocked}
+        onSwitchTab={setWorkbenchTab}
+        onDuplicate={() => {
+          setDuplicating(true);
+          void handleDuplicateTrip()
+            .then((copyId) => {
+              if (copyId) router.push(`/trips/${encodeURIComponent(copyId)}`);
+            })
+            .finally(() => setDuplicating(false));
+        }}
+      />
       {!isEmpty ? <ScheduleEditor key={`schedule:${tripId}:${detail.plan_version}`} report={scheduleReport} version={detail.plan_version}
         busy={mutationBlocked} loading={scheduleLoading} error={scheduleError} onLoad={handleLoadSchedule} onSave={handleSchedule} onReload={() => setReloadToken(value => value + 1)} /> : null}
       <TripExport key={`export:${tripId}`}
@@ -297,7 +290,7 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                   'md:h-0',
                 )}
               >
-                <button type="button" className="panel-toggle glass-panel-solid" onClick={() => window.dispatchEvent(new Event('toggle-planner-panel'))}>{panelCollapsed ? '展开行程' : '收起行程'} <span aria-hidden>{panelCollapsed ? '⌄' : '⌃'}</span></button>
+                <button type="button" className="panel-toggle liquid-glass-thin pressable" onClick={() => window.dispatchEvent(new Event('toggle-planner-panel'))}>{panelCollapsed ? '展开行程' : '收起行程'} <span aria-hidden>{panelCollapsed ? '⌄' : '⌃'}</span></button>
                 <div id="workspace-panel-map" className="order-1 mobile-map-layer">
                   <MapCanvasLayer
                     activities={selectedDayActivities}
@@ -321,43 +314,32 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                   </div>
                 ) : null}
 
-                {/* 行程面板：宽屏下同样相对视口固定，悬浮在地图左侧。
-                    与地图同属 fixed 层，用 z-10 保证压在图上。 */}
+                {/* 行程面板：宽屏下同样相对视口固定，悬浮在地图左侧，支持弹簧滑收。 */}
                 <div
-                  data-map-obstacle
+                  data-map-obstacle={panelCollapsed ? undefined : ''}
+                  data-collapsed={panelCollapsed ? 'true' : 'false'}
+                  inert={panelCollapsed}
                   className={cn(
                     'itinerary-shell order-2 space-y-5 md:fixed md:z-10 md:space-y-0',
-                    // 收起后彻底移出布局，让地图拿到全部宽度
-                    panelCollapsed && 'md:hidden',
                     detailOpen && selectedActivity?.place && 'md:max-xl:hidden',
                   )}
                 >
-                  <div className="glass-panel itinerary-panel flex flex-col overflow-hidden rounded-panel md:h-full">
+                  <div className="liquid-glass-regular itinerary-panel flex flex-col overflow-hidden rounded-[var(--radius-panel)] md:h-full">
                     {/* 面板头部：始终可见，承担"我在编辑哪一天"与视图/日期切换 */}
                     <div className="itinerary-heading shrink-0 p-0">
                       <TripPanelHeader detail={detail} />
-                      {/* 工作台主视图标签：行程 / 核对 / 预算 / 工具与导出 */}
-                      <div role="tablist" aria-label="工作台视图" className="mb-2 flex gap-1 rounded-lg bg-surface-2/70 p-1">
-                        {WORKBENCH_TABS.map((item) => {
-                          const active = workbenchTab === item.key;
-                          return (
-                            <button
-                              key={item.key}
-                              type="button"
-                              role="tab"
-                              aria-selected={active}
-                              onClick={() => setWorkbenchTab(item.key)}
-                              className={cn(
-                                'flex-1 rounded-md px-2 py-1.5 text-[12px] font-medium transition-colors',
-                                active
-                                  ? 'bg-surface text-brand-strong shadow-xs'
-                                  : 'text-fg-muted hover:text-fg',
-                              )}
-                            >
-                              {item.label}
-                            </button>
-                          );
-                        })}
+                      {/* 工作台主视图标签：Apple 液态玻璃滑动分段控件 */}
+                      <div className="px-3 pt-2.5 pb-1.5">
+                        <SegmentedControl
+                          ariaLabel="工作台视图"
+                          fullWidth
+                          value={workbenchTab}
+                          onChange={setWorkbenchTab}
+                          options={WORKBENCH_TABS.map((item) => ({
+                            value: item.key,
+                            label: item.label,
+                          }))}
+                        />
                       </div>
                       {/* 日期切换：行程视图下展示 */}
                       {workbenchTab === 'itinerary' ? (
@@ -389,12 +371,12 @@ function TripWorkspaceContent({ tripId }: { tripId: string }) {
                                   }
                                 }}
                                 className={cn(
-                                  'flex min-h-8 shrink-0 items-center gap-1.5 rounded-lg border px-3 text-[11px] transition-colors',
+                                  'pressable flex min-h-8 shrink-0 items-center gap-1.5 rounded-pill border px-3 text-[11px]',
                                   isDropTarget
                                     ? 'border-brand bg-brand/15 text-brand-strong ring-2 ring-brand/40'
                                     : active
-                                      ? 'border-brand/25 bg-brand-soft text-brand-strong'
-                                      : 'border-line bg-surface/70 text-fg hover:bg-surface-2',
+                                      ? 'border-brand/30 bg-brand-soft text-brand-strong shadow-xs'
+                                      : 'border-line/70 bg-surface/75 text-fg hover:bg-surface',
                                 )}
                               >
                                 <span className="font-medium">第 {index + 1} 天</span>

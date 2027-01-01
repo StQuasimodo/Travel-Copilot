@@ -81,23 +81,23 @@ export default async function DiscoverPage() {
                 按时间、预算与兴趣规划旅行，在一张地图上查看路线、调整每天的安排，并核对地点与行程依据。
               </p>
               <div className="mt-7 flex flex-wrap gap-3">
-                <Link href="/trips/new" className="group inline-flex min-h-11 items-center justify-center gap-2 rounded-lg bg-brand px-4 text-sm font-medium text-brand-fg transition-colors duration-fast hover:bg-brand-hover active:bg-brand-strong dark:active:bg-brand-hover">
+                <Link href="/trips/new" className="pressable group inline-flex min-h-11 items-center justify-center gap-2 rounded-pill bg-brand px-5 text-sm font-medium text-brand-fg shadow-sm hover:bg-brand-hover active:bg-brand-strong dark:active:bg-brand-hover">
                   开始规划一次旅行
                   <ArrowRight className="size-4 motion-safe:transition-transform motion-safe:group-hover:translate-x-0.5" aria-hidden />
                 </Link>
-                <Link href="/trips" className="inline-flex min-h-11 items-center justify-center rounded-lg border border-line bg-surface px-4 text-sm font-medium text-fg transition-colors duration-fast hover:bg-surface-2">
+                <Link href="/trips" className="pressable inline-flex min-h-11 items-center justify-center rounded-pill border border-line bg-surface/85 px-5 text-sm font-medium text-fg shadow-xs hover:bg-surface">
                   查看我的行程
                 </Link>
               </div>
             </div>
 
-            <figure className="discover-preview min-w-0 rounded-panel border border-line bg-surface p-2 shadow-sm" aria-labelledby="workspace-preview-caption">
-              <div className="flex items-center justify-between gap-3 px-2 py-1.5">
-                <span className="flex items-center gap-1.5 text-[13px] font-semibold text-fg"><MapPin className="size-4 text-brand" aria-hidden />杭州行程</span>
+            <figure className="discover-preview liquid-glass-regular min-w-0 rounded-[var(--radius-widget)] p-2.5" aria-labelledby="workspace-preview-caption">
+              <div className="flex items-center justify-between gap-3 px-2.5 py-1.5">
+                <span className="flex items-center gap-1.5 text-[13px] font-semibold tracking-tight text-fg"><MapPin className="size-4 text-brand" aria-hidden />杭州行程</span>
                 <Badge tone="info">工作台示例</Badge>
               </div>
-              <div className="discover-preview-image mt-1 overflow-hidden rounded-xl border border-line" role="img" aria-label="杭州示例行程的实际界面截图，时间轴与地图上的编号对应，右侧显示选中的地点详情。" />
-              <figcaption id="workspace-preview-caption" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2 pt-2 pb-1 text-[11px] text-fg-muted">
+              <div className="discover-preview-image mt-1 overflow-hidden rounded-[var(--radius-card)] border border-line/70" role="img" aria-label="杭州示例行程的实际界面截图，时间轴与地图上的编号对应，右侧显示选中的地点详情。" />
+              <figcaption id="workspace-preview-caption" className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-2.5 pt-2.5 pb-1 text-[11px] text-fg-muted">
                 <span>示例行程 · 路线连线为示意</span>
                 <span><a href="https://openfreemap.org/" className="underline underline-offset-2">OpenFreeMap</a> · <a href="https://www.openstreetmap.org/copyright" className="underline underline-offset-2">© OpenStreetMap</a></span>
               </figcaption>
@@ -117,7 +117,7 @@ export default async function DiscoverPage() {
           <ul className="grid gap-x-8 gap-y-6 sm:grid-cols-2">
             {PILLARS.map((pillar) => (
               <li key={pillar.title} className="flex gap-4">
-                <span className="mt-0.5 flex size-8 shrink-0 items-center justify-center rounded-md border border-line bg-surface text-brand">
+                <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center rounded-[var(--radius-control)] border border-line bg-surface text-brand shadow-xs">
                   <pillar.icon className="size-4" aria-hidden />
                 </span>
                 <div className="min-w-0">
@@ -250,14 +250,14 @@ function EmptyLibrary({ backendDown }: { backendDown: boolean }) {
       <div className="mt-4 flex flex-wrap gap-3">
         <Link
           href="/trips/new"
-          className="inline-flex min-h-10 items-center gap-2 rounded-md bg-brand px-4 text-[13px] font-medium text-brand-fg transition-colors hover:bg-brand-hover"
+          className="pressable inline-flex min-h-10 items-center gap-2 rounded-pill bg-brand px-4 text-[13px] font-medium text-brand-fg shadow-xs hover:bg-brand-hover"
         >
           开始规划
           <ArrowRight className="size-3.5" aria-hidden />
         </Link>
         <Link
           href="/trips"
-          className="inline-flex min-h-10 items-center rounded-md border border-line bg-surface px-4 text-[13px] font-medium text-fg transition-colors hover:bg-surface-2"
+          className="pressable inline-flex min-h-10 items-center rounded-pill border border-line bg-surface px-4 text-[13px] font-medium text-fg hover:bg-surface-2"
         >
           查看行程库
         </Link>

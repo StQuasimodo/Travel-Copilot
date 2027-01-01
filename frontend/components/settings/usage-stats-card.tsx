@@ -2,7 +2,7 @@
 
 import { BarChart3 } from 'lucide-react';
 
-import { Card, EmptyState } from '@/components/ui';
+import { Card, EmptyState, SegmentedControl } from '@/components/ui';
 import type { LocalUsageReport } from '@/lib/api';
 import { estimateProviderCostCny, formatEstimatedCny, summarizeEstimatedCostCny } from '@/lib/usage-cost';
 
@@ -20,33 +20,23 @@ export function UsageStatsCard({
   const costSummary = usage ? summarizeEstimatedCostCny(usage.providers) : null;
 
   return (
-    <Card padding="lg" className="space-y-4">
+    <Card variant="widget" padding="lg" className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <BarChart3 className="size-4 text-brand" aria-hidden />
-          <h2 className="text-[15px] font-semibold text-fg">API 用量与缓存统计</h2>
+          <h2 className="text-[15px] font-semibold tracking-tight text-fg">API 用量与缓存统计</h2>
         </div>
-        <div className="flex items-center gap-1 rounded-lg bg-surface-2 p-1 text-[12px]">
-          {[
-            { days: 7, label: '近 7 天' },
-            { days: 30, label: '近 30 天' },
-            { days: 0, label: '全部' },
-          ].map((option) => (
-            <button
-              key={option.days}
-              type="button"
-              disabled={loading}
-              onClick={() => onChangeDays(option.days)}
-              className={`rounded-md px-2.5 py-1 font-medium transition-colors ${
-                usageDays === option.days
-                  ? 'bg-surface text-brand-strong shadow-xs'
-                  : 'text-fg-muted hover:text-fg'
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+        <SegmentedControl
+          ariaLabel="统计时间范围"
+          value={usageDays}
+          disabled={loading}
+          onChange={onChangeDays}
+          options={[
+            { value: 7, label: '近 7 天' },
+            { value: 30, label: '近 30 天' },
+            { value: 0, label: '全部' },
+          ]}
+        />
       </div>
 
       {usage && usage.providers.length > 0 ? (

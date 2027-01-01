@@ -69,7 +69,7 @@ export function ThemeToggle({ className, compact = false }: { className?: string
     if (compact && !event.currentTarget.contains(event.relatedTarget)) setOpen(false);
   }}>
     {compact ? <button ref={trigger} type="button" aria-label="主题模式选择" title="浅色、深色或跟随系统" aria-expanded={open} aria-controls={id}
-      onClick={() => setOpen(value => !value)} className="flex size-8 items-center justify-center rounded-pill border border-line/70 bg-surface/55 text-brand"><ActiveIcon className="size-3.5" aria-hidden /></button> : null}
+      onClick={() => setOpen(value => !value)} className="pressable flex size-8 items-center justify-center rounded-pill border border-line/70 bg-surface/75 text-brand shadow-xs hover:bg-surface"><ActiveIcon className="size-3.5" aria-hidden /></button> : null}
     <div ref={options} id={id} role="radiogroup" aria-label="主题模式" hidden={compact && !open}
       onKeyDown={event => {
         if (event.key === 'Escape' && compact) {
@@ -85,10 +85,10 @@ export function ThemeToggle({ className, compact = false }: { className?: string
         choose(OPTIONS[nextIndex].value);
         options.current?.querySelectorAll('button')[nextIndex]?.focus();
       }}
-      className={cn('rounded-pill border border-line bg-surface/95 p-0.5', compact ? 'absolute right-0 top-full z-50 mt-2 w-max animate-pop-in shadow-lg' : '')}>
+      className={cn('rounded-pill border border-line/80 bg-surface p-0.5 shadow-lg', compact ? 'absolute right-0 top-full z-50 mt-2 w-max animate-pop-in' : '')}>
       <div className="flex items-center gap-0.5">{OPTIONS.map(option => { const active = mounted && mode === option.value; const Icon = option.icon;
         return <button key={option.value} type="button" role="radio" aria-checked={active} tabIndex={mode === option.value ? 0 : -1} aria-label={option.label} title={option.label} onClick={() => { choose(option.value); if (compact) close(); }}
-          className={cn('flex size-8 items-center justify-center rounded-pill transition-colors duration-fast', active ? 'bg-brand-soft text-brand-strong' : 'text-fg-subtle hover:text-fg')}><Icon className="size-4" aria-hidden /></button>;
+          className={cn('pressable flex size-8 items-center justify-center rounded-pill', active ? 'bg-brand-soft text-brand-strong shadow-xs' : 'text-fg-subtle hover:text-fg')}><Icon className="size-4" aria-hidden /></button>;
       })}</div>
     </div>
   </div>;

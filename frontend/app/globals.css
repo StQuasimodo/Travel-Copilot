@@ -79,12 +79,22 @@
   --danger-soft: #fee2e2;
   --danger-fg: #b91c1c;
 
-  /* 玻璃与阴影 */
+  /* 玻璃与阴影（Apple Liquid Glass 3 档景深与顶部镜面高光） */
   --glass-bg: 255 255 255;
-  --glass-alpha: 0.82;
-  --glass-solid-alpha: 0.96;
-  --glass-shadow: 0 8px 32px -12px rgb(15 23 42 / 0.18);
-  --glass-shadow-lg: 0 16px 48px -16px rgb(15 23 42 / 0.22);
+  --glass-alpha: 0.78;
+  --glass-solid-alpha: 0.94;
+  --glass-border: rgb(255 255 255 / 0.65);
+  --glass-outer-ring: rgb(15 23 42 / 0.08);
+  --glass-rim: inset 0 1px 0 0 rgb(255 255 255 / 0.85), inset 0 -1px 0 0 rgb(15 23 42 / 0.04);
+  --glass-rim-strong: inset 0 1px 0 0 rgb(255 255 255 / 0.95), inset 0 0 0 1px rgb(255 255 255 / 0.45);
+  --glass-shadow:
+    var(--glass-rim),
+    0 1px 2px rgb(15 23 42 / 0.05),
+    0 12px 32px -12px rgb(15 23 42 / 0.16);
+  --glass-shadow-lg:
+    var(--glass-rim-strong),
+    0 2px 6px rgb(15 23 42 / 0.06),
+    0 20px 52px -16px rgb(15 23 42 / 0.22);
 
   /* 活动类型配色（时间轴与地图共用，保证两处一致） */
   --kind-sightseeing: #2563eb;
@@ -95,13 +105,24 @@
   --kind-entertainment: #ec4899;
   --kind-lodging: #64748b;
 
-  /* 动效（统一时长与缓动，避免每个组件各写一套） */
+  /* 动效（统一时长与 Apple 弹簧物理缓动） */
   --ease-out-soft: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-in-out-soft: cubic-bezier(0.4, 0, 0.2, 1);
-  --dur-fast: 140ms;
-  --dur-base: 220ms;
-  --dur-slow: 320ms;
-  --dur-panel: 380ms;
+  --ease-spring-snappy: linear(
+    0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%,
+    1.017, 1.057 21.2%, 1.067, 1.065 25%, 1.015 36.8%, 0.996 45.7%,
+    0.998 63.3%, 1
+  );
+  --ease-spring-gentle: linear(
+    0, 0.006, 0.025 2.8%, 0.101 6.1%, 0.539 18.9%, 0.721 25.3%,
+    0.849 31.5%, 0.937 38.1%, 0.988 45.2%, 1.012 52.8%, 1.015 59.5%,
+    1.004 75.2%, 1
+  );
+  --dur-fast: 150ms;
+  --dur-base: 240ms;
+  --dur-slow: 340ms;
+  --dur-spring: 420ms;
+  --dur-panel: 420ms;
 }
 
 /* ── 深色主题 ──────────────────────────────────────────── */
@@ -157,10 +178,20 @@
   --danger-fg: #fca5a5;
 
   --glass-bg: 17 24 39;
-  --glass-alpha: 0.72;
-  --glass-solid-alpha: 0.92;
-  --glass-shadow: 0 8px 32px -10px rgb(0 0 0 / 0.55);
-  --glass-shadow-lg: 0 20px 56px -16px rgb(0 0 0 / 0.65);
+  --glass-alpha: 0.68;
+  --glass-solid-alpha: 0.88;
+  --glass-border: rgb(255 255 255 / 0.14);
+  --glass-outer-ring: rgb(0 0 0 / 0.45);
+  --glass-rim: inset 0 1px 0 0 rgb(255 255 255 / 0.18), inset 0 -1px 0 0 rgb(0 0 0 / 0.25);
+  --glass-rim-strong: inset 0 1px 0 0 rgb(255 255 255 / 0.24), inset 0 0 0 1px rgb(255 255 255 / 0.08);
+  --glass-shadow:
+    var(--glass-rim),
+    0 2px 6px rgb(0 0 0 / 0.35),
+    0 14px 36px -10px rgb(0 0 0 / 0.58);
+  --glass-shadow-lg:
+    var(--glass-rim-strong),
+    0 4px 12px rgb(0 0 0 / 0.42),
+    0 24px 60px -16px rgb(0 0 0 / 0.72);
 
   --kind-sightseeing: #7aa7ff;
   --kind-meal: #eaa25b;
@@ -220,8 +251,10 @@
   --color-kind-entertainment: var(--kind-entertainment);
   --color-kind-lodging: var(--kind-lodging);
 
-  --radius-card: 0.75rem;
-  --radius-panel: 1rem;
+  --radius-control: 0.75rem;
+  --radius-card: 1rem;
+  --radius-panel: 1.25rem;
+  --radius-widget: 1.5rem;
   --radius-pill: 999px;
 
   --font-sans:
@@ -293,85 +326,104 @@
     min-height: 0;
   }
 
-  /* ── 毛玻璃 ───────────────────────────────────────── */
+  /* ── Liquid Glass 液态玻璃三档材质 ────────────────── */
   /*
-   * 玻璃面板：半透明 + 背景模糊 + 低对比边框 + 柔和阴影。
-   * 不透明度与底色由 CSS 变量控制，深色模式自动给出更暗的底。
-   *
-   * 不支持 backdrop-filter 时回退到接近实色 —— 可读性优先于效果。
+   * 遵循 Apple Liquid Glass 材质分层：
+   *   - thin    : 悬浮胶囊、地图工具条、顶部搜索栏（高通透 + 清晰镜面高光边）
+   *   - regular : 主工作台面板、侧边导航（均衡通透 + 景深阴影）
+   *   - thick   : 详情浮层、下拉菜单、关键弹窗（高不透明度保证正文可读）
+   *   - subtle  : 面板内部子卡片（无嵌套 backdrop-filter，避免双层糊化与核显开销）
    */
-  .glass-panel {
-    background-color: rgb(var(--glass-bg) / var(--glass-alpha));
-    border: 1px solid var(--line);
+  .liquid-glass-thin {
+    background-color: rgb(var(--glass-bg) / 0.66);
+    border: 1px solid var(--glass-border);
     box-shadow: var(--glass-shadow);
   }
 
+  .liquid-glass-regular,
+  .glass-panel {
+    background-color: rgb(var(--glass-bg) / var(--glass-alpha));
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+
+  .liquid-glass-thick,
+  .glass-panel-solid {
+    background-color: rgb(var(--glass-bg) / var(--glass-solid-alpha));
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow-lg);
+  }
+
+  .liquid-surface-subtle {
+    background-color: color-mix(in srgb, var(--surface) 78%, transparent);
+    border: 1px solid color-mix(in srgb, var(--line) 80%, transparent);
+    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.35);
+  }
+
+  [data-theme='dark'] .liquid-surface-subtle {
+    background-color: color-mix(in srgb, var(--surface-2) 72%, transparent);
+    border-color: rgb(255 255 255 / 0.08);
+    box-shadow: inset 0 1px 0 0 rgb(255 255 255 / 0.08);
+  }
+
   @supports (backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px)) {
+    .liquid-glass-thin {
+      -webkit-backdrop-filter: blur(18px) saturate(185%);
+      backdrop-filter: blur(18px) saturate(185%);
+    }
+    .liquid-glass-regular,
     .glass-panel {
-      -webkit-backdrop-filter: blur(20px) saturate(160%);
-      backdrop-filter: blur(20px) saturate(160%);
+      -webkit-backdrop-filter: blur(24px) saturate(180%);
+      backdrop-filter: blur(24px) saturate(180%);
+    }
+    .liquid-glass-thick,
+    .glass-panel-solid {
+      -webkit-backdrop-filter: blur(28px) saturate(170%);
+      backdrop-filter: blur(28px) saturate(170%);
     }
   }
 
   @supports not ((backdrop-filter: blur(20px)) or (-webkit-backdrop-filter: blur(20px))) {
+    .liquid-glass-thin,
+    .liquid-glass-regular,
     .glass-panel {
       background-color: rgb(var(--glass-bg) / var(--glass-solid-alpha));
     }
   }
 
-  /* 内容密集的浮层（地点详情、经验正文）：更高不透明度，保证正文可读 */
-  .glass-panel-solid {
-    background-color: rgb(var(--glass-bg) / var(--glass-solid-alpha));
-    border: 1px solid var(--line);
-    box-shadow: var(--glass-shadow-lg);
+  /* Apple 触觉按压反馈（仅动 GPU transform，遵守减动效偏好） */
+  .pressable {
+    transition:
+      transform var(--dur-fast) var(--ease-spring-snappy),
+      background-color var(--dur-fast) var(--ease-out-soft),
+      border-color var(--dur-fast) var(--ease-out-soft),
+      color var(--dur-fast) var(--ease-out-soft),
+      box-shadow var(--dur-fast) var(--ease-out-soft);
   }
-
-  @supports (backdrop-filter: blur(24px)) or (-webkit-backdrop-filter: blur(24px)) {
-    .glass-panel-solid {
-      -webkit-backdrop-filter: blur(24px) saturate(150%);
-      backdrop-filter: blur(24px) saturate(150%);
+  .pressable:active:not(:disabled) {
+    transform: scale(0.97);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pressable:active:not(:disabled) {
+      transform: none;
     }
   }
 
-  /* 顶部轻量栏：地图之上，轻微透明而非矩形硬边界 */
-  .glass-bar {
-    background-color: rgb(var(--glass-bg) / 0.9);
-    border-bottom: 1px solid var(--line);
+  /* 平滑折叠面板 Grid 过渡（零重排、无高度跳变） */
+  .disclosure-grid {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition:
+      grid-template-rows var(--dur-slow) var(--ease-spring-gentle),
+      opacity var(--dur-base) var(--ease-out-soft);
   }
-
-  @supports (backdrop-filter: blur(16px)) or (-webkit-backdrop-filter: blur(16px)) {
-    .glass-bar {
-      background-color: rgb(var(--glass-bg) / 0.72);
-      -webkit-backdrop-filter: blur(16px) saturate(150%);
-      backdrop-filter: blur(16px) saturate(150%);
-    }
+  .disclosure-grid[data-open='true'] {
+    grid-template-rows: 1fr;
+    opacity: 1;
   }
-
-  /*
-   * 面板靠地图一侧的渐变融合：从面板底色渐隐到透明，
-   * 让边缘与地图自然过渡而不是一条硬边。
-   * 伪元素 + pointer-events: none，不挡地图交互。
-   */
-  .glass-fade-right::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    right: -1px;
-    bottom: 0;
-    width: 22px;
-    pointer-events: none;
-    background: linear-gradient(to right, rgb(var(--glass-bg) / 0.85), rgb(var(--glass-bg) / 0));
-  }
-
-  /* 顶部与地图之间的柔和过渡 */
-  .fade-under-bar::after {
-    content: '';
-    position: absolute;
-    inset-inline: 0;
-    top: 100%;
-    height: 28px;
-    pointer-events: none;
-    background: linear-gradient(to bottom, rgb(var(--glass-bg) / 0.55), transparent);
+  .disclosure-grid > .disclosure-inner {
+    overflow: hidden;
   }
 
   /* ── 文字与排版 ───────────────────────────────────── */
@@ -434,11 +486,11 @@
     animation: fade-in var(--dur-fast) var(--ease-out-soft) both;
   }
 
-  /* 浮层出现：轻微缩放 + 淡入，比纯位移更有"从卡片展开"的感觉 */
+  /* 浮层出现：弹簧微缩 + 淡入 */
   @keyframes pop-in {
     from {
       opacity: 0;
-      transform: scale(0.97) translateY(4px);
+      transform: scale(0.96) translateY(5px);
     }
     to {
       opacity: 1;
@@ -447,7 +499,7 @@
   }
 
   .animate-pop-in {
-    animation: pop-in var(--dur-base) var(--ease-out-soft) both;
+    animation: pop-in var(--dur-slow) var(--ease-spring-snappy) both;
   }
 
 
@@ -524,11 +576,29 @@
   .app-header { margin-left: calc(-1 * var(--workspace-rail-width)); width: calc(100% + var(--workspace-rail-width)); }
   .rail-item { flex-direction: column; justify-content: center; gap: 5px; padding-inline: 4px; }
   .mobile-map-layer { left: var(--workspace-rail-width); }
-  .itinerary-shell { left: calc(var(--workspace-rail-width) + 20px); top: 56px; bottom: 8px; width: var(--workspace-panel-width); }
-  .itinerary-panel { padding-bottom: 0; background: rgb(var(--glass-bg) / .76); backdrop-filter: blur(22px) saturate(125%); }
-  .place-details-shell { top: 136px; right: 24px; width: 312px; height: auto; max-height: calc(100dvh - 160px); }
-  .place-detail-card { max-height: calc(100dvh - 160px); }
-  .panel-toggle { display: inline-flex; align-items: center; gap: 8px; position: fixed; top: 66px; right: 24px; z-index: 20; border-radius: var(--radius-pill); padding: 7px 12px; color: var(--fg-muted); font-size: 10px; }
+  .itinerary-shell {
+    left: calc(var(--workspace-rail-width) + 20px);
+    top: 56px;
+    bottom: 12px;
+    width: var(--workspace-panel-width);
+    transition:
+      transform var(--dur-spring) var(--ease-spring-gentle),
+      opacity var(--dur-base) var(--ease-out-soft);
+  }
+  .itinerary-shell[data-collapsed='true'] {
+    transform: translateX(calc(-100% - 36px)) scale(0.98);
+    opacity: 0;
+    pointer-events: none;
+  }
+  .itinerary-panel {
+    padding-bottom: 0;
+    background: rgb(var(--glass-bg) / var(--glass-alpha));
+    -webkit-backdrop-filter: blur(26px) saturate(185%);
+    backdrop-filter: blur(26px) saturate(185%);
+  }
+  .place-details-shell { top: 124px; right: 24px; width: 324px; height: auto; max-height: calc(100dvh - 148px); }
+  .place-detail-card { max-height: calc(100dvh - 148px); }
+  .panel-toggle { display: inline-flex; align-items: center; gap: 6px; position: fixed; top: 68px; right: 24px; z-index: 20; border-radius: var(--radius-pill); padding: 7px 14px; color: var(--fg); font-size: 12px; font-weight: 500; }
 }
 @media (min-width: 1024px) {
   :root { --workspace-panel-width: 370px; }
@@ -539,29 +609,29 @@
   .rail-item { flex-direction: row; justify-content: flex-start; gap: 12px; padding-inline: 14px; }
 }
 
-.place-details-shell, .mobile-drawer-content {
+.place-details-shell {
   opacity: 0;
-  transform: translateY(8px);
+  transform: translateY(10px) scale(0.97);
   visibility: hidden;
   transition:
     opacity var(--dur-fast) var(--ease-out-soft),
     transform var(--dur-fast) var(--ease-out-soft),
     visibility 0s var(--dur-fast);
 }
-.place-details-shell[data-open="true"], .mobile-drawer-content[data-open="true"] {
+.place-details-shell[data-open="true"] {
   opacity: 1;
-  transform: translateY(0);
+  transform: translateY(0) scale(1);
   visibility: visible;
   transition:
     opacity var(--dur-base) var(--ease-out-soft),
-    transform var(--dur-base) var(--ease-out-soft);
+    transform var(--dur-spring) var(--ease-spring-gentle);
 }
 @starting-style {
-  .place-details-shell[data-open="true"], .mobile-drawer-content[data-open="true"] { opacity: 0; transform: translateY(8px); }
+  .place-details-shell[data-open="true"] { opacity: 0; transform: translateY(10px) scale(0.97); }
 }
 @media (prefers-reduced-motion: reduce) {
   .place-details-shell, .place-details-shell[data-open="true"],
-  .mobile-drawer-content, .mobile-drawer-content[data-open="true"] {
+  .itinerary-shell, .itinerary-shell[data-collapsed='true'] {
     transform: none;
     transition: none;
   }

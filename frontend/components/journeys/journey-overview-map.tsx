@@ -172,7 +172,7 @@ export function JourneyOverviewMap({ stops }: { stops: JourneyStop[] }) {
         for (const item of located) {
           const el = document.createElement('div');
           el.className =
-            'flex size-7 items-center justify-center rounded-full border-2 border-white bg-brand text-[11px] font-semibold text-white shadow-md';
+            'flex size-7 items-center justify-center rounded-full border-2 border-[var(--photo-fg)] bg-brand text-[11px] font-semibold text-[var(--photo-fg)] shadow-md';
           el.textContent = String(item.orderNumber);
           el.title = `第 ${item.orderNumber} 站 · ${item.destination}（${item.placeName}）`;
           const popup = new maplibregl.Popup({ offset: 14, closeButton: false }).setText(
