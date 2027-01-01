@@ -9,6 +9,7 @@ test('globals.css binds dark: to [data-theme="dark"], maps --duration-fast, and 
   const css = fs.readFileSync(path.join(frontendRoot, 'app/globals.css'), 'utf8');
   assert.match(css, /@custom-variant dark \(&:where\(\[data-theme='dark'\], \[data-theme='dark'\] \*\)\);/);
   assert.match(css, /--duration-fast:\s*var\(--dur-fast\);/);
+  assert.match(css, /:where\(\.liquid-glass-thin,/);
   assert.match(css, /\.liquid-glass-thin\b/);
   assert.match(css, /\.liquid-glass-regular\b/);
   assert.match(css, /\.liquid-glass-thick\b/);

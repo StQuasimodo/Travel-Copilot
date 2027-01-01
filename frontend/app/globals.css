@@ -357,8 +357,12 @@
   }
 
   /* ── Liquid Glass 液态玻璃三档材质（严格限于悬浮功能层） ── */
-  .liquid-glass-thin {
+  /* 用 :where() 零特异性提供默认定位，绝不覆盖 Tailwind 的 absolute / fixed 工具类 */
+  :where(.liquid-glass-thin, .liquid-glass-regular, .liquid-glass-thick, .glass-panel, .glass-panel-solid) {
     position: relative;
+  }
+
+  .liquid-glass-thin {
     isolation: isolate;
     background-color: rgb(var(--glass-bg) / 0.66);
     border: 1px solid var(--glass-outer-ring);
@@ -367,7 +371,6 @@
 
   .liquid-glass-regular,
   .glass-panel {
-    position: relative;
     isolation: isolate;
     background-color: rgb(var(--glass-bg) / var(--glass-alpha));
     border: 1px solid var(--glass-outer-ring);
@@ -376,7 +379,6 @@
 
   .liquid-glass-thick,
   .glass-panel-solid {
-    position: relative;
     isolation: isolate;
     background-color: rgb(var(--glass-bg) / var(--glass-solid-alpha));
     border: 1px solid var(--glass-outer-ring);
